@@ -92,6 +92,7 @@ export type Role = {
   id: string;
   code: AppRole | string;
   displayName?: string | null;
+  isSystem?: boolean;
   rolePermissions: Array<{ permission: Permission }>;
   _count: { userRoles: number };
 };

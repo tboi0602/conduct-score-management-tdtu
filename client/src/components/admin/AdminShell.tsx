@@ -28,7 +28,8 @@ import {
   MessageSquareWarning,
   FileText,
 } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { useRouter } from "next/navigation";
+import { useEffect, useState, type ReactNode } from "react";
 import { LanguageSwitcher } from "@/components/i18n/LanguageSwitcher";
 import { PageLoadingSkeleton } from "@/components/ui/PageLoadingSkeleton";
 import { Tooltip } from "@/components/ui/Tooltip";
@@ -57,51 +58,38 @@ export function AdminShell({ children }: { children: ReactNode }) {
     toggleCollapsed,
     signOut,
   } = useAdminSidebar();
-  const { t, locale } = useAdminTranslations();
-  const academicLabels =
-    locale === "vi"
-      ? {
-          group: "Đơn vị đào tạo",
-          faculties: "Danh mục Khoa",
-          majors: "Danh mục Ngành",
-          classes: "Danh mục Lớp",
-          organizers: "Danh mục Tổ chức",
-        }
-      : {
-          group: "Academic units",
-          faculties: "Faculty catalog",
-          majors: "Major catalog",
-          classes: "Class catalog",
-          organizers: "Organization catalog",
-        };
-  const eventLabels =
-    locale === "vi"
-      ? {
-          group: "Quản lý sự kiện",
-          events: "Danh mục Sự kiện",
-          criteria: "Danh mục Tiêu chí",
-          semesters: "Danh mục Học kỳ",
-          attendance: "Điểm danh",
-        }
-      : {
-          group: "Event management",
-          events: "Event catalog",
-          criteria: "Criteria catalog",
-          semesters: "Semester catalog",
-          attendance: "Attendance",
-        };
+  const { t } = useAdminTranslations();
+  const academicLabels = {
+    group: t.navAcademicGroup,
+    faculties: t.navFaculties,
+    majors: t.navMajors,
+    classes: t.navClasses,
+    organizers: t.navOrganizers,
+  };
+  const eventLabels = {
+    group: t.navEventGroup,
+    events: t.navEvents,
+    criteria: t.navCriteria,
+    semesters: t.navSemesters,
+    attendance: t.navAttendance,
+  };
   const { can, profile } = useAdminAccess();
   const canAssignUserRoles = can("user.assign-role");
   const pendingAppealsCount = usePendingAppealsCount(can("appeal.read"));
-  const workspace = useWorkspaceSwitch(profile?.isStudent);
-  if (!user) return <PageLoadingSkeleton />;
+  const workspace = useWorkspaceSwitch(profile?.isStudent, profile?.permissions);
+  const router = useRouter();
+  const lacksManagementAccess = Boolean(profile) && !workspace.canUseManagementWorkspace;
+  useEffect(() => {
+    if (lacksManagementAccess) router.replace("/dashboard");
+  }, [lacksManagementAccess, router]);
+  if (!user || lacksManagementAccess) return <PageLoadingSkeleton />;
   const canManageAcademicCatalog =
     can("academic.create") || can("academic.update") || can("academic.delete");
   const canManageClasses = can("academic.class.create") || can("academic.class.update");
   const canManageOrganizers =
     can("organizer.create") || can("organizer.update") || can("organizer.delete");
   const showAcademicGroup = canManageAcademicCatalog || canManageClasses || canManageOrganizers;
-  const conductScoreLabel = locale === "vi" ? "Điểm rèn luyện" : "Conduct Scores";
+  const conductScoreLabel = t.navConductScores;
   const groupParentClass = (active: boolean) =>
     `group relative flex min-h-11 w-full items-center rounded-lg text-sm font-semibold transition-all duration-200 active:scale-[.98] ${collapsed ? "justify-center px-0" : "gap-3 px-3"} ${active ? "bg-white/15 text-white" : "text-white/80 hover:bg-white/10 hover:text-white"}`;
   const linkClass = (active: boolean) =>
@@ -176,11 +164,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
           ? navItem("/admin/dashboard", t.dashboard, <LayoutDashboard size={18} strokeWidth={2} />)
           : null}
         {can("dashboard.read")
-          ? navItem(
-              "/admin/reports",
-              locale === "vi" ? "Báo cáo" : "Reports",
-              <FileText size={18} />,
-            )
+          ? navItem("/admin/reports", t.navReports, <FileText size={18} />)
           : null}
         {can("event.read") || can("criteria.read") || can("semester.read") ? (
           collapsed ? (
@@ -344,7 +328,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
         {can("appeal.read")
           ? navItem(
               "/admin/appeals",
-              locale === "vi" ? "Khiếu nại" : "Appeals",
+              t.navAppeals,
               <MessageSquareWarning size={18} strokeWidth={2} />,
               pendingAppealsCount,
             )
@@ -389,14 +373,14 @@ export function AdminShell({ children }: { children: ReactNode }) {
                     className={`flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition ${pathname === "/admin/users/students" ? "bg-white text-[#154273]" : "text-white/75 hover:bg-white/15 hover:text-white"}`}
                   >
                     <Users size={16} />
-                    {locale === "vi" ? "Sinh viên" : "Students"}
+                    {t.navStudents}
                   </Link>
                   <Link
                     href="/admin/users/staff"
                     className={`flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition ${pathname === "/admin/users/staff" ? "bg-white text-[#154273]" : "text-white/75 hover:bg-white/15 hover:text-white"}`}
                   >
                     <UserRoundCog size={16} />
-                    {locale === "vi" ? "Nhân sự" : "Staff"}
+                    {t.navStaff}
                   </Link>
                 </div>
               </div>
@@ -413,9 +397,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
                   setAuthorizationOpen(true);
                 }}
                 className={linkClass(
-                  pathname.startsWith("/admin/roles") ||
-                    pathname.startsWith("/admin/permissions") ||
-                    pathname === "/admin/role-assignment",
+                  pathname.startsWith("/admin/roles") || pathname.startsWith("/admin/permissions"),
                 )}
               >
                 <ShieldCheck size={18} />
@@ -427,7 +409,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
                 type="button"
                 onClick={() => setAuthorizationOpen((value) => !value)}
                 aria-expanded={authorizationOpen}
-                className={`${groupParentClass(pathname.startsWith("/admin/roles") || pathname.startsWith("/admin/permissions") || pathname === "/admin/role-assignment")} w-full justify-between`}
+                className={`${groupParentClass(pathname.startsWith("/admin/roles") || pathname.startsWith("/admin/permissions"))} w-full justify-between`}
               >
                 <span className="flex items-center gap-3">
                   <ShieldCheck size={18} />
@@ -442,15 +424,6 @@ export function AdminShell({ children }: { children: ReactNode }) {
                 className={`grid overflow-hidden transition-[grid-template-rows,opacity] duration-300 ${authorizationOpen ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"}`}
               >
                 <div className="ml-5 min-h-0 space-y-1 border-l border-white/25 pl-2.5 pt-1">
-                  {canAssignUserRoles ? (
-                    <Link
-                      href="/admin/role-assignment"
-                      className={`flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition ${pathname === "/admin/role-assignment" ? "bg-white text-[#154273]" : "text-white/75 hover:bg-white/15 hover:text-white"}`}
-                    >
-                      <Users size={16} />
-                      {t.roleAssignment}
-                    </Link>
-                  ) : null}
                   {can("role.read") ? (
                     <Link
                       href="/admin/roles"
@@ -499,7 +472,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
                     disabled={workspace.isSwitching}
                     onClick={() => workspace.switchWorkspace("STUDENT")}
                     aria-label={t.studentWorkspace}
-                    className="mt-2 grid h-9 w-full place-items-center rounded-lg text-[#154a9b] transition hover:bg-[#e3edf9] disabled:cursor-wait disabled:opacity-60"
+                    className="mt-2 grid h-9 w-full place-items-center rounded-lg text-[#f5f5f6] transition hover:text-blue-900 hover:bg-[#e3edf9] disabled:cursor-wait disabled:opacity-60"
                   >
                     <ArrowLeftRight size={17} />
                   </button>

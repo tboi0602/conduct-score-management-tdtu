@@ -60,6 +60,41 @@ export function SheetTable<T>({
   } | null>(null);
   const draggingRef = useRef(false);
   const tableRef = useRef<HTMLTableElement>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const hoveredRef = useRef(false);
+  const [zoom, setZoom] = useState(1);
+
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+    const onWheel = (e: WheelEvent) => {
+      if (!e.ctrlKey && !e.metaKey) return;
+      e.preventDefault();
+      setZoom((prev) => {
+        const next = Math.round((prev + (e.deltaY < 0 ? 0.1 : -0.1)) * 10) / 10;
+        return Math.min(1.6, Math.max(0.7, next));
+      });
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((!e.ctrlKey && !e.metaKey) || !hoveredRef.current) return;
+      if (e.key === "+" || e.key === "=" || e.code === "NumpadAdd") {
+        e.preventDefault();
+        setZoom((prev) => Math.min(1.6, Math.round((prev + 0.1) * 10) / 10));
+      } else if (e.key === "-" || e.code === "NumpadSubtract") {
+        e.preventDefault();
+        setZoom((prev) => Math.max(0.7, Math.round((prev - 0.1) * 10) / 10));
+      } else if (e.key === "0" || e.code === "Numpad0") {
+        e.preventDefault();
+        setZoom(1);
+      }
+    };
+    el.addEventListener("wheel", onWheel, { passive: false });
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      el.removeEventListener("wheel", onWheel);
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, []);
 
   useEffect(() => {
     const onMouseUp = () => {
@@ -101,8 +136,21 @@ export function SheetTable<T>({
   return (
     <div className="flex h-full w-full flex-col bg-white">
       {toolbar}
-      <div className=" min-h-0 flex-1 overflow-auto border-t border-[#e2e8f0]">
-        <table ref={tableRef} className="w-full select-none border-collapse text-left text-[13px]">
+      <div
+        ref={scrollRef}
+        onMouseEnter={() => {
+          hoveredRef.current = true;
+        }}
+        onMouseLeave={() => {
+          hoveredRef.current = false;
+        }}
+        className="min-h-0 flex-1 overflow-auto border-t border-[#e2e8f0]"
+      >
+        <table
+          ref={tableRef}
+          style={{ zoom }}
+          className="w-full select-none border-collapse text-left text-[13px]"
+        >
           <thead className="sticky top-0 z-30 bg-[#f7f9fc] text-[11px] uppercase tracking-[.06em] text-[#52647d] shadow-[inset_0_-1px_0_#d8e2ee]">
             <tr>
               {columns.map((col) => {
@@ -154,7 +202,7 @@ export function SheetTable<T>({
                 <tr
                   key={rowKey(row)}
                   onDoubleClick={onRowClick ? () => onRowClick(row) : undefined}
-                  className="even:bg-[#f8fafc] transition-colors hover:bg-[#edf4fc]/70"
+                  className="border-b border-[#e2e8f0] even:bg-[#f8fafc] transition-colors hover:bg-[#edf4fc]/70"
                 >
                   {columns.map((col, colIndex) => {
                     const isCellActive =

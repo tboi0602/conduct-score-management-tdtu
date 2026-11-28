@@ -3,6 +3,11 @@ import type { Prisma } from "@prisma/client";
 
 import { prisma } from "@config/prisma";
 import { redisClient } from "@redis";
+import {
+  assertAssignableRoles,
+  getActorPermissions,
+  withDefaultStudentRole,
+} from "@services/rbac/role-guard";
 import { ApiError } from "@utils/ApiError";
 import { runBulkAction } from "@utils/bulkAction";
 import { createPaginationMeta, type PaginationParams } from "@utils/pagination";
@@ -39,7 +44,7 @@ const publicUserSelect = {
   updatedAt: true,
   primaryFacultyId: true,
   primaryFaculty: { select: { id: true, code: true, name: true } },
-  userRoles: { select: { role: { select: { id: true, code: true } } } },
+  userRoles: { select: { role: { select: { id: true, code: true, displayName: true } } } },
   student: {
     select: {
       id: true,
@@ -64,50 +69,70 @@ const publicUserSelect = {
   },
 } as const;
 
-export async function listUsers(params: PaginationParams, filters: UserFilters = {}) {
+export async function listUsers(
+  params: PaginationParams,
+  filters: UserFilters = {},
+  actorId?: string,
+) {
   const search = filters.search?.trim();
-  const where: Prisma.UserWhereInput = {
-    ...(search
-      ? {
-          OR: [
-            { name: { contains: search, mode: "insensitive" } },
-            { email: { contains: search, mode: "insensitive" } },
-            {
-              student: {
-                is: { studentCode: { contains: search, mode: "insensitive" } },
-              },
+  const actorHasWildcard = actorId ? (await getActorPermissions(actorId)).has("*") : false;
+  const conditions: Prisma.UserWhereInput[] = [];
+  if (actorId) conditions.push({ id: { not: actorId } });
+  if (search) {
+    conditions.push({
+      OR: [
+        { name: { contains: search, mode: "insensitive" } },
+        { email: { contains: search, mode: "insensitive" } },
+        { student: { is: { studentCode: { contains: search, mode: "insensitive" } } } },
+      ],
+    });
+  }
+  if (filters.roleId) conditions.push({ userRoles: { some: { roleId: filters.roleId } } });
+  if (filters.userType === "STUDENT") conditions.push({ isStudent: true });
+  if (filters.userType === "STAFF") {
+    conditions.push({
+      OR: [
+        { isStudent: false },
+        {
+          isStudent: true,
+          userRoles: {
+            some: {
+              role: { rolePermissions: { some: { permission: { permission: "admin.access" } } } },
             },
-          ],
-        }
-      : {}),
-    ...(filters.roleId ? { userRoles: { some: { roleId: filters.roleId } } } : {}),
-    ...(filters.userType === "STUDENT"
-      ? { isStudent: true }
-      : filters.userType === "STAFF"
-        ? { isStudent: false }
-        : {}),
-    ...(filters.classId
-      ? { student: { is: { classId: filters.classId } } }
-      : filters.majorId
-        ? { student: { is: { class: { is: { majorId: filters.majorId } } } } }
-        : filters.facultyId
-          ? {
-              student: {
-                is: {
-                  class: {
-                    is: { major: { is: { facultyId: filters.facultyId } } },
-                  },
-                },
-              },
-            }
-          : {}),
-  };
+          },
+        },
+      ],
+    });
+    // Only full administrators may see other full administrators.
+    if (!actorHasWildcard) {
+      conditions.push({
+        NOT: {
+          userRoles: {
+            some: { role: { rolePermissions: { some: { permission: { permission: "*" } } } } },
+          },
+        },
+      });
+    }
+  }
+  if (filters.classId) {
+    conditions.push({ student: { is: { classId: filters.classId } } });
+  } else if (filters.majorId) {
+    conditions.push({ student: { is: { class: { is: { majorId: filters.majorId } } } } });
+  } else if (filters.facultyId) {
+    conditions.push({
+      OR: [
+        { student: { is: { class: { is: { major: { is: { facultyId: filters.facultyId } } } } } } },
+        { isStudent: false, primaryFacultyId: filters.facultyId },
+      ],
+    });
+  }
+  const where: Prisma.UserWhereInput = conditions.length ? { AND: conditions } : {};
   const [total, items] = await prisma.$transaction([
     prisma.user.count({ where }),
     prisma.user.findMany({
       where,
       select: publicUserSelect,
-      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      orderBy: [{ status: "asc" }, { createdAt: "desc" }, { id: "desc" }],
       skip: params.skip,
       take: params.limit,
     }),
@@ -175,15 +200,18 @@ function validateStaffInput(
   }
 }
 
-export async function createUser(input: UserInput) {
+export async function createUser(actorId: string, input: UserInput) {
   const { email, name } = normalizeInput(input);
-  const roles = await getRoles(input.roleIds);
   const isStudent = Boolean(input.studentCode?.trim());
+  const requestedRoleIds = isStudent ? await withDefaultStudentRole(input.roleIds) : input.roleIds;
+  const roles = await assertAssignableRoles(actorId, requestedRoleIds, {
+    targetIsStudent: isStudent,
+  });
   validateStaffInput(input, email, isStudent, true);
   const studentCode = input.studentCode?.trim();
   if (isStudent && !studentCode)
     throw new ApiError(400, "studentCode is required for STUDENT role");
-  const password = input.password ? await bcrypt.hash(input.password, 12) : null;
+  const password = await bcrypt.hash(input.password?.trim() || "123456", 12);
   if (!isStudent && input.primaryFacultyId) {
     const faculty = await prisma.faculty.findUnique({
       where: { id: input.primaryFacultyId },
@@ -202,6 +230,7 @@ export async function createUser(input: UserInput) {
           email,
           name,
           password,
+          isStudent,
           primaryFacultyId: isStudent ? null : (input.primaryFacultyId ?? null),
         },
       });
@@ -227,15 +256,29 @@ export async function createUser(input: UserInput) {
   }
 }
 
-export async function updateUser(id: string, input: UserInput) {
+export async function updateUser(actorId: string, id: string, input: UserInput) {
   const current = await prisma.user.findUnique({
     where: { id },
-    include: { student: true },
+    include: { student: true, userRoles: { select: { roleId: true } } },
   });
   if (!current) throw new ApiError(404, "User not found");
+  if (current.status === "DISABLED") throw new ApiError(400, "Disabled accounts cannot be edited");
 
   const { email, name } = normalizeInput(input);
-  const roles = await getRoles(input.roleIds);
+  const roles = await assertAssignableRoles(actorId, input.roleIds, {
+    currentRoleIds: current.userRoles.map((ur) => ur.roleId),
+    targetIsStudent: current.isStudent,
+  });
+  if (actorId === id) {
+    const currentRoleIds = new Set(current.userRoles.map((ur) => ur.roleId));
+    const nextRoleIds = new Set(roles.map((r) => r.id));
+    const sameRoles =
+      currentRoleIds.size === nextRoleIds.size &&
+      [...currentRoleIds].every((roleId) => nextRoleIds.has(roleId));
+    if (!sameRoles) {
+      throw new ApiError(403, "Cannot assign roles to yourself");
+    }
+  }
   const isStudent = current.isStudent;
   validateStaffInput(input, email, isStudent, false);
   if (current.email === "admin" && (email !== "admin" || roles.length === 0)) {
@@ -323,11 +366,11 @@ export async function setStaffStatus(
   id: string,
   status: "ACTIVE" | "DISABLED",
 ) {
+  if (status === "ACTIVE") throw new ApiError(400, "Disabled accounts cannot be reactivated");
   if (actorUserId === id) throw new ApiError(409, "You cannot change your own status");
   const staff = await prisma.user.findFirst({
     where: {
       id,
-      isStudent: false,
       NOT: {
         userRoles: {
           some: { role: { rolePermissions: { some: { permission: { permission: "*" } } } } },

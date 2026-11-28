@@ -9,7 +9,10 @@ import { extractServerErrorMessage } from "@/hooks/api/useApi";
 import { clearAuthSession, saveAuthSession } from "@/lib/auth-storage";
 import { logoutSession, switchAccessMode, type LoginMode } from "@/services/auth";
 
-export function useWorkspaceSwitch(isStudent?: boolean) {
+export function useWorkspaceSwitch(
+  isStudent?: boolean,
+  permissions: Array<{ permission: string }> = [],
+) {
   const router = useRouter();
   const queryClient = useQueryClient();
   const { t } = useAdminTranslations();
@@ -28,9 +31,13 @@ export function useWorkspaceSwitch(isStudent?: boolean) {
     },
   });
 
+  const hasManagementAccess = permissions.some(
+    ({ permission }) => permission === "*" || permission === "admin.access",
+  );
+
   return {
     canUseStudentWorkspace: isStudent === true,
-    canUseManagementWorkspace: isStudent === false,
+    canUseManagementWorkspace: isStudent === false || hasManagementAccess,
     isSwitching: mutation.isPending,
     switchWorkspace: mutation.mutate,
     logout: async () => {

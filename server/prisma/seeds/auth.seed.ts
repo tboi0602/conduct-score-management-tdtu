@@ -62,6 +62,7 @@ const conductScorePermissionDescriptions = {
   "student.delete": "Xóa sinh viên trong khoa được gán",
   "faculty-staff.read": "Xem nhân sự Ban tổ chức trong khoa",
   "faculty-staff.create": "Tạo nhân sự Ban tổ chức trong khoa",
+  "admin.access": "Truy cập khu vực quản trị",
   "faculty-staff.update": "Cập nhật nhân sự Ban tổ chức trong khoa",
   "faculty-staff.disable": "Khóa hoặc mở khóa nhân sự Ban tổ chức trong khoa",
   "user.assign-role": "Gán vai trò Ban tổ chức trong khoa",
@@ -87,6 +88,7 @@ const roleDisplayNames: Record<string, string> = {
 const permissionsByRole = {
   ADMIN: ["*"],
   EVENT_ORGANIZER: [
+    "admin.access",
     "auth.login",
     "dashboard.read",
     "event.read",
@@ -106,6 +108,7 @@ const permissionsByRole = {
     "semester.read",
   ],
   STUDENT_AFFAIRS: [
+    "admin.access",
     "auth.login",
     "dashboard.read",
     "event.read",
@@ -169,10 +172,11 @@ export async function seedAuthData(prisma: PrismaClient): Promise<void> {
   }
   for (const [roleName, permissionNames] of Object.entries(permissionsByRole)) {
     const displayName = roleDisplayNames[roleName] ?? roleName;
+    const isStudentDefault = roleName === "STUDENT";
     const role = await prisma.role.upsert({
       where: { code: roleName },
-      update: { displayName },
-      create: { code: roleName, displayName },
+      update: { displayName, isStudentDefault },
+      create: { code: roleName, displayName, isStudentDefault },
     });
 
     for (const permissionName of permissionNames) {
