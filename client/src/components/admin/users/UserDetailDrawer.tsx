@@ -124,10 +124,17 @@ export function UserDetailDrawer({
         <Input
           label={t.email}
           name="email"
-          type="email"
+          type={user?.email === "admin" ? "text" : "email"}
           required
           defaultValue={user?.email ?? ""}
           error={apiFieldErrors?.email}
+        />
+        <Input
+          label={t.password}
+          name="password"
+          type="password"
+          placeholder={user ? "••••••" : "123456"}
+          error={apiFieldErrors?.password}
         />
         {isStudent ? (
           <>

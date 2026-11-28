@@ -57,6 +57,8 @@ export const adminService = {
     });
     return authHttp<PaginatedResponse<AdminUser>>(`/api/v1/faculty-users?${query}`);
   },
+  listAssignableRoles: () =>
+    authHttp<{ ok: true; data: Role[] }>("/api/v1/faculty-users/assignable-roles"),
   createFacultyUser: (payload: UserPayload) =>
     authHttp<{ ok: true; data: AdminUser }>("/api/v1/faculty-users", {
       method: "POST",

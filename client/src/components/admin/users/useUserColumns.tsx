@@ -19,11 +19,12 @@ interface UseUserColumnsOptions {
 export function useUserColumns({
   mode,
   page,
+  limit,
   currentUserId,
   t,
   onEdit,
   onDelete,
-}: UseUserColumnsOptions) {
+}: UseUserColumnsOptions & { limit: number }) {
   const columnDefs = useMemo<ColumnDef<AdminUser>[]>(
     () => [
       {
@@ -32,19 +33,23 @@ export function useUserColumns({
         width: 56,
         align: "center",
         render: (_user, index) => (
-          <span className="tabular-nums text-[#66758a]">{(page - 1) * 50 + index + 1}</span>
+          <span className="tabular-nums text-[#66758a]">{(page - 1) * limit + index + 1}</span>
         ),
       },
-      {
-        key: "studentCode",
-        title: t.studentCode,
-        width: 130,
-        render: (user) => (
-          <span className="font-mono text-xs font-semibold text-[#154a9b]">
-            {user.student?.studentCode ?? "—"}
-          </span>
-        ),
-      },
+      ...(mode !== "STAFF"
+        ? [
+            {
+              key: "studentCode",
+              title: t.studentCode,
+              width: 130,
+              render: (user: AdminUser) => (
+                <span className="font-mono text-xs font-semibold text-[#154a9b]">
+                  {user.student?.studentCode ?? "—"}
+                </span>
+              ),
+            },
+          ]
+        : []),
       {
         key: "fullName",
         title: t.fullName,
@@ -67,22 +72,26 @@ export function useUserColumns({
           </span>
         ),
       },
-      {
-        key: "major",
-        title: t.major,
-        width: 200,
-        render: (user) => (
-          <span className="text-[#52647d]">{user.student?.class?.major?.name ?? "—"}</span>
-        ),
-      },
-      {
-        key: "class",
-        title: t.class,
-        width: 180,
-        render: (user) => (
-          <span className="text-[#263b58]">{user.student?.class?.name ?? "—"}</span>
-        ),
-      },
+      ...(mode !== "STAFF"
+        ? [
+            {
+              key: "major",
+              title: t.major,
+              width: 200,
+              render: (user: AdminUser) => (
+                <span className="text-[#52647d]">{user.student?.class?.major?.name ?? "—"}</span>
+              ),
+            },
+            {
+              key: "class",
+              title: t.class,
+              width: 180,
+              render: (user: AdminUser) => (
+                <span className="text-[#263b58]">{user.student?.class?.name ?? "—"}</span>
+              ),
+            },
+          ]
+        : []),
       {
         key: "roles",
         title: t.roles,

@@ -131,7 +131,7 @@ export function RolesManagement() {
                       <Pencil size={13} />
                     </IconButton>
                   ) : null}
-                  {canDelete && role.code !== "ADMIN" ? (
+                  {canDelete && !role.isSystem ? (
                     <IconButton
                       label={t.delete}
                       tone="danger"

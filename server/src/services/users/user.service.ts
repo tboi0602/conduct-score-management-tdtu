@@ -3,6 +3,7 @@ import type { Prisma } from "@prisma/client";
 
 import { prisma } from "@config/prisma";
 import { redisClient } from "@redis";
+import { assertAssignableRoles } from "@services/rbac/role-guard";
 import { ApiError } from "@utils/ApiError";
 import { runBulkAction } from "@utils/bulkAction";
 import { createPaginationMeta, type PaginationParams } from "@utils/pagination";
@@ -90,7 +91,19 @@ export async function listUsers(
       ? { isStudent: true }
       : filters.userType === "STAFF"
         ? {
-            isStudent: false,
+            OR: [
+              { isStudent: false },
+              {
+                isStudent: true,
+                userRoles: {
+                  some: {
+                    role: {
+                      rolePermissions: { some: { permission: { permission: "admin.access" } } },
+                    },
+                  },
+                },
+              },
+            ],
             NOT: {
               userRoles: {
                 some: {
@@ -189,36 +202,9 @@ function validateStaffInput(
   }
 }
 
-async function assertCanAssignWildcardRoles(actorId: string, roleIds: string[]): Promise<void> {
-  if (!roleIds.length) return;
-  const wildcardRole = await prisma.role.findFirst({
-    where: {
-      id: { in: roleIds },
-      rolePermissions: { some: { permission: { permission: "*" } } },
-    },
-    select: { id: true },
-  });
-  if (!wildcardRole) return;
-  const actorHasWildcard = await prisma.userRole.findFirst({
-    where: {
-      userId: actorId,
-      user: { status: "ACTIVE" },
-      role: { rolePermissions: { some: { permission: { permission: "*" } } } },
-    },
-    select: { userId: true },
-  });
-  if (!actorHasWildcard) {
-    throw new ApiError(403, "Cannot assign a role with wildcard (*) permission");
-  }
-}
-
 export async function createUser(actorId: string, input: UserInput) {
   const { email, name } = normalizeInput(input);
-  const roles = await getRoles(input.roleIds);
-  await assertCanAssignWildcardRoles(
-    actorId,
-    roles.map((r) => r.id),
-  );
+  const roles = await assertAssignableRoles(actorId, input.roleIds);
   const isStudent = Boolean(input.studentCode?.trim());
   validateStaffInput(input, email, isStudent, true);
   const studentCode = input.studentCode?.trim();
@@ -278,7 +264,7 @@ export async function updateUser(actorId: string, id: string, input: UserInput) 
   if (current.status === "DISABLED") throw new ApiError(400, "Disabled accounts cannot be edited");
 
   const { email, name } = normalizeInput(input);
-  const roles = await getRoles(input.roleIds);
+  const roles = await assertAssignableRoles(actorId, input.roleIds);
   if (actorId === id) {
     const currentRoleIds = new Set(current.userRoles.map((ur) => ur.roleId));
     const nextRoleIds = new Set(roles.map((r) => r.id));
@@ -289,10 +275,6 @@ export async function updateUser(actorId: string, id: string, input: UserInput) 
       throw new ApiError(403, "Cannot assign roles to yourself");
     }
   }
-  await assertCanAssignWildcardRoles(
-    actorId,
-    roles.map((r) => r.id),
-  );
   const isStudent = current.isStudent;
   validateStaffInput(input, email, isStudent, false);
   if (current.email === "admin" && (email !== "admin" || roles.length === 0)) {
@@ -385,7 +367,6 @@ export async function setStaffStatus(
   const staff = await prisma.user.findFirst({
     where: {
       id,
-      isStudent: false,
       NOT: {
         userRoles: {
           some: { role: { rolePermissions: { some: { permission: { permission: "*" } } } } },

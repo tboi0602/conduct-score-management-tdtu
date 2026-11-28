@@ -51,9 +51,13 @@ export function useUsersManagement(mode?: "STUDENT" | "STAFF") {
   const list = usePaginatedData(queryKeys.users.list(filters), fetchUsers);
   const queryClient = useQueryClient();
   const rolesQuery = useQuery({
-    queryKey: [...queryKeys.roles.all, "options"],
-    queryFn: () => adminService.listRoles(1, 100),
-    enabled: !scoped || access.can("user.assign-role") || access.can("role.read"),
+    queryKey: [...queryKeys.roles.all, "options", scoped],
+    queryFn: () => (scoped ? adminService.listAssignableRoles() : adminService.listRoles(1, 100)),
+    enabled:
+      !scoped ||
+      access.can("user.assign-role") ||
+      access.can("student.create") ||
+      access.can("role.read"),
     staleTime: 10 * 60 * 1000,
   });
   const academicQuery = useQuery({
@@ -126,12 +130,7 @@ export function useUsersManagement(mode?: "STUDENT" | "STAFF") {
                 .toLowerCase()
             : String(form.get("email") ?? "").trim(),
         name: String(form.get("name") ?? "").trim(),
-        roleIds:
-          formRoleIds.length > 0
-            ? formRoleIds
-            : mode
-              ? (editing?.userRoles.map(({ role }) => role.id) ?? [])
-              : [],
+        roleIds: formRoleIds,
         ...(mode !== "STAFF"
           ? {
               studentCode: String(form.get("studentCode") ?? "") || null,
@@ -209,17 +208,15 @@ export function useUsersManagement(mode?: "STUDENT" | "STAFF") {
       setDeleting(null);
       return;
     }
-    await execute<void | { ok: true; data: AdminUser }>(
+    await execute(
       () =>
-        scoped ? adminService.deleteFacultyUser(deleting) : adminService.deleteUser(deleting.id),
+        scoped
+          ? adminService.setFacultyStaffStatuses([deleting.id], "DISABLED")
+          : adminService.setStaffStatuses([deleting.id], "DISABLED"),
       {
-        successMessage: t.userDeleted,
-        onSuccess: (result) => {
-          if (scoped && !deleting.student && result && "data" in result)
-            updateCachedEntity(queryClient, queryKeys.users.all, result.data);
-          else removeCachedEntity(queryClient, queryKeys.users.all, deleting.id);
-          if (list.items.length === 1 && !list.pagination.hasNextPage && list.page > 1)
-            list.setPage(list.page - 1);
+        successMessage: t.disabled,
+        onSuccess: () => {
+          void queryClient.invalidateQueries({ queryKey: queryKeys.users.all });
           setDeleting(null);
         },
         onError: (message, error) => {
@@ -264,7 +261,7 @@ export function useUsersManagement(mode?: "STUDENT" | "STAFF") {
     bulkDisableStaff,
     canCreateStaff:
       mode === "STUDENT"
-        ? access.can("user.create") || access.can("faculty-staff.create-student")
+        ? access.can("user.create") || access.can("student.create")
         : access.can("user.create") || access.can("faculty-staff.create"),
     openCreate,
     openEdit,

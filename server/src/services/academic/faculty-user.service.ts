@@ -4,6 +4,7 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "@config/prisma";
 import { redisClient } from "@redis";
 import { getEventAccess } from "@services/events/event-access.service";
+import { assertAssignableRoles } from "@services/rbac/role-guard";
 import { deleteStudentAccount } from "@services/users/student-account-deletion.service";
 import { ApiError } from "@utils/ApiError";
 import { runBulkAction } from "@utils/bulkAction";
@@ -75,37 +76,17 @@ const scopedWhere = (facultyId: string, userType?: "STUDENT" | "STAFF"): Prisma.
       },
       {
         OR: [
-          { student: { is: null }, primaryFacultyId: facultyId },
+          { isStudent: false, primaryFacultyId: facultyId },
           {
+            isStudent: true,
+            student: { is: { class: { is: { major: { is: { facultyId } } } } } },
             userRoles: {
               some: {
                 role: {
-                  rolePermissions: {
-                    some: {
-                      permission: {
-                        permission: {
-                          in: [
-                            "event.create",
-                            "event.update",
-                            "event.delete",
-                            "faculty-staff.read",
-                            "faculty-staff.create",
-                            "faculty-staff.update",
-                            "faculty-staff.disable",
-                            "faculty-staff.create-student",
-                            "user.assign-role",
-                          ],
-                        },
-                      },
-                    },
-                  },
+                  rolePermissions: { some: { permission: { permission: "admin.access" } } },
                 },
               },
             },
-            OR: [
-              { primaryFacultyId: facultyId },
-              { student: { is: { class: { major: { facultyId } } } } },
-            ],
           },
         ],
       },
@@ -179,34 +160,11 @@ async function validateInput(actorId: string, input: FacultyUserInput) {
   return actor.facultyId!;
 }
 
-async function assertCanAssignWildcardRoles(actorId: string, roleIds: string[]): Promise<void> {
-  if (!roleIds.length) return;
-  const wildcardRole = await prisma.role.findFirst({
-    where: {
-      id: { in: roleIds },
-      rolePermissions: { some: { permission: { permission: "*" } } },
-    },
-    select: { id: true },
-  });
-  if (!wildcardRole) return;
-  const actorHasWildcard = await prisma.userRole.findFirst({
-    where: {
-      userId: actorId,
-      user: { status: "ACTIVE" },
-      role: { rolePermissions: { some: { permission: { permission: "*" } } } },
-    },
-    select: { userId: true },
-  });
-  if (!actorHasWildcard) {
-    throw new ApiError(403, "Cannot assign a role with wildcard (*) permission");
-  }
-}
-
 export async function createFacultyUser(actorId: string, input: FacultyUserInput) {
   const facultyId = await validateInput(actorId, input);
   const isStudent = Boolean(input.studentCode?.trim());
   const roleIds = [...new Set(input.roleIds)];
-  await assertCanAssignWildcardRoles(actorId, roleIds);
+  await assertAssignableRoles(actorId, roleIds);
   const password = await bcrypt.hash(input.password?.trim() || "123456", 12);
   const userId = await prisma.$transaction(async (tx) => {
     const user = await tx.user.create({
@@ -246,7 +204,10 @@ export async function updateFacultyUser(actorId: string, id: string, input: Facu
   });
   if (!current) throw new ApiError(404, "User not found in your faculty scope");
   if (current.status === "DISABLED") throw new ApiError(400, "Disabled accounts cannot be edited");
-  const isStudent = current.isStudent || Boolean(input.studentCode?.trim());
+  const isStudent = current.isStudent;
+  if (isStudent && (!input.studentCode?.trim() || !input.classId)) {
+    throw new ApiError(400, "Student code and class are required");
+  }
   const roleIds = [...new Set(input.roleIds)];
   if (actorId === id) {
     const currentRoleIds = new Set(current.userRoles.map((ur) => ur.roleId));
@@ -258,7 +219,7 @@ export async function updateFacultyUser(actorId: string, id: string, input: Facu
       throw new ApiError(403, "Cannot assign roles to yourself");
     }
   }
-  await assertCanAssignWildcardRoles(actorId, roleIds);
+  await assertAssignableRoles(actorId, roleIds);
   const password = input.password ? await bcrypt.hash(input.password, 12) : undefined;
   await prisma.$transaction(async (tx) => {
     await tx.user.update({
@@ -276,13 +237,13 @@ export async function updateFacultyUser(actorId: string, id: string, input: Facu
         data: roleIds.map((roleId) => ({ userId: id, roleId })),
       });
     }
-    if (isStudent)
+    if (isStudent) {
       await tx.student.upsert({
         where: { userId: id },
         update: { studentCode: input.studentCode!.trim(), classId: input.classId },
         create: { userId: id, studentCode: input.studentCode!.trim(), classId: input.classId },
       });
-    else if (current.student) await tx.student.delete({ where: { userId: id } });
+    }
   });
   await redisClient.revokeUserRefreshSessions(id);
   return prisma.user.findUniqueOrThrow({ where: { id }, select });
@@ -301,7 +262,7 @@ export async function setFacultyStaffStatus(
   const staff = await prisma.user.findFirst({
     where: {
       id,
-      ...scopedWhere(actor.facultyId!, "STAFF"),
+      ...scopedWhere(actor.facultyId!),
     },
     select: { id: true },
   });

@@ -50,6 +50,7 @@ export function UsersManagement({ mode }: { mode?: UserManagementMode }) {
   const { visibleColumns, allColumns, hiddenKeys, toggleColumn } = useUserColumns({
     mode,
     page: state.page,
+    limit: state.pagination.limit,
     currentUserId: state.currentUserId,
     t,
     onEdit: state.openEdit,

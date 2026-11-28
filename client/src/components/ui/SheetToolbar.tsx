@@ -72,7 +72,7 @@ export function SheetToolbar<T>({
         <div className="flex min-w-0 flex-1 items-center gap-1">
           {canScrollLeft ? (
             <IconButton
-              label="<"
+              label={t.previous}
               onClick={() => scrollByAmount(-220)}
               className="!h-8 !w-7 shrink-0 !rounded-lg"
             >
@@ -108,7 +108,7 @@ export function SheetToolbar<T>({
           </div>
           {canScrollRight ? (
             <IconButton
-              label=">"
+              label={t.next}
               onClick={() => scrollByAmount(220)}
               className="!h-8 !w-7 shrink-0 !rounded-lg"
             >
@@ -149,7 +149,7 @@ export function SheetToolbar<T>({
           {actions}
         </div>
         {hasActiveFilters ? (
-          <div className="fixed bottom-4 left-1/2 z-40 flex -translate-x-1/2 flex-wrap items-center gap-2 rounded-full border border-[#bfd0e8] bg-white/95 px-4 py-1.5 text-xs text-[#263b58] shadow-[0_12px_28px_-12px_rgba(16,42,80,.35)] backdrop-blur-sm">
+          <div className="mt-2 flex flex-wrap items-center gap-2 rounded-lg border border-[#bfd0e8] bg-[#f8fbff] px-3 py-1.5 text-xs text-[#263b58]">
             <span className="font-medium text-[#52647d]">{t.filteringBy}</span>
             {trimmedSearch ? (
               <span className="rounded-full bg-[#edf4fc] px-2 py-0.5 font-semibold text-[#154a9b]">

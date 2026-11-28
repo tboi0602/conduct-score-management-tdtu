@@ -94,7 +94,10 @@ export async function listRoles(params: PaginationParams, search?: string, actor
     }),
   ]);
 
-  return { items, pagination: createPaginationMeta(total, params) };
+  return {
+    items: items.map((role) => ({ ...role, isSystem: PROTECTED_ROLE_CODES.has(role.code) })),
+    pagination: createPaginationMeta(total, params),
+  };
 }
 
 async function assertPermissionIds(permissionIds: string[]): Promise<void> {
@@ -110,6 +113,7 @@ export async function createRole(
   code: string,
   permissionIds: string[],
   displayName?: string | null,
+  _actorId?: string,
 ) {
   const normalizedCode = code.trim().toUpperCase();
   if (!normalizedCode) throw new ApiError(400, "Role code is required");
@@ -139,6 +143,7 @@ export async function updateRole(
   code: string,
   permissionIds: string[],
   displayName?: string | null,
+  _actorId?: string,
 ) {
   const normalizedCode = code.trim().toUpperCase();
   if (!normalizedCode) throw new ApiError(400, "Role code is required");

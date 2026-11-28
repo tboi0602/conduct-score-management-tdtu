@@ -1,5 +1,6 @@
 import type { Request, Response } from "express";
 import type { AuthContext } from "@middleware/auth.middleware";
+import { listAssignableRolesForActor } from "@services/rbac/role-guard";
 import * as service from "@services/academic/faculty-user.service";
 import { ApiError } from "@utils/ApiError";
 import {
@@ -39,6 +40,9 @@ export async function list(req: Request, res: Response) {
     ),
   );
   res.json({ ok: true, data: result.items, pagination: result.pagination });
+}
+export async function assignableRoles(_req: Request, res: Response) {
+  res.json({ ok: true, data: await listAssignableRolesForActor(actor(res)) });
 }
 export async function create(req: Request, res: Response) {
   res.status(201).json({ ok: true, data: await service.createFacultyUser(actor(res), input(req)) });

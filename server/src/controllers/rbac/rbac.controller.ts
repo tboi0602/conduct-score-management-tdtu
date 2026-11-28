@@ -47,16 +47,24 @@ export async function listRoles(req: Request, res: Response) {
 }
 export async function createRole(req: Request, res: Response) {
   const input = roleInput(req);
+  const auth = res.locals.auth as { sub?: string } | undefined;
   res.status(201).json({
     ok: true,
-    data: await rbac.createRole(input.name, input.permissionIds, input.displayName),
+    data: await rbac.createRole(input.name, input.permissionIds, input.displayName, auth?.sub),
   });
 }
 export async function updateRole(req: Request, res: Response) {
   const input = roleInput(req);
+  const auth = res.locals.auth as { sub?: string } | undefined;
   res.json({
     ok: true,
-    data: await rbac.updateRole(req.params.id, input.name, input.permissionIds, input.displayName),
+    data: await rbac.updateRole(
+      req.params.id,
+      input.name,
+      input.permissionIds,
+      input.displayName,
+      auth?.sub,
+    ),
   });
 }
 export async function deleteRole(req: Request, res: Response) {

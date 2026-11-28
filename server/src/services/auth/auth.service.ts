@@ -5,6 +5,8 @@ import jwt from "jsonwebtoken";
 import { signAccessToken, signRefreshToken, verifyRefreshToken, type AppRole } from "@config/auth";
 import { prisma } from "@config/prisma";
 import { redisClient } from "@redis";
+// Management access is determined by hasManagementAccess(permissions)
+import { hasManagementAccess } from "@services/auth/access";
 import { ApiError } from "@utils/ApiError";
 
 export type LoginMode = "STUDENT" | "ADMIN";
@@ -181,19 +183,7 @@ export async function revokeRefreshToken(refreshToken: string): Promise<void> {
   }
 }
 
-const STUDENT_ONLY_PERMISSIONS = new Set([
-  "event.read-own",
-  "conduct-score.read-own",
-  "appeal.read-own",
-  "appeal.create",
-  "notification.read-own",
-  "attendance.scan",
-  "profile.update-own",
-]);
-
-function hasManagementAccess(permissions: string[]): boolean {
-  return permissions.some((p) => p === "*" || !STUDENT_ONLY_PERMISSIONS.has(p));
-}
+// Management access is determined by hasManagementAccess(permissions)
 
 export async function loginAdmin(email: string, password: string) {
   const user = await prisma.user.findUnique({
