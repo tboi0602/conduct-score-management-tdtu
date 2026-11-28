@@ -84,16 +84,17 @@ export function RolesManagement() {
         title: t.permissionCount,
         width: 160,
         render: (role) => (
-          <button
-            type="button"
+          <Button
+            variant="ghost"
+            size="sm"
             onClick={(e) => {
               e.stopPropagation();
               openView(role);
             }}
-            className="rounded bg-[#edf4fc] px-2 py-0.5 text-xs font-bold text-[#154a9b] transition hover:bg-[#dceafb]"
+            className="!h-6 !px-2 font-bold text-[#154a9b]"
           >
             {role.rolePermissions.length} {t.permissionGranted}
-          </button>
+          </Button>
         ),
       },
       {

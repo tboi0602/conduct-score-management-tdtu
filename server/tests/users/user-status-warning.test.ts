@@ -53,11 +53,12 @@ describe("staff status conduct-score warnings", () => {
     expect(mocks.revokeUserRefreshSessions).toHaveBeenCalledWith("staff-1");
   });
 
-  it("does not reopen warnings when an account is activated", async () => {
-    mocks.updateUser.mockResolvedValue({ id: "staff-1", status: "ACTIVE" });
+  it("rejects reactivation because accounts are disable-only", async () => {
+    await expect(setStaffStatus("admin-1", "staff-1", "ACTIVE")).rejects.toMatchObject({
+      status: 400,
+    });
 
-    await setStaffStatus("admin-1", "staff-1", "ACTIVE");
-
+    expect(mocks.updateUser).not.toHaveBeenCalled();
     expect(mocks.updateWarnings).not.toHaveBeenCalled();
   });
 });

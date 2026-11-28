@@ -299,7 +299,9 @@ export function UsersManagement({ mode }: { mode?: UserManagementMode }) {
         open={Boolean(state.deleting)}
         onClose={() => state.setDeleting(null)}
         onConfirm={state.confirmDelete}
-        title={t.confirmDeleteUser}
+        title={t.confirmDisableUser}
+        description={t.confirmDisableUserDescription}
+        confirmLabel={t.disable}
         subject={
           state.deleting
             ? `${state.deleting.name}${state.deleting.student?.studentCode ? ` (${state.deleting.student.studentCode})` : ""} — ${state.deleting.email}`

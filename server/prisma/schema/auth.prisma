@@ -15,6 +15,8 @@ model Role {
   id              String           @id @default(uuid()) @db.Uuid
   code            String           @unique @db.VarChar(50)
   displayName     String?          @db.VarChar(100)
+  // Role tự động gán cho tài khoản sinh viên mới; nhân sự khoa được phép gán role này cho sinh viên.
+  isStudentDefault Boolean         @default(false)
   rolePermissions RolePermission[]
   userRoles       UserRole[]
   createdAt       DateTime         @default(now())

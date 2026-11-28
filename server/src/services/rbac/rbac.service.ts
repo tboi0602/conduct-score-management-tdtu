@@ -1,4 +1,5 @@
 import { prisma } from "@config/prisma";
+import { assertAssignablePermissions } from "@services/rbac/role-guard";
 import { ApiError } from "@utils/ApiError";
 import { createPaginationMeta, type PaginationParams } from "@utils/pagination";
 
@@ -113,7 +114,7 @@ export async function createRole(
   code: string,
   permissionIds: string[],
   displayName?: string | null,
-  _actorId?: string,
+  actorId?: string,
 ) {
   const normalizedCode = code.trim().toUpperCase();
   if (!normalizedCode) throw new ApiError(400, "Role code is required");
@@ -124,6 +125,7 @@ export async function createRole(
     );
   }
   if (permissionIds.length) await assertPermissionIds(permissionIds);
+  if (actorId) await assertAssignablePermissions(actorId, permissionIds);
   return prisma.role
     .create({
       data: {
@@ -143,7 +145,7 @@ export async function updateRole(
   code: string,
   permissionIds: string[],
   displayName?: string | null,
-  _actorId?: string,
+  actorId?: string,
 ) {
   const normalizedCode = code.trim().toUpperCase();
   if (!normalizedCode) throw new ApiError(400, "Role code is required");
@@ -159,6 +161,21 @@ export async function updateRole(
     throw new ApiError(403, "System role code cannot be renamed");
   }
   if (permissionIds.length) await assertPermissionIds(permissionIds);
+  if (actorId) {
+    // Permissions the role already has may be kept; only newly granted ones are checked.
+    const currentPermissionIds = new Set(
+      (
+        await prisma.rolePermission.findMany({
+          where: { roleId: id },
+          select: { permissionId: true },
+        })
+      ).map(({ permissionId }) => permissionId),
+    );
+    await assertAssignablePermissions(
+      actorId,
+      permissionIds.filter((permissionId) => !currentPermissionIds.has(permissionId)),
+    );
+  }
   const wildcardPerm = await prisma.permission.findUnique({
     where: { permission: "*" },
     select: { id: true },

@@ -69,14 +69,6 @@ export function useUsersManagement(mode?: "STUDENT" | "STAFF") {
     mutationFn: scoped ? adminService.deleteFacultyStudents : adminService.deleteStudents,
     queryKeys: [queryKeys.users.all],
   });
-  const bulkActivateStaff = useBulkAction({
-    mutationFn: (ids) =>
-      (scoped ? adminService.setFacultyStaffStatuses : adminService.setStaffStatuses)(
-        ids,
-        "ACTIVE",
-      ),
-    queryKeys: [queryKeys.users.all, queryKeys.auth.me],
-  });
   const bulkDisableStaff = useBulkAction({
     mutationFn: (ids) =>
       (scoped ? adminService.setFacultyStaffStatuses : adminService.setStaffStatuses)(
@@ -214,7 +206,7 @@ export function useUsersManagement(mode?: "STUDENT" | "STAFF") {
           ? adminService.setFacultyStaffStatuses([deleting.id], "DISABLED")
           : adminService.setStaffStatuses([deleting.id], "DISABLED"),
       {
-        successMessage: t.disabled,
+        successMessage: t.userDisabled,
         onSuccess: () => {
           void queryClient.invalidateQueries({ queryKey: queryKeys.users.all });
           setDeleting(null);
@@ -257,7 +249,6 @@ export function useUsersManagement(mode?: "STUDENT" | "STAFF") {
       mode === "STAFF" &&
       (scoped ? access.can("faculty-staff.disable") : access.can("user.update")),
     bulkDeleteStudents,
-    bulkActivateStaff,
     bulkDisableStaff,
     canCreateStaff:
       mode === "STUDENT"

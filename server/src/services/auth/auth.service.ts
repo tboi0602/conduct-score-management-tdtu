@@ -5,7 +5,6 @@ import jwt from "jsonwebtoken";
 import { signAccessToken, signRefreshToken, verifyRefreshToken, type AppRole } from "@config/auth";
 import { prisma } from "@config/prisma";
 import { redisClient } from "@redis";
-// Management access is determined by hasManagementAccess(permissions)
 import { hasManagementAccess } from "@services/auth/access";
 import { ApiError } from "@utils/ApiError";
 
@@ -182,8 +181,6 @@ export async function revokeRefreshToken(refreshToken: string): Promise<void> {
     // Logout remains idempotent for expired or malformed cookies.
   }
 }
-
-// Management access is determined by hasManagementAccess(permissions)
 
 export async function loginAdmin(email: string, password: string) {
   const user = await prisma.user.findUnique({

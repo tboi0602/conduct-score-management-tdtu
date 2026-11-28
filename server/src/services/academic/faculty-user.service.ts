@@ -4,7 +4,7 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "@config/prisma";
 import { redisClient } from "@redis";
 import { getEventAccess } from "@services/events/event-access.service";
-import { assertAssignableRoles } from "@services/rbac/role-guard";
+import { assertAssignableRoles, withDefaultStudentRole } from "@services/rbac/role-guard";
 import { deleteStudentAccount } from "@services/users/student-account-deletion.service";
 import { ApiError } from "@utils/ApiError";
 import { runBulkAction } from "@utils/bulkAction";
@@ -163,8 +163,10 @@ async function validateInput(actorId: string, input: FacultyUserInput) {
 export async function createFacultyUser(actorId: string, input: FacultyUserInput) {
   const facultyId = await validateInput(actorId, input);
   const isStudent = Boolean(input.studentCode?.trim());
-  const roleIds = [...new Set(input.roleIds)];
-  await assertAssignableRoles(actorId, roleIds);
+  const roleIds = isStudent
+    ? await withDefaultStudentRole(input.roleIds)
+    : [...new Set(input.roleIds)];
+  await assertAssignableRoles(actorId, roleIds, { targetIsStudent: isStudent });
   const password = await bcrypt.hash(input.password?.trim() || "123456", 12);
   const userId = await prisma.$transaction(async (tx) => {
     const user = await tx.user.create({
@@ -219,7 +221,10 @@ export async function updateFacultyUser(actorId: string, id: string, input: Facu
       throw new ApiError(403, "Cannot assign roles to yourself");
     }
   }
-  await assertAssignableRoles(actorId, roleIds);
+  await assertAssignableRoles(actorId, roleIds, {
+    currentRoleIds: current.userRoles.map((ur) => ur.roleId),
+    targetIsStudent: isStudent,
+  });
   const password = input.password ? await bcrypt.hash(input.password, 12) : undefined;
   await prisma.$transaction(async (tx) => {
     await tx.user.update({

@@ -133,7 +133,7 @@ export function UserDetailDrawer({
           label={t.password}
           name="password"
           type="password"
-          placeholder={user ? "••••••" : "123456"}
+          placeholder={user ? t.keepPasswordHint : t.defaultPasswordHint}
           error={apiFieldErrors?.password}
         />
         {isStudent ? (

@@ -172,10 +172,11 @@ export async function seedAuthData(prisma: PrismaClient): Promise<void> {
   }
   for (const [roleName, permissionNames] of Object.entries(permissionsByRole)) {
     const displayName = roleDisplayNames[roleName] ?? roleName;
+    const isStudentDefault = roleName === "STUDENT";
     const role = await prisma.role.upsert({
       where: { code: roleName },
-      update: { displayName },
-      create: { code: roleName, displayName },
+      update: { displayName, isStudentDefault },
+      create: { code: roleName, displayName, isStudentDefault },
     });
 
     for (const permissionName of permissionNames) {
