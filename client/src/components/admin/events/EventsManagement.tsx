@@ -27,7 +27,7 @@ import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { Button } from "@/components/ui/Button";
 import { IconButton } from "@/components/ui/IconButton";
 import { SheetTable } from "@/components/ui/SheetTable";
-import { useColumns, type ColumnDef } from "@/hooks/ui/useColumns";
+import { useEventsColumns } from "@/hooks/events/useEventsColumns";
 import { Modal } from "@/components/ui/Modal";
 import { EventCardGallery } from "@/components/ui/EventCardGallery";
 import { useAdminTranslations } from "@/hooks/layout/useAdminTranslations";
@@ -72,102 +72,11 @@ export function EventsManagement() {
       // The shared mutation reports a localized error and keeps the dialog open.
     }
   };
-  const columnDefs: ColumnDef<(typeof state.items)[number]>[] = [
-    {
-      key: "name",
-      title: t.eventName,
-      minWidth: 240,
-      render: (event) => (
-        <div>
-          <p className="font-semibold text-[#102a50]">{event.name}</p>
-          <p className="text-xs text-[#66758a]">
-            {event.organizer ? organizerLabel(event.organizer) : "TDTU"}
-          </p>
-        </div>
-      ),
-    },
-    {
-      key: "semester",
-      title: t.semester,
-      minWidth: 140,
-      render: (event) => semesterLabel(event.semester, t),
-    },
-    {
-      key: "timeStart",
-      title: t.timeStart,
-      minWidth: 160,
-      render: (event) => formatDate(event.timeStart, locale),
-    },
-    {
-      key: "points",
-      title: t.points,
-      width: 90,
-      align: "center",
-      render: (event) => event.points,
-    },
-    {
-      key: "status",
-      title: t.status,
-      width: 130,
-      render: (event) => {
-        const now = Date.now();
-        const start = new Date(event.timeStart).getTime();
-        const end = new Date(event.timeEnd).getTime();
-        if (now < start)
-          return <span className="text-xs font-bold text-amber-700">{t.UPCOMING}</span>;
-        if (now <= end)
-          return <span className="text-xs font-bold text-[#154a9b]">{t.ONGOING}</span>;
-        return <span className="text-xs font-bold text-emerald-700">{t.COMPLETED}</span>;
-      },
-    },
-    {
-      key: "actions",
-      title: t.actions,
-      width: 190,
-      align: "right",
-      sticky: "right",
-      render: (event) => (
-        <div className="flex justify-end gap-1" onClick={(e) => e.stopPropagation()}>
-          <IconButton label={t.view} onClick={() => loadDetail(event, setViewing)}>
-            <Eye size={15} />
-          </IconButton>
-          {event.deliveryMode === "OFFLINE" && can("event-registration.manage") ? (
-            <IconButton
-              label={t.registrations}
-              tone="brand"
-              onClick={() => router.push(`/admin/events/${event.id}/registrations`)}
-            >
-              <Users size={15} />
-            </IconButton>
-          ) : null}
-          {can("attendance.read") ? (
-            <IconButton
-              label={t.attendance}
-              tone="brand"
-              onClick={() => router.push(`/admin/attendance/${event.id}`)}
-            >
-              <ScanLine size={15} />
-            </IconButton>
-          ) : null}
-          {can("event.update") ? (
-            <IconButton
-              label={t.edit}
-              tone="brand"
-              onClick={() => loadDetail(event, state.openEdit)}
-            >
-              <Pencil size={15} />
-            </IconButton>
-          ) : null}
-          {can("event.delete") ? (
-            <IconButton label={t.delete} tone="danger" onClick={() => state.openDelete(event)}>
-              <Trash2 size={15} />
-            </IconButton>
-          ) : null}
-        </div>
-      ),
-    },
-  ];
-  const { visibleColumns } = useColumns(columnDefs, "sheet.columns.events");
+  const { visibleColumns } = useEventsColumns({
+    onView: (event) => loadDetail(event, setViewing),
+    onEdit: (event) => loadDetail(event, state.openEdit),
+    onDelete: (event) => state.openDelete(event),
+  });
   return (
     <section>
       <AdminPageHeader
