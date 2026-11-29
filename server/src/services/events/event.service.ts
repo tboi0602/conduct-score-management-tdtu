@@ -1,4 +1,4 @@
-import { Prisma, type CheckInMode, type EventDeliveryMode, type EventType } from "@prisma/client";
+import { Prisma, type CheckInMode, type EventDeliveryMode } from "@prisma/client";
 import { prisma } from "@config/prisma";
 import { ApiError } from "@utils/ApiError";
 import { t } from "../../i18n";
@@ -38,7 +38,6 @@ export type EventFilters = {
   search?: string;
   criteriaId?: string;
   semesterId?: string;
-  type?: EventType;
   deliveryMode?: EventDeliveryMode;
   checkInMode?: CheckInMode;
   startsFrom?: Date;
@@ -76,7 +75,6 @@ const eventSelect = {
   registrationEnd: true,
   capacity: true,
   points: true,
-  type: true,
   checkInMode: true,
   attendanceRadiusMeters: true,
   registeredCount: true,
@@ -171,7 +169,6 @@ export async function listEvents(
     criteriaId: filters.criteriaId,
     semesterId: filters.semesterId,
     organizerId: filters.organizerId,
-    type: filters.type,
     deliveryMode: filters.deliveryMode,
     checkInMode: filters.checkInMode,
     timeStart: { gte: filters.startsFrom, lte: filters.startsTo },
@@ -273,7 +270,6 @@ export async function create(input: EventInput, access: EventAccess) {
       data: {
         ...input,
         descriptionPreview: eventDescriptionPreview(input.description),
-        type: organizer.type as EventType,
       },
       select: eventDetailSelect,
     })
@@ -382,7 +378,6 @@ export async function updateEvent(
               ...input,
               registeredCount: movingOnline ? 0 : undefined,
               descriptionPreview: eventDescriptionPreview(input.description),
-              type: organizer.type as EventType,
             },
             select: eventDetailSelect,
           });

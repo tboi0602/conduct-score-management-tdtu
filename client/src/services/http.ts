@@ -102,6 +102,10 @@ export async function authHttp<T>(path: string, init?: RequestInit): Promise<T> 
     refreshedToken = await refreshAccessToken();
   } catch {
     clearAuthSession();
+    if (typeof window !== "undefined" && window.location.pathname !== "/login") {
+      const next = encodeURIComponent(window.location.pathname + window.location.search);
+      window.location.replace(`/login?next=${next}`);
+    }
     throw new HttpError(401, "Session expired");
   }
   response = await request(refreshedToken);

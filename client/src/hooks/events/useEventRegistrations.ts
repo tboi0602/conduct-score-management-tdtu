@@ -3,6 +3,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useToast } from "@/components/ui/ToastProvider";
+import { extractServerErrorMessage } from "@/hooks/api/useApi";
 import { useAdminTranslations } from "@/hooks/layout/useAdminTranslations";
 import { useDebounce } from "@/hooks/shared/useDebounce";
 import { queryKeys } from "@/lib/query-keys";
@@ -48,12 +49,7 @@ export function useEventRegistrations(eventId: string) {
   });
 
   const refresh = async () => {
-    await Promise.all([
-      queryClient.invalidateQueries({
-        queryKey: ["admin", "events", eventId, "registrations"],
-      }),
-      queryClient.invalidateQueries({ queryKey: queryKeys.events.all }),
-    ]);
+    await queryClient.invalidateQueries({ queryKey: queryKeys.events.all });
   };
 
   const add = useMutation({
@@ -63,7 +59,7 @@ export function useEventRegistrations(eventId: string) {
       showToast(t.registrationSaved);
       await refresh();
     },
-    onError: () => showToast(t.registrationFailed, "error"),
+    onError: (error) => showToast(extractServerErrorMessage(error, t.registrationFailed), "error"),
   });
 
   const cancel = useMutation({
@@ -73,7 +69,7 @@ export function useEventRegistrations(eventId: string) {
       showToast(t.registrationSaved);
       await refresh();
     },
-    onError: () => showToast(t.registrationFailed, "error"),
+    onError: (error) => showToast(extractServerErrorMessage(error, t.registrationFailed), "error"),
   });
 
   const pagination = registrations.data?.pagination ?? {

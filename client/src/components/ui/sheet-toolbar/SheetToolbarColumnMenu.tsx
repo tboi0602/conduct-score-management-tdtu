@@ -2,6 +2,9 @@
 
 import { useState } from "react";
 import { Columns3 } from "lucide-react";
+import { Button } from "@/components/ui/Button";
+import { IconButton } from "@/components/ui/IconButton";
+import { useAdminTranslations } from "@/hooks/layout/useAdminTranslations";
 import type { ColumnDef } from "@/hooks/ui/useColumns";
 
 /** Button + dropdown to show or hide table columns. */
@@ -14,18 +17,31 @@ export function SheetToolbarColumnMenu<T>({
   hiddenColumnKeys: string[];
   onToggleColumn: (key: string) => void;
 }) {
+  const { t } = useAdminTranslations();
   const [colMenuOpen, setColMenuOpen] = useState(false);
   return (
     <div className="relative">
-      <button
-        type="button"
+      <IconButton
+        label={t.columns}
+        tooltipSide="bottom"
         onClick={() => setColMenuOpen((prev) => !prev)}
-        className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[#cdd9e7] bg-white px-2.5 text-xs font-semibold text-[#263b58] hover:bg-[#f0f6fd]"
       >
         <Columns3 size={14} />
-      </button>
+      </IconButton>
       {colMenuOpen ? (
         <div className="absolute right-0 top-9 z-50 w-52 rounded-xl border border-[#dce4ef] bg-white p-2 shadow-lg">
+          <div className="mb-1 border-b border-[#edf1f5] pb-1">
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              disabled={hiddenColumnKeys.length === 0}
+              onClick={() => hiddenColumnKeys.forEach((key) => onToggleColumn(key))}
+              className="w-full justify-start text-xs text-[#154a9b]"
+            >
+              {t.showAllColumns}
+            </Button>
+          </div>
           {columns.map((col) => (
             <label
               key={col.key}
