@@ -24,6 +24,7 @@ import { EventForm } from "@/components/admin/events/EventForm";
 import { EventFilters } from "@/components/admin/events/EventFilters";
 import { EventDetails } from "@/components/admin/events/EventDetails";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { Button } from "@/components/ui/Button";
 import { IconButton } from "@/components/ui/IconButton";
 import { Modal } from "@/components/ui/Modal";
 import { EventCardGallery } from "@/components/ui/EventCardGallery";
@@ -85,10 +86,10 @@ export function EventsManagement() {
               <RotateCw size={17} />
             </IconButton>
             {can("event.create") ? (
-              <button type="button" onClick={state.openCreate} className={primaryButton}>
+              <Button type="button" onClick={state.openCreate}>
                 <Plus size={17} />
                 {t.addEvent}
-              </button>
+              </Button>
             ) : null}
           </div>
         }
@@ -112,13 +113,9 @@ export function EventsManagement() {
         </div>
       ) : null}
       <BulkActionBar count={selection.selectedIds.length} onClear={selection.clear}>
-        <button
-          type="button"
-          onClick={() => setBulkDeleteOpen(true)}
-          className="inline-flex items-center gap-2 rounded-xl bg-[#bd3343] px-4 py-2 text-sm font-bold text-white hover:bg-[#a72a38]"
-        >
+        <Button type="button" variant="danger" onClick={() => setBulkDeleteOpen(true)}>
           <Trash2 size={16} /> {t.deleteSelected}
-        </button>
+        </Button>
       </BulkActionBar>
       {state.requestError ? (
         <div className="mt-5 rounded-2xl border border-[#dce4ef] bg-white p-5">
@@ -205,10 +202,11 @@ export function EventsManagement() {
                   images={event.images}
                   onImageClick={() => loadDetail(event, setViewing)}
                 />
-                <button
+                <Button
                   type="button"
+                  variant="ghost"
                   onClick={() => loadDetail(event, setViewing)}
-                  className="mt-3.5 text-left"
+                  className="mt-3.5 block h-auto w-full justify-start p-0 text-left hover:bg-transparent"
                 >
                   <h2 className="line-clamp-2 text-xl font-bold leading-7 tracking-[-.02em] text-[#102a50] transition group-hover:text-[#154a9b]">
                     {event.name}
@@ -227,7 +225,7 @@ export function EventsManagement() {
                   <p className="mt-2 line-clamp-2 text-sm leading-6 text-[#66758a]">
                     {event.descriptionPreview || event.criteria.title}
                   </p>
-                </button>
+                </Button>
                 {event.deliveryMode === "OFFLINE" ? (
                   <p className="mt-4 flex items-start gap-2 text-sm text-[#52647d]">
                     <MapPin size={16} className="mt-0.5 shrink-0 text-[#154a9b]" />

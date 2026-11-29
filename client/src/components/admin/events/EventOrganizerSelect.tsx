@@ -1,6 +1,7 @@
 "use client";
 
 import { CustomSelect } from "@/components/ui/CustomSelect";
+import { Input } from "@/components/ui/Input";
 import { useAdminTranslations } from "@/hooks/layout/useAdminTranslations";
 import { useEventOrganizerOptions } from "@/hooks/events/useEventOptions";
 import { organizerLabel } from "@/lib/event-form";
@@ -27,8 +28,7 @@ export function EventOrganizerSelect({
   );
   return (
     <div className="space-y-2">
-      <input
-        className="w-full rounded-xl border border-[#d9e2ed] px-3 py-2 text-sm"
+      <Input
         value={search}
         onChange={(e) => setSearch(e.target.value)}
         placeholder={t.organizerSearch}

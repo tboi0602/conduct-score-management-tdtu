@@ -5,8 +5,10 @@ import Link from "next/link";
 import { ManagementTable } from "@/components/admin/ManagementTable";
 import { primaryButton } from "@/components/admin/management-styles";
 import { CustomSelect } from "@/components/ui/CustomSelect";
+import { Button } from "@/components/ui/Button";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { IconButton } from "@/components/ui/IconButton";
+import { Input } from "@/components/ui/Input";
 import { Modal } from "@/components/ui/Modal";
 import { useAdminTranslations } from "@/hooks/layout/useAdminTranslations";
 import { useEventRegistrations } from "@/hooks/events/useEventRegistrations";
@@ -40,16 +42,15 @@ export function EventRegistrations({ event }: { event: ManagedEvent }) {
         </p>
       ) : null}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-        <label className="relative flex-1">
-          <Search size={17} className="absolute left-3 top-3 text-[#718096]" />
-          <input
+        <div className="flex-1">
+          <Input
+            prefixIcon={<Search size={17} />}
             value={state.term}
             onChange={(e) => state.updateTerm(e.target.value)}
             placeholder={t.registrationSearch}
             aria-label={t.registrationSearch}
-            className="h-11 w-full rounded-xl border border-[#cdd9e7] pl-10 pr-3 text-sm outline-none focus:border-[#154a9b]"
           />
-        </label>
+        </div>
         <div className="w-full sm:w-52">
           <CustomSelect
             value={state.status}
@@ -65,10 +66,10 @@ export function EventRegistrations({ event }: { event: ManagedEvent }) {
             ]}
           />
         </div>
-        <button type="button" onClick={() => state.setAdding(true)} className={primaryButton}>
+        <Button type="button" onClick={() => state.setAdding(true)}>
           <UserPlus size={17} />
           {t.addStudent}
-        </button>
+        </Button>
       </div>
       <ManagementTable
         headers={[t.studentCode, t.fullName, t.registrationStatus, t.registeredAt, t.actions]}
@@ -110,21 +111,21 @@ export function EventRegistrations({ event }: { event: ManagedEvent }) {
         title={t.selectStudent}
         size="md"
       >
-        <input
+        <Input
           value={state.studentTerm}
           onChange={(e) => state.setStudentTerm(e.target.value)}
           placeholder={t.registrationSearch}
           aria-label={t.registrationSearch}
-          className="h-11 w-full rounded-xl border border-[#cdd9e7] px-3 text-sm outline-none focus:border-[#154a9b]"
         />
         <div className="mt-4 max-h-80 space-y-2 overflow-y-auto">
           {(state.students.data?.data ?? []).map((student: StudentOption) => (
-            <button
+            <Button
               key={student.id}
               type="button"
+              variant="secondary"
               disabled={state.add.isPending}
               onClick={() => state.add.mutate(student.id)}
-              className="flex w-full items-center justify-between rounded-xl border border-[#dce4ef] p-3 text-left hover:bg-[#f3f6fa]"
+              className="h-auto w-full justify-between rounded-xl p-3 text-left"
             >
               <span>
                 <strong className="block text-sm text-[#102a50]">{student.user.name}</strong>
@@ -133,7 +134,7 @@ export function EventRegistrations({ event }: { event: ManagedEvent }) {
                 </span>
               </span>
               <UserPlus size={17} className="text-[#154a9b]" />
-            </button>
+            </Button>
           ))}
         </div>
       </Modal>

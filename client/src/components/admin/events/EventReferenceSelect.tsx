@@ -1,7 +1,9 @@
 "use client";
 
 import { Skeleton } from "boneyard-js/react";
+import { Button } from "@/components/ui/Button";
 import { CustomSelect } from "@/components/ui/CustomSelect";
+import { Input } from "@/components/ui/Input";
 import { useAdminTranslations } from "@/hooks/layout/useAdminTranslations";
 import { useEventOptions, type EventReference } from "@/hooks/events/useEventOptions";
 import { semesterLabel } from "@/lib/event-form";
@@ -46,7 +48,7 @@ export function EventReferenceSelect({
         disabled={disabled || query.isFetching || Boolean(query.error) || query.invalidYear}
       />
       {showSearch ? (
-        <input
+        <Input
           aria-label={kind === "criteria" ? t.optionSearch : t.yearSearch}
           type={kind === "semesters" ? "number" : "search"}
           min={kind === "semesters" ? 0 : undefined}
@@ -56,7 +58,7 @@ export function EventReferenceSelect({
           onChange={(event) => query.setSearch(event.target.value)}
           disabled={disabled}
           placeholder={kind === "criteria" ? t.optionSearch : t.yearSearch}
-          className={`${inputClass} !mt-2 !min-h-9 !text-xs`}
+          className="text-xs"
         />
       ) : null}
       {showSearch &&
@@ -99,19 +101,22 @@ export function EventReferenceSelect({
       ) : null}
       {pagination && pagination.totalPages > 1 ? (
         <div className="flex items-center justify-between gap-2 text-xs font-normal text-[#66758a]">
-          <button
+          <Button
             type="button"
+            variant="ghost"
+            size="sm"
             disabled={disabled || query.isFetching || !pagination.hasPreviousPage}
             onClick={() => query.setPage((page) => page - 1)}
-            className="rounded px-1 py-1 hover:text-[#154a9b] disabled:opacity-40"
           >
             {t.previous}
-          </button>
+          </Button>
           <span>
             {t.page} {pagination.page}/{pagination.totalPages}
           </span>
-          <button
+          <Button
             type="button"
+            variant="ghost"
+            size="sm"
             disabled={
               disabled ||
               query.isFetching ||
@@ -119,10 +124,9 @@ export function EventReferenceSelect({
               pagination.page * 20 > 10000
             }
             onClick={() => query.setPage((page) => page + 1)}
-            className="rounded px-1 py-1 hover:text-[#154a9b] disabled:opacity-40"
           >
             {t.next}
-          </button>
+          </Button>
         </div>
       ) : null}
     </div>
