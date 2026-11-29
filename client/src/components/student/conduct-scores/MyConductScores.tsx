@@ -4,7 +4,7 @@ import { useLanguage } from "@/components/i18n/LanguageProvider";
 import { ConductScoreReport } from "@/components/conduct-scores/ConductScoreReport";
 import { CustomSelect } from "@/components/ui/CustomSelect";
 import { PageLoadingSkeleton } from "@/components/ui/PageLoadingSkeleton";
-import { useMyConductScores } from "@/hooks/conduct-score/useConductScores";
+import { useMyConductScores } from "@/hooks/conduct-score/useMyConductScores";
 import { conductScoreMessages } from "@/i18n/conduct-score-messages";
 
 export function MyConductScores() {

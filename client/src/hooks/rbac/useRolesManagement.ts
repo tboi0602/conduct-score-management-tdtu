@@ -1,9 +1,10 @@
 "use client";
 
-import { useCallback, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { usePaginatedData } from "@/hooks/shared/usePaginatedData";
+import { useUrlQueryState } from "@/hooks/shared/useUrlQueryState";
 import { adminService } from "@/services/admin";
 import type { Permission, Role } from "@/types/admin";
 import {
@@ -75,21 +76,38 @@ export function useRolesManagement(search = "") {
     });
   }, [deleting, execute, list, queryClient, t.roleDeleted]);
 
+  const openEditFromParam = useCallback(
+    (role: Role) => {
+      setEditing(role);
+      clearError();
+      setModalOpen(true);
+    },
+    [clearError],
+  );
+  const [openId, setOpenId] = useUrlQueryState("open");
+  useEffect(() => {
+    if (!openId || editing?.id === openId) return;
+    const found = list.items.find((item) => item.id === openId);
+    if (found) openEditFromParam(found);
+  }, [editing?.id, list.items, openEditFromParam, openId]);
+  const setOpenParam = (id: string | null) => setOpenId(id ?? "");
+
   const openCreate = () => {
     setEditing(null);
     clearError();
     setModalOpen(true);
+    setOpenParam(null);
   };
   const openEdit = (role: Role) => {
-    setEditing(role);
-    clearError();
-    setModalOpen(true);
+    openEditFromParam(role);
+    setOpenParam(role.id);
   };
   const closeModal = () => {
     if (!isSaving) {
       setModalOpen(false);
       setEditing(null);
       clearError();
+      setOpenParam(null);
     }
   };
   return {

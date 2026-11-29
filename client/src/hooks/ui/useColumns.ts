@@ -5,6 +5,17 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react
 export type ColumnAlign = "left" | "center" | "right";
 export type HeaderWeight = "normal" | "medium" | "semibold" | "bold";
 
+export interface ColumnFilterOption {
+  value: string;
+  label: string;
+}
+
+export interface ColumnFilterConfig {
+  value: string;
+  options: ColumnFilterOption[];
+  onChange: (value: string) => void;
+}
+
 export interface ColumnDef<T> {
   key: string;
   title: string;
@@ -14,6 +25,7 @@ export interface ColumnDef<T> {
   headerWeight?: HeaderWeight;
   sticky?: "left" | "right";
   sortable?: boolean;
+  filter?: ColumnFilterConfig;
   hidden?: boolean;
   render: (row: T, index: number) => ReactNode;
 }

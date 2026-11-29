@@ -12,7 +12,7 @@ import { useLanguage } from "@/components/i18n/LanguageProvider";
 import { rankingLabel } from "@/components/conduct-scores/ConductScoreReport";
 import { BulkAdjustmentAction } from "@/components/admin/conduct-scores/BulkAdjustmentAction";
 import { useAdminAccess } from "@/hooks/auth/useAdminAccess";
-import { useConductScoresManagement } from "@/hooks/conduct-score/useConductScores";
+import { useConductScoresManagement } from "@/hooks/conduct-score/useConductScoresManagement";
 import { conductScoreMessages } from "@/i18n/conduct-score-messages";
 import type { ConductScoreRanking, ConductScoreStatus } from "@/types/conduct-score";
 

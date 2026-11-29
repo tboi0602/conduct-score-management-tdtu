@@ -56,6 +56,8 @@ export const queryKeys = {
   users: {
     all: ["admin", "users"] as const,
     list: (filters: UserFilters) => ["admin", "users", filters] as const,
+    quickSearch: (filters: UserFilters, scoped: boolean) =>
+      ["admin", "users", "quick-search", scoped, filters] as const,
   },
   roles: {
     all: ["admin", "roles"] as const,

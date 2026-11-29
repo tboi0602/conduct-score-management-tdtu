@@ -18,7 +18,7 @@ import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { CustomSelect } from "@/components/ui/CustomSelect";
 import { Modal } from "@/components/ui/Modal";
 import { PageLoadingSkeleton } from "@/components/ui/PageLoadingSkeleton";
-import { useConductScoreDetail } from "@/hooks/conduct-score/useConductScores";
+import { useConductScoreDetail } from "@/hooks/conduct-score/useConductScoreDetail";
 import { conductScoreMessages } from "@/i18n/conduct-score-messages";
 
 export function ConductScoreDetails({
