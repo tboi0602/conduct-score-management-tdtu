@@ -26,6 +26,8 @@ import { EventDetails } from "@/components/admin/events/EventDetails";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { Button } from "@/components/ui/Button";
 import { IconButton } from "@/components/ui/IconButton";
+import { SheetTable } from "@/components/ui/SheetTable";
+import { useColumns, type ColumnDef } from "@/hooks/ui/useColumns";
 import { Modal } from "@/components/ui/Modal";
 import { EventCardGallery } from "@/components/ui/EventCardGallery";
 import { useAdminTranslations } from "@/hooks/layout/useAdminTranslations";
@@ -70,6 +72,102 @@ export function EventsManagement() {
       // The shared mutation reports a localized error and keeps the dialog open.
     }
   };
+  const columnDefs: ColumnDef<(typeof state.items)[number]>[] = [
+    {
+      key: "name",
+      title: t.eventName,
+      minWidth: 240,
+      render: (event) => (
+        <div>
+          <p className="font-semibold text-[#102a50]">{event.name}</p>
+          <p className="text-xs text-[#66758a]">
+            {event.organizer ? organizerLabel(event.organizer) : "TDTU"}
+          </p>
+        </div>
+      ),
+    },
+    {
+      key: "semester",
+      title: t.semester,
+      minWidth: 140,
+      render: (event) => semesterLabel(event.semester, t),
+    },
+    {
+      key: "timeStart",
+      title: t.timeStart,
+      minWidth: 160,
+      render: (event) => formatDate(event.timeStart, locale),
+    },
+    {
+      key: "points",
+      title: t.points,
+      width: 90,
+      align: "center",
+      render: (event) => event.points,
+    },
+    {
+      key: "status",
+      title: t.status,
+      width: 130,
+      render: (event) => {
+        const now = Date.now();
+        const start = new Date(event.timeStart).getTime();
+        const end = new Date(event.timeEnd).getTime();
+        if (now < start)
+          return <span className="text-xs font-bold text-amber-700">{t.UPCOMING}</span>;
+        if (now <= end)
+          return <span className="text-xs font-bold text-[#154a9b]">{t.ONGOING}</span>;
+        return <span className="text-xs font-bold text-emerald-700">{t.COMPLETED}</span>;
+      },
+    },
+    {
+      key: "actions",
+      title: t.actions,
+      width: 190,
+      align: "right",
+      sticky: "right",
+      render: (event) => (
+        <div className="flex justify-end gap-1" onClick={(e) => e.stopPropagation()}>
+          <IconButton label={t.view} onClick={() => loadDetail(event, setViewing)}>
+            <Eye size={15} />
+          </IconButton>
+          {event.deliveryMode === "OFFLINE" && can("event-registration.manage") ? (
+            <IconButton
+              label={t.registrations}
+              tone="brand"
+              onClick={() => router.push(`/admin/events/${event.id}/registrations`)}
+            >
+              <Users size={15} />
+            </IconButton>
+          ) : null}
+          {can("attendance.read") ? (
+            <IconButton
+              label={t.attendance}
+              tone="brand"
+              onClick={() => router.push(`/admin/attendance/${event.id}`)}
+            >
+              <ScanLine size={15} />
+            </IconButton>
+          ) : null}
+          {can("event.update") ? (
+            <IconButton
+              label={t.edit}
+              tone="brand"
+              onClick={() => loadDetail(event, state.openEdit)}
+            >
+              <Pencil size={15} />
+            </IconButton>
+          ) : null}
+          {can("event.delete") ? (
+            <IconButton label={t.delete} tone="danger" onClick={() => state.openDelete(event)}>
+              <Trash2 size={15} />
+            </IconButton>
+          ) : null}
+        </div>
+      ),
+    },
+  ];
+  const { visibleColumns } = useColumns(columnDefs, "sheet.columns.events");
   return (
     <section>
       <AdminPageHeader
@@ -126,192 +224,31 @@ export function EventsManagement() {
           />
         </div>
       ) : null}
-      <div aria-busy={state.isFetching} className="mt-5 grid gap-5 xl:grid-cols-2">
-        {state.isLoading || state.isFetching
-          ? Array.from({ length: 4 }, (_, index) => (
-              <div
-                key={index}
-                className="h-72 animate-pulse rounded-[22px] border border-[#dce4ef] bg-white"
-              />
-            ))
-          : state.items.map((event) => (
-              <article
-                key={event.id}
-                className="group relative flex min-h-72 flex-col overflow-hidden rounded-[24px] border border-[#d9e3ee] bg-white p-5 shadow-[0_20px_48px_-38px_rgba(16,42,80,.62)] transition duration-200 hover:-translate-y-1 hover:border-[#b9cae0] hover:shadow-[0_26px_55px_-36px_rgba(16,42,80,.6)]"
-              >
-                <span className="absolute inset-x-0 top-0 h-1 bg-[#154a9b] opacity-85" />
-                <header className="flex items-start justify-between gap-4">
-                  <div className="flex min-w-0 items-center gap-3">
-                    {canDelete ? (
-                      <SelectionCheckbox
-                        checked={selection.selectedSet.has(event.id)}
-                        onChange={() => selection.toggle(event.id)}
-                        label={`${t.selectRow}: ${event.name}`}
-                      />
-                    ) : null}
-                    <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-[#eaf2fc] font-bold text-[#154a9b]">
-                      {(event.organizer ? organizerLabel(event.organizer) : "TDTU")
-                        .charAt(0)
-                        .toUpperCase()}
-                    </span>
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-bold text-[#263b58]">
-                        {event.organizer ? organizerLabel(event.organizer) : "TDTU"}
-                      </p>
-                      <p className="mt-0.5 text-xs text-[#718096]">
-                        {semesterLabel(event.semester, t)} · {t[event.type]}
-                      </p>
-                    </div>
-                  </div>
-                  <div className="flex shrink-0 flex-wrap items-center gap-1.5">
-                    {(() => {
-                      const now = Date.now();
-                      const start = new Date(event.timeStart).getTime();
-                      const end = new Date(event.timeEnd).getTime();
-                      if (now < start) {
-                        return (
-                          <span className="rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1 text-xs font-bold text-amber-700">
-                            {t.UPCOMING}
-                          </span>
-                        );
-                      }
-                      if (now <= end) {
-                        return (
-                          <span className="rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1 text-xs font-bold text-[#154a9b]">
-                            {t.ONGOING}
-                          </span>
-                        );
-                      }
-                      return (
-                        <span className="rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-bold text-emerald-700">
-                          {t.COMPLETED}
-                        </span>
-                      );
-                    })()}
-                    <span className="rounded-lg bg-[#edf4fc] px-2.5 py-1 text-xs font-bold text-[#154a9b]">
-                      {t[event.deliveryMode]}
-                    </span>
-                    {event.deliveryMode === "OFFLINE" ? (
-                      <span className="rounded-lg bg-[#f1f5f9] px-2.5 py-1 text-xs font-bold text-[#52647d]">
-                        {t[event.checkInMode]}
-                      </span>
-                    ) : null}
-                  </div>
-                </header>
-                <EventCardGallery
-                  images={event.images}
-                  onImageClick={() => loadDetail(event, setViewing)}
-                />
-                <Button
-                  type="button"
-                  variant="ghost"
-                  onClick={() => loadDetail(event, setViewing)}
-                  className="mt-3.5 block h-auto w-full justify-start p-0 text-left hover:bg-transparent"
-                >
-                  <h2 className="line-clamp-2 text-xl font-bold leading-7 tracking-[-.02em] text-[#102a50] transition group-hover:text-[#154a9b]">
-                    {event.name}
-                  </h2>
-                  <div className="mt-2 space-y-1 text-xs">
-                    <p className="font-semibold text-[#154a9b]">
-                      {event.organizer ? organizerLabel(event.organizer) : "TDTU"}
-                    </p>
-                    {organizerFacultyName(event.organizer) ? (
-                      <p className="text-[#66758a]">
-                        <span className="font-medium text-[#4a5568]">Khoa:</span>{" "}
-                        {organizerFacultyName(event.organizer)}
-                      </p>
-                    ) : null}
-                  </div>
-                  <p className="mt-2 line-clamp-2 text-sm leading-6 text-[#66758a]">
-                    {event.descriptionPreview || event.criteria.title}
-                  </p>
-                </Button>
-                {event.deliveryMode === "OFFLINE" ? (
-                  <p className="mt-4 flex items-start gap-2 text-sm text-[#52647d]">
-                    <MapPin size={16} className="mt-0.5 shrink-0 text-[#154a9b]" />
-                    <span className="line-clamp-2">{event.location || t.locationPending}</span>
-                  </p>
-                ) : null}
-                <div className="mt-5 grid gap-3 border-y border-[#e8edf3] py-4 text-sm text-[#52647d] sm:grid-cols-3">
-                  <p className="flex items-center gap-2">
-                    <CalendarDays size={16} className="shrink-0 text-[#154a9b]" />
-                    <span>{formatDate(event.timeStart, locale)}</span>
-                  </p>
-                  <p className="flex items-center gap-2">
-                    <Award size={16} className="shrink-0 text-[#154a9b]" />
-                    <span>
-                      {event.points} {t.points}
-                    </span>
-                  </p>
-                  {event.deliveryMode === "OFFLINE" ? (
-                    <p className="flex items-center gap-2">
-                      <Users size={16} className="shrink-0 text-[#154a9b]" />
-                      <span>
-                        {event.registeredCount}
-                        {event.capacity === null ? "" : `/${event.capacity}`}
-                      </span>
-                    </p>
-                  ) : null}
-                </div>
-                <footer className="mt-auto flex flex-wrap justify-end gap-2 pt-4">
-                  <IconButton label={t.view} onClick={() => loadDetail(event, setViewing)}>
-                    <Eye size={16} />
-                  </IconButton>
-                  {event.deliveryMode === "OFFLINE" && can("event-registration.manage") ? (
-                    <IconButton
-                      label={t.registrations}
-                      tone="brand"
-                      onClick={() => router.push(`/admin/events/${event.id}/registrations`)}
-                    >
-                      <Users size={16} />
-                    </IconButton>
-                  ) : null}
-                  {can("attendance.read") ? (
-                    <IconButton
-                      label={t.attendance}
-                      tone="brand"
-                      onClick={() => router.push(`/admin/attendance/${event.id}`)}
-                    >
-                      <ScanLine size={16} />
-                    </IconButton>
-                  ) : null}
-                  {can("event.update") ? (
-                    <IconButton
-                      label={t.edit}
-                      tone="brand"
-                      onClick={() => loadDetail(event, state.openEdit)}
-                    >
-                      <Pencil size={16} />
-                    </IconButton>
-                  ) : null}
-                  {can("event.delete") ? (
-                    <IconButton
-                      label={t.delete}
-                      tone="danger"
-                      onClick={() => state.openDelete(event)}
-                    >
-                      <Trash2 size={16} />
-                    </IconButton>
-                  ) : null}
-                </footer>
-              </article>
-            ))}
+      <div className="mt-5 overflow-hidden rounded-2xl border border-[#d9e3ee] bg-white">
+        <SheetTable
+          columns={visibleColumns}
+          data={state.items}
+          rowKey={(event) => event.id}
+          isLoading={state.isLoading || state.isFetching}
+          pagination={state.pagination}
+          onPageChange={state.setPage}
+          onRowClick={(event) => loadDetail(event, setViewing)}
+          emptyTitle={t.noData}
+          emptyDescription={t.tryFilter}
+          rowSelection={
+            canDelete
+              ? {
+                  selectedIds: selection.selectedSet,
+                  isAllSelected: selection.allSelected,
+                  onToggleRow: selection.toggle,
+                  onToggleAll: selection.toggleAll,
+                  selectAllLabel: t.selectAllPage,
+                  selectRowLabel: (id) => `${t.selectRow}: ${id}`,
+                }
+              : undefined
+          }
+        />
       </div>
-      {!state.isLoading && !state.isFetching && !state.requestError && state.items.length === 0 ? (
-        <p className="mt-5 rounded-2xl border border-dashed border-[#cad5e5] bg-white p-10 text-center text-sm text-[#66758a]">
-          {t.noData} {t.tryFilter}
-        </p>
-      ) : null}
-      {state.pagination.totalPages > 1 ? (
-        <div className="mt-5 overflow-hidden rounded-2xl border border-[#dce4ef] bg-white">
-          <PaginationControls
-            pagination={state.pagination}
-            onPageChange={state.setPage}
-            disabled={state.isFetching || Boolean(state.requestError)}
-            maxOffset={10000}
-          />
-        </div>
-      ) : null}
       <Modal
         open={state.isModalOpen}
         onClose={state.closeModal}
