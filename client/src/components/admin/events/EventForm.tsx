@@ -36,6 +36,7 @@ export function EventForm({
   onCancel: () => void;
 }) {
   const { t } = useAdminTranslations();
+  const [imageError, setImageError] = useState<string | null>(null);
   const { profile } = useAdminAccess();
   const [criterion, setCriterion] = useState<EventReference | null>(event?.criteria ?? null);
   const [semester, setSemester] = useState<EventReference | null>(event?.semester ?? null);
@@ -160,8 +161,10 @@ export function EventForm({
                     const files = Array.from(e.target.files ?? []);
                     files.forEach((file) => {
                       if (file.size > 10 * 1024 * 1024) {
+                        setImageError(t.imageTooLarge);
                         return;
                       }
+                      setImageError(null);
                       const reader = new FileReader();
                       reader.onload = () => {
                         if (!reader.result) return;

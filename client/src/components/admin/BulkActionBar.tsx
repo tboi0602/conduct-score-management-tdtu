@@ -20,8 +20,8 @@ export function BulkActionBar({
   if (count === 0) return null;
   return (
     <div
-      className={`fixed left-1/2 z-40 flex -translate-x-1/2 items-center gap-1.5 rounded-full border border-[#bed0e6] bg-[#f2f7fd]/95 px-3 py-1 text-[11px] shadow-md backdrop-blur-sm transition-all ${
-        hasActiveFilters ? "bottom-16" : "bottom-10"
+      className={`fixed left-1/2 z-40 flex max-w-[calc(100vw-24px)] -translate-x-1/2 items-center gap-2 overflow-hidden whitespace-nowrap rounded-full border border-[#bed0e6] bg-[#f2f7fd]/95 px-2.5 py-1 text-[11px] shadow-md backdrop-blur-sm transition-all ${
+        hasActiveFilters ? "bottom-10 sm:bottom-16" : "bottom-10"
       }`}
     >
       <div className="flex items-center gap-2 text-sm font-bold text-[#154a9b]">

@@ -117,7 +117,7 @@ export function SheetTable<T>({
                 const isSorted = sortBy === col.key;
                 const stickyCls =
                   col.sticky === "left"
-                    ? "sticky left-0 z-[1] bg-[#f7f9fc] shadow-[inset_-1px_0_0_#e2e8f0,inset_0_-1px_0_#d8e2ee]"
+                    ? "md:sticky md:left-0 md:z-[1] md:bg-[#f7f9fc] md:shadow-[inset_-1px_0_0_#e2e8f0,inset_0_-1px_0_#d8e2ee]"
                     : col.sticky === "right"
                       ? "sticky right-0 z-10 bg-[#f7f9fc] shadow-[inset_1px_0_0_#e2e8f0,inset_0_-1px_0_#d8e2ee]"
                       : "";
@@ -206,7 +206,7 @@ export function SheetTable<T>({
                       const align = ALIGN_CLASS[col.align ?? "left"];
                       const stickyCls =
                         col.sticky === "left"
-                          ? "sticky left-0 z-[1] bg-[#f7f9fc] shadow-[inset_-1px_0_0_#e2e8f0,inset_0_-1px_0_#e2e8f0]"
+                          ? "md:sticky md:left-0 md:z-[1] md:bg-[#f7f9fc] md:shadow-[inset_-1px_0_0_#e2e8f0,inset_0_-1px_0_#e2e8f0]"
                           : col.sticky === "right"
                             ? "sticky right-0 z-[1] bg-white shadow-[inset_1px_0_0_#e2e8f0,inset_0_-1px_0_#e2e8f0]"
                             : "";

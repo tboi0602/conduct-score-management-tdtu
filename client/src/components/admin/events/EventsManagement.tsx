@@ -160,9 +160,14 @@ export function EventsManagement() {
           onClear={selection.clear}
           hasActiveFilters={Boolean(status || deliveryMode || criteriaId || semesterId || organizerId)}
         >
-          <Button type="button" variant="danger" onClick={() => setBulkDeleteOpen(true)}>
-            <Trash2 size={16} /> {t.deleteSelected}
-          </Button>
+          <IconButton
+            label={t.deleteSelected}
+            tone="danger"
+            className="!h-7 !w-7"
+            onClick={() => setBulkDeleteOpen(true)}
+          >
+            <Trash2 size={13} />
+          </IconButton>
         </BulkActionBar>
         <div className="min-h-0 flex-1">
           <SheetTable
