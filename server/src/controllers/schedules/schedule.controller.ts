@@ -4,15 +4,17 @@ import { ScheduleExceptionStatus } from "@prisma/client";
 import type { AuthContext } from "@middleware/auth.middleware";
 import * as schedules from "@services/schedules/schedule.service";
 import { ApiError } from "@utils/ApiError";
+import { t } from "../../i18n";
 import { enumInput, integerInput, objectInput, uuidInput } from "@utils/crudValidation";
 
 const auth = (res: Response) => res.locals.auth as AuthContext;
 const queryText = (value: unknown, name: string) => {
-  if (typeof value !== "string" || !value) throw new ApiError(400, `${name} is required`);
+  if (typeof value !== "string" || !value)
+    throw new ApiError(400, t("schedule.fieldRequired", { name }));
   return value;
 };
 const arrayInput = (value: unknown, name: string): unknown[] => {
-  if (!Array.isArray(value)) throw new ApiError(400, `${name} must be an array`);
+  if (!Array.isArray(value)) throw new ApiError(400, t("schedule.fieldMustBeArray", { name }));
   return value;
 };
 

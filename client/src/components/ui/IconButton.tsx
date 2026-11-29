@@ -18,7 +18,7 @@ export function IconButton({
   label: string;
   children: ReactNode;
   tone?: keyof typeof tones;
-  tooltipSide?: "top" | "right" | "left";
+  tooltipSide?: "top" | "right" | "left" | "bottom";
 }) {
   return (
     <Tooltip label={label} side={tooltipSide}>

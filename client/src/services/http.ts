@@ -16,11 +16,19 @@ export class HttpError extends Error {
 
 let refreshPromise: Promise<string> | null = null;
 
+function getLanguageHeader(): Record<string, string> {
+  if (typeof window === "undefined") return {};
+  const saved = window.localStorage.getItem("locale");
+  const language = saved === "en" ? "en" : "vi";
+  return { "Accept-Language": language };
+}
+
 async function refreshAccessToken(): Promise<string> {
   if (!refreshPromise) {
     refreshPromise = fetch(`${env.apiBaseUrl}/api/v1/auth/refresh`, {
       method: "POST",
       credentials: "include",
+      headers: getLanguageHeader(),
     })
       .then(async (response) => {
         if (!response.ok) throw new HttpError(401, "Session expired");
@@ -60,7 +68,11 @@ async function parseResponse<T>(response: Response): Promise<T> {
 }
 
 export async function http<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(`${env.apiBaseUrl}${path}`, { ...init, credentials: "include" });
+  const response = await fetch(`${env.apiBaseUrl}${path}`, {
+    ...init,
+    credentials: "include",
+    headers: { ...getLanguageHeader(), ...init?.headers },
+  });
 
   return parseResponse<T>(response);
 }
@@ -73,7 +85,11 @@ export async function authHttp<T>(path: string, init?: RequestInit): Promise<T> 
     fetch(`${env.apiBaseUrl}${path}`, {
       ...init,
       credentials: "include",
-      headers: { ...init?.headers, Authorization: `Bearer ${accessToken}` },
+      headers: {
+        ...getLanguageHeader(),
+        ...init?.headers,
+        Authorization: `Bearer ${accessToken}`,
+      },
     });
 
   let response = session.accessToken

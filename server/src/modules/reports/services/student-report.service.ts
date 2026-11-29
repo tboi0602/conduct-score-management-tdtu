@@ -3,6 +3,7 @@ import { Ranking, Prisma } from "@prisma/client";
 import { prisma } from "@config/prisma";
 import { getEventAccess } from "@services/events/event-access.service";
 import { ApiError } from "@utils/ApiError";
+import { t } from "../../../i18n";
 import { createPaginationMeta, type PaginationParams } from "@utils/pagination";
 
 const rankings = Object.values(Ranking);
@@ -22,7 +23,7 @@ export async function getStudentReport(
   const access = await getEventAccess(actorId);
   const canManageAllFaculties = access.manageAnyUnit;
   if (!canManageAllFaculties && !access.facultyId) {
-    throw new ApiError(409, "A primary faculty must be assigned");
+    throw new ApiError(409, t("reports.primaryFacultyRequired"));
   }
 
   // Determine active faculty scope
@@ -39,7 +40,7 @@ export async function getStudentReport(
         orderBy: [{ year: "desc" }, { type: "asc" }],
         select: { id: true, year: true, type: true },
       });
-  if (!semester) throw new ApiError(404, "Semester not found");
+  if (!semester) throw new ApiError(404, t("reports.semesterNotFound"));
   const semesterId = semester.id;
 
   const classFilter: Prisma.ClassWhereInput = {
@@ -58,7 +59,7 @@ export async function getStudentReport(
     filters.ranking !== "UNRATED" &&
     !rankings.includes(filters.ranking as Ranking)
   )
-    throw new ApiError(400, "Invalid ranking filter");
+    throw new ApiError(400, t("reports.invalidRankingFilter"));
 
   const where: Prisma.StudentWhereInput = {
     class: classFilter,

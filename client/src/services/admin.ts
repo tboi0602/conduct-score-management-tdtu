@@ -1,4 +1,5 @@
 import { authHttp } from "@/services/http";
+import { syncLocaleFromUser } from "@/lib/auth-storage";
 import type {
   AdminUser,
   CurrentUserProfile,
@@ -166,7 +167,14 @@ export const adminService = {
     ),
   deleteAcademic: (kind: AcademicKind, id: string) =>
     authHttp<void>(`/api/v1/academic/${kind}/${id}`, { method: "DELETE" }),
-  getCurrentUser: () => authHttp<{ ok: true; data: CurrentUserProfile }>("/api/v1/auth/me"),
+  getCurrentUser: async () => {
+    const response = await authHttp<{
+      ok: true;
+      data: CurrentUserProfile & { language?: "vi" | "en" };
+    }>("/api/v1/auth/me");
+    syncLocaleFromUser(response.data.language);
+    return response;
+  },
   updateCurrentStudent: (payload: StudentProfilePayload) =>
     authHttp<{ ok: true; data: CurrentUserProfile }>("/api/v1/auth/me", {
       method: "PUT",

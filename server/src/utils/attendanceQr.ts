@@ -2,6 +2,7 @@ import { createHmac, timingSafeEqual } from "crypto";
 import { logger } from "@config/logger";
 import { attendanceQrValidationTotal } from "@metrics";
 import { ApiError } from "@utils/ApiError";
+import { t } from "../i18n";
 import { env } from "@config/env";
 
 const PERIOD_MS = 5 * 60 * 1000;
@@ -39,13 +40,13 @@ export function verifyAttendanceQrToken(token: string, now = Date.now()): string
     (slot !== current && !previousAllowed)
   ) {
     attendanceQrValidationTotal.inc({ result: "expired" });
-    throw new ApiError(409, "QR token is invalid or expired", "QR_EXPIRED");
+    throw new ApiError(409, t("utils.qrInvalidOrExpired"), "QR_EXPIRED");
   }
   const expected = Buffer.from(signature(sessionId, slot));
   const actual = Buffer.from(supplied);
   if (expected.length !== actual.length || !timingSafeEqual(expected, actual)) {
     attendanceQrValidationTotal.inc({ result: "invalid" });
-    throw new ApiError(409, "QR token is invalid or expired", "QR_INVALID");
+    throw new ApiError(409, t("utils.qrInvalidOrExpired"), "QR_INVALID");
   }
   attendanceQrValidationTotal.inc({ result: "valid" });
   return sessionId;

@@ -1,6 +1,7 @@
 import { Prisma, type CheckInMode, type EventDeliveryMode, type EventType } from "@prisma/client";
 import { prisma } from "@config/prisma";
 import { ApiError } from "@utils/ApiError";
+import { t } from "../../i18n";
 import { runBulkAction } from "@utils/bulkAction";
 import { mapCrudError } from "@utils/crudError";
 import { createPaginationMeta, type PaginationParams } from "@utils/pagination";
@@ -193,27 +194,27 @@ export async function findById(id: string, access: EventAccess) {
     where: { id, ...eventScope(access) },
     select: eventDetailSelect,
   });
-  if (!event) throw new ApiError(404, "Event not found");
+  if (!event) throw new ApiError(404, t("events.notFound"));
   return event;
 }
 
 function validateTimes(input: EventInput): void {
-  if (input.timeEnd <= input.timeStart) throw new ApiError(400, "timeEnd must be after timeStart");
+  if (input.timeEnd <= input.timeStart) throw new ApiError(400, t("events.timeEndAfterTimeStart"));
   if (input.deliveryMode === "OFFLINE") {
     if (!input.registrationStart || !input.registrationEnd) {
-      throw new ApiError(400, "Offline events require a registration window");
+      throw new ApiError(400, t("events.offlineRequiresRegistration"));
     }
     if (input.registrationStart >= input.registrationEnd) {
-      throw new ApiError(400, "registrationStart must be before registrationEnd");
+      throw new ApiError(400, t("events.registrationStartBeforeEnd"));
     }
     if (input.registrationEnd > input.timeStart) {
-      throw new ApiError(400, "registrationEnd must not be after timeStart");
+      throw new ApiError(400, t("events.registrationEndNotAfterStart"));
     }
     if (input.capacity !== null && input.capacity < 1) {
-      throw new ApiError(400, "capacity must be a positive integer or null");
+      throw new ApiError(400, t("events.capacityPositiveOrNull"));
     }
     if (input.attendanceRadiusMeters < 10 || input.attendanceRadiusMeters > 5000) {
-      throw new ApiError(400, "attendanceRadiusMeters must be between 10 and 5000");
+      throw new ApiError(400, t("events.attendanceRadiusRange"));
     }
     const date = (value: Date) =>
       new Intl.DateTimeFormat("en-CA", {
@@ -223,12 +224,12 @@ function validateTimes(input: EventInput): void {
         day: "2-digit",
       }).format(value);
     if (date(input.timeStart) !== date(input.timeEnd)) {
-      throw new ApiError(400, "Offline events must start and end on the same day");
+      throw new ApiError(400, t("events.offlineSameDay"));
     }
     return;
   }
   if (!input.googleFormUrl) {
-    throw new ApiError(400, "Online events require a Google Form URL", "GOOGLE_FORM_URL_REQUIRED");
+    throw new ApiError(400, t("events.onlineRequiresGoogleForm"), "GOOGLE_FORM_URL_REQUIRED");
   }
   if (
     input.onlinePassingScore === null ||
@@ -237,7 +238,7 @@ function validateTimes(input: EventInput): void {
   ) {
     throw new ApiError(
       400,
-      "Online events require a finite non-negative passing score",
+      t("events.onlineRequiresPassingScore"),
       "ONLINE_PASSING_SCORE_REQUIRED",
     );
   }
@@ -245,18 +246,14 @@ function validateTimes(input: EventInput): void {
   try {
     url = new URL(input.googleFormUrl);
   } catch {
-    throw new ApiError(400, "googleFormUrl must be a valid URL", "INVALID_GOOGLE_FORM_URL");
+    throw new ApiError(400, t("events.invalidGoogleFormUrl"), "INVALID_GOOGLE_FORM_URL");
   }
   const isGoogleForm =
     url.protocol === "https:" &&
     (url.hostname === "forms.gle" ||
       (url.hostname === "docs.google.com" && url.pathname.startsWith("/forms/")));
   if (!isGoogleForm) {
-    throw new ApiError(
-      400,
-      "googleFormUrl must use docs.google.com/forms or forms.gle",
-      "INVALID_GOOGLE_FORM_URL",
-    );
+    throw new ApiError(400, t("events.googleFormDomain"), "INVALID_GOOGLE_FORM_URL");
   }
   if (
     input.registrationStart !== null ||
@@ -264,10 +261,7 @@ function validateTimes(input: EventInput): void {
     input.capacity !== null ||
     input.checkInMode !== "ONE_WAY"
   ) {
-    throw new ApiError(
-      400,
-      "Online events cannot use registration, capacity, or two-way attendance",
-    );
+    throw new ApiError(400, t("events.onlineNoRegistrationCapacityTwoWay"));
   }
 }
 
@@ -322,13 +316,13 @@ export async function updateEvent(
               },
             },
           });
-          if (!current) throw new ApiError(404, "Event not found");
+          if (!current) throw new ApiError(404, t("events.notFound"));
           if (
             input.deliveryMode === "OFFLINE" &&
             input.capacity !== null &&
             input.capacity < current.registeredCount
           ) {
-            throw new ApiError(409, "capacity cannot be lower than the active registration count");
+            throw new ApiError(409, t("events.capacityBelowActiveCount"));
           }
           const movingOnline =
             current.deliveryMode === "OFFLINE" && input.deliveryMode === "ONLINE";
@@ -343,7 +337,7 @@ export async function updateEvent(
           ) {
             throw new ApiError(
               409,
-              "The online passing score is locked after the first import batch",
+              t("events.onlinePassingScoreLocked"),
               "ONLINE_PASSING_SCORE_LOCKED",
             );
           }
@@ -361,7 +355,7 @@ export async function updateEvent(
             if (!confirmOnlineConversion) {
               throw new ApiError(
                 409,
-                "Moving an offline event online requires confirmation",
+                t("events.onlineConversionRequiresConfirmation"),
                 "EVENT_ONLINE_CONVERSION_CONFIRMATION_REQUIRED",
               );
             }
@@ -413,7 +407,7 @@ export async function updateEvent(
       throw mapCrudError(error);
     }
   }
-  throw new ApiError(409, "Event update conflict; please retry");
+  throw new ApiError(409, t("events.updateConflict"));
 }
 
 export async function deleteEvent(id: string, access: EventAccess): Promise<void> {
@@ -421,7 +415,7 @@ export async function deleteEvent(id: string, access: EventAccess): Promise<void
     where: { id, ...eventScope(access) },
     select: { id: true, organizer: { select: { facultyId: true } } },
   });
-  if (!current) throw new ApiError(404, "Event not found");
+  if (!current) throw new ApiError(404, t("events.notFound"));
   await prisma.event.delete({ where: { id }, select: { id: true } }).catch(mapCrudError);
   await invalidateDashboardCache(current.organizer?.facultyId);
 }

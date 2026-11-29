@@ -1,5 +1,6 @@
 import { prisma } from "@config/prisma";
 import { ApiError } from "@utils/ApiError";
+import { t } from "../../i18n";
 
 export type EventAccess = { userId: string; facultyId: string | null; manageAnyUnit: boolean };
 
@@ -20,7 +21,7 @@ export async function getEventAccess(userId: string): Promise<EventAccess> {
       },
     },
   });
-  if (!user) throw new ApiError(401, "User not found");
+  if (!user) throw new ApiError(401, t("events.userNotFound"));
   const granted = user.userRoles.flatMap(({ role }) =>
     role.rolePermissions.map(({ permission }) => permission.permission),
   );

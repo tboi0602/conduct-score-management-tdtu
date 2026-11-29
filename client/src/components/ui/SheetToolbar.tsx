@@ -110,7 +110,8 @@ export function SheetToolbar<T>({
             <IconButton
               label={t.next}
               onClick={() => scrollByAmount(220)}
-              className="!h-8 !w-7 shrink-0 !rounded-lg"
+              className="!h-8 !w-8 shrink-0 !rounded-lg"
+              tooltipSide="bottom"
             >
               <ChevronRight size={14} />
             </IconButton>

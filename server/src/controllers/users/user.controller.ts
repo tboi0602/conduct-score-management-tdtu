@@ -3,6 +3,7 @@ import type { Request, Response } from "express";
 import type { AuthContext } from "@middleware/auth.middleware";
 import * as userService from "@services/users/user.service";
 import { ApiError } from "@utils/ApiError";
+import { t } from "../../i18n";
 import { parsePagination } from "@utils/pagination";
 import { enumInput, objectInput, optionalQuery, uuidArrayInput } from "@utils/crudValidation";
 
@@ -28,7 +29,7 @@ function parseInput(req: Request): userService.UserInput {
       primaryFacultyId !== null &&
       typeof primaryFacultyId !== "string")
   ) {
-    throw new ApiError(400, "Invalid user data");
+    throw new ApiError(400, t("user.invalidUserData"));
   }
   return { email, name, password, roleIds, studentCode, classId, primaryFacultyId };
 }

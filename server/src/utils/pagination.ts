@@ -1,6 +1,7 @@
 import type { Request } from "express";
 
 import { ApiError } from "@utils/ApiError";
+import { t } from "../i18n";
 
 const DEFAULT_PAGE = 1;
 const DEFAULT_LIMIT = 20;
@@ -24,12 +25,12 @@ export type PaginationMeta = {
 function parsePositiveInteger(value: unknown, fallback: number, field: string): number {
   if (value === undefined) return fallback;
   if (typeof value !== "string" || !/^\d+$/.test(value)) {
-    throw new ApiError(400, `${field} must be a positive integer`);
+    throw new ApiError(400, t("utils.positiveInteger", { field }));
   }
 
   const parsed = Number(value);
   if (!Number.isSafeInteger(parsed) || parsed < 1) {
-    throw new ApiError(400, `${field} must be a positive integer`);
+    throw new ApiError(400, t("utils.positiveInteger", { field }));
   }
   return parsed;
 }
@@ -42,15 +43,15 @@ export function parsePagination(
   const limit = parsePositiveInteger(query.limit, DEFAULT_LIMIT, "limit");
 
   if (limit > MAX_LIMIT) {
-    throw new ApiError(400, `limit cannot exceed ${MAX_LIMIT}`);
+    throw new ApiError(400, t("utils.limitExceeded", { max: MAX_LIMIT }));
   }
 
   const skip = (page - 1) * limit;
   if (!Number.isSafeInteger(skip) || skip > 2147483647) {
-    throw new ApiError(400, "Pagination offset is too large");
+    throw new ApiError(400, t("utils.offsetTooLarge"));
   }
   if (options.maxOffset !== undefined && skip > options.maxOffset) {
-    throw new ApiError(400, "Pagination offset is too large; narrow the search or filters");
+    throw new ApiError(400, t("utils.offsetTooLargeNarrow"));
   }
   return { page, limit, skip };
 }

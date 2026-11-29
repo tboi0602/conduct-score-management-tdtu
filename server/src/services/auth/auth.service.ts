@@ -7,8 +7,10 @@ import { prisma } from "@config/prisma";
 import { redisClient } from "@redis";
 import { hasManagementAccess } from "@services/auth/access";
 import { ApiError } from "@utils/ApiError";
+import { t } from "../../i18n";
 
 export type LoginMode = "STUDENT" | "ADMIN";
+export type UserLanguage = "vi" | "en";
 
 export async function getCurrentUser(userId: string) {
   const user = await prisma.user.findUnique({
@@ -19,6 +21,7 @@ export async function getCurrentUser(userId: string) {
       name: true,
       isStudent: true,
       status: true,
+      language: true,
       primaryFaculty: { select: { id: true, code: true, name: true } },
       student: {
         select: {
@@ -66,8 +69,8 @@ export async function getCurrentUser(userId: string) {
       },
     },
   });
-  if (!user) throw new ApiError(404, "User not found");
-  if (user.status === "DISABLED") throw new ApiError(403, "Account is disabled");
+  if (!user) throw new ApiError(404, t("auth.userNotFound"));
+  if (user.status === "DISABLED") throw new ApiError(403, t("auth.accountDisabled"));
   const permissions = [
     ...new Map(
       user.userRoles.flatMap(({ role }) =>
@@ -80,6 +83,7 @@ export async function getCurrentUser(userId: string) {
     email: user.email,
     name: user.name,
     isStudent: user.isStudent,
+    language: user.language,
     roles: user.userRoles.map(({ role }) => ({
       id: role.id,
       code: role.code,
@@ -101,7 +105,7 @@ export async function updateCurrentStudentProfile(
   },
 ) {
   const student = await prisma.student.findUnique({ where: { userId }, select: { id: true } });
-  if (!student) throw new ApiError(409, "Student profile is required");
+  if (!student) throw new ApiError(409, t("auth.studentProfileRequired"));
   await prisma.$transaction([
     prisma.user.update({ where: { id: userId }, data: { name: input.name } }),
     prisma.student.update({
@@ -126,7 +130,7 @@ async function issueTokenPair(userId: string, role: AppRole) {
   const sessionId = randomUUID();
   const refreshToken = signRefreshToken(identity, sessionId);
   const decoded = jwt.decode(refreshToken) as { exp?: number } | null;
-  if (!decoded?.exp) throw new ApiError(500, "Unable to create refresh token");
+  if (!decoded?.exp) throw new ApiError(500, t("auth.unableToCreateRefreshToken"));
 
   const ttlSec = Math.max(decoded.exp - Math.floor(Date.now() / 1000), 1);
   await redisClient.setRefreshSession(
@@ -142,20 +146,20 @@ export async function refreshAccessToken(refreshToken: string) {
   try {
     payload = verifyRefreshToken(refreshToken);
   } catch {
-    throw new ApiError(401, "Invalid or expired refresh token");
+    throw new ApiError(401, t("auth.invalidOrExpiredRefreshToken"));
   }
 
-  if (!payload.jti) throw new ApiError(401, "Invalid refresh session");
+  if (!payload.jti) throw new ApiError(401, t("auth.invalidRefreshSession"));
   const session = await redisClient.getRefreshSession(payload.jti);
-  if (!session) throw new ApiError(401, "Refresh token has been revoked");
+  if (!session) throw new ApiError(401, t("auth.refreshTokenRevoked"));
 
   const receivedHash = Buffer.from(hashRefreshToken(refreshToken), "hex");
   const storedHash = Buffer.from(session.tokenHash, "hex");
   if (receivedHash.length !== storedHash.length || !timingSafeEqual(receivedHash, storedHash)) {
-    throw new ApiError(401, "Refresh token has been revoked");
+    throw new ApiError(401, t("auth.refreshTokenRevoked"));
   }
 
-  if (session.userId !== payload.sub) throw new ApiError(401, "Invalid refresh session");
+  if (session.userId !== payload.sub) throw new ApiError(401, t("auth.invalidRefreshSession"));
   const currentRole = session.role as AppRole;
   const activeUser = await prisma.user.findFirst({
     where: {
@@ -166,7 +170,7 @@ export async function refreshAccessToken(refreshToken: string) {
   });
   if (!activeUser) {
     await redisClient.revokeRefreshSession(payload.jti);
-    throw new ApiError(401, "Account is disabled or unavailable");
+    throw new ApiError(401, t("auth.accountDisabledOrUnavailable"));
   }
 
   await redisClient.revokeRefreshSession(payload.jti);
@@ -198,14 +202,14 @@ export async function loginAdmin(email: string, password: string) {
     },
   });
   if (!user?.password || !(await bcrypt.compare(password, user.password))) {
-    throw new ApiError(401, "Invalid email or password");
+    throw new ApiError(401, t("auth.invalidEmailOrPassword"));
   }
-  if (user.status === "DISABLED") throw new ApiError(403, "Account is disabled");
+  if (user.status === "DISABLED") throw new ApiError(403, t("auth.accountDisabled"));
   const permissions = user.userRoles.flatMap(({ role }) =>
     role.rolePermissions.map(({ permission }) => permission.permission),
   );
   if (user.isStudent && !hasManagementAccess(permissions)) {
-    throw new ApiError(403, "Account does not have management permissions");
+    throw new ApiError(403, t("auth.noManagementPermissions"));
   }
   const sessionRole = user.userRoles[0]?.role.code ?? "STAFF";
 
@@ -216,6 +220,7 @@ export async function loginAdmin(email: string, password: string) {
       email: user.email,
       name: user.name,
       isStudent: user.isStudent,
+      language: user.language,
       role: sessionRole,
     },
   };
@@ -233,10 +238,10 @@ export async function loginStudent(studentCode: string, password: string) {
   });
   const user = student?.user;
   if (!user?.password || !(await bcrypt.compare(password, user.password))) {
-    throw new ApiError(401, "Invalid student code or password");
+    throw new ApiError(401, t("auth.invalidStudentCodeOrPassword"));
   }
-  if (user.status === "DISABLED") throw new ApiError(403, "Account is disabled");
-  if (!user.isStudent) throw new ApiError(403, "This login is only for students");
+  if (user.status === "DISABLED") throw new ApiError(403, t("auth.accountDisabled"));
+  if (!user.isStudent) throw new ApiError(403, t("auth.studentLoginOnly"));
   const sessionRole = user.userRoles[0]?.role.code ?? "STUDENT";
 
   return {
@@ -246,6 +251,7 @@ export async function loginStudent(studentCode: string, password: string) {
       email: user.email,
       name: user.name,
       isStudent: user.isStudent,
+      language: user.language,
       role: sessionRole,
     },
   };
@@ -260,6 +266,7 @@ export async function switchAccessMode(userId: string, mode: LoginMode) {
       name: true,
       isStudent: true,
       status: true,
+      language: true,
       userRoles: {
         select: {
           role: {
@@ -273,22 +280,37 @@ export async function switchAccessMode(userId: string, mode: LoginMode) {
     },
   });
   if (!user || user.status === "DISABLED") {
-    throw new ApiError(403, "Account is disabled or unavailable");
+    throw new ApiError(403, t("auth.accountDisabledOrUnavailable"));
   }
 
   const permissions = user.userRoles.flatMap(({ role }) =>
     role.rolePermissions.map(({ permission }) => permission.permission),
   );
   if (mode === "ADMIN" && user.isStudent && !hasManagementAccess(permissions)) {
-    throw new ApiError(403, "Account does not have management permissions");
+    throw new ApiError(403, t("auth.noManagementPermissions"));
   }
   if (mode === "STUDENT" && !user.isStudent) {
-    throw new ApiError(403, "Account is not a student account");
+    throw new ApiError(403, t("auth.notStudentAccount"));
   }
   const role = user.userRoles[0]?.role.code ?? (user.isStudent ? "STUDENT" : "STAFF");
 
   return {
     ...(await issueTokenPair(user.id, role)),
-    user: { id: user.id, email: user.email, name: user.name, isStudent: user.isStudent, role },
+    user: {
+      id: user.id,
+      email: user.email,
+      name: user.name,
+      isStudent: user.isStudent,
+      language: user.language,
+      role,
+    },
   };
+}
+
+export async function updateUserLanguage(userId: string, language: UserLanguage) {
+  return prisma.user.update({
+    where: { id: userId },
+    data: { language },
+    select: { id: true, language: true },
+  });
 }

@@ -4,6 +4,7 @@ import { prisma } from "@config/prisma";
 import { redisClient } from "@redis";
 import { getEventAccess } from "@services/events/event-access.service";
 import { ApiError } from "@utils/ApiError";
+import { t } from "../../../i18n";
 
 type CountRow = Record<string, bigint | number | string | null>;
 
@@ -27,7 +28,7 @@ export async function getDashboardInsights(userId: string, requestedSemesterId?:
         orderBy: [{ year: "desc" }, { type: "asc" }],
         select: { id: true, year: true, type: true },
       })));
-  if (!semester) throw new ApiError(404, "Semester not found");
+  if (!semester) throw new ApiError(404, t("dashboard.semesterNotFound"));
   const facultyId = access.manageAnyUnit ? null : access.facultyId;
   const scopeKey = access.manageAnyUnit
     ? "global"

@@ -3,6 +3,7 @@ import type { AuthContext } from "@middleware/auth.middleware";
 import { listAssignableRolesForActor } from "@services/rbac/role-guard";
 import * as service from "@services/academic/faculty-user.service";
 import { ApiError } from "@utils/ApiError";
+import { t } from "../../i18n";
 import {
   objectInput,
   enumInput,
@@ -19,7 +20,7 @@ function input(req: Request): service.FacultyUserInput {
   const body = objectInput(req.body);
   const rawRoleIds = Array.isArray(body.roleIds) ? body.roleIds : [];
   if (rawRoleIds.some((id) => typeof id !== "string")) {
-    throw new ApiError(400, "roleIds must be an array of strings");
+    throw new ApiError(400, t("academic.roleIdsMustBeStringArray"));
   }
   return {
     email: textInput(body.email, "email", 150),
@@ -56,7 +57,7 @@ export async function update(req: Request, res: Response) {
 export async function status(req: Request, res: Response) {
   const body = objectInput(req.body);
   if (body.status !== "ACTIVE" && body.status !== "DISABLED")
-    throw new ApiError(400, "Invalid status");
+    throw new ApiError(400, t("academic.invalidStatus"));
   res.json({
     ok: true,
     data: await service.setFacultyStaffStatus(actor(res), uuidInput(req.params.id), body.status),

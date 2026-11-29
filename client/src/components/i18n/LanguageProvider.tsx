@@ -1,8 +1,10 @@
 "use client";
 
-import { createContext, useContext, useEffect, useMemo, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 
 import { messages, translations, type Locale } from "@/i18n";
+import { getAuthSession } from "@/lib/auth-storage";
+import { updateLanguage } from "@/services/auth";
 
 type LanguageContextValue = {
   locale: Locale;
@@ -14,15 +16,24 @@ type LanguageContextValue = {
 const LanguageContext = createContext<LanguageContextValue | null>(null);
 
 export function LanguageProvider({ children }: { children: React.ReactNode }) {
-  const [locale, setLocale] = useState<Locale>("vi");
+  const [locale, setLocaleState] = useState<Locale>("vi");
   const [storageLoaded, setStorageLoaded] = useState(false);
 
   useEffect(() => {
     const savedLocale = window.localStorage.getItem("locale");
     if (savedLocale === "vi" || savedLocale === "en") {
-      setLocale(savedLocale);
+      setLocaleState(savedLocale);
     }
     setStorageLoaded(true);
+
+    const handleAuthLocaleSync = (event: Event) => {
+      const nextLocale = (event as CustomEvent<Locale>).detail;
+      if (nextLocale === "vi" || nextLocale === "en") {
+        setLocaleState(nextLocale);
+      }
+    };
+    window.addEventListener("auth-locale-sync", handleAuthLocaleSync);
+    return () => window.removeEventListener("auth-locale-sync", handleAuthLocaleSync);
   }, []);
 
   useEffect(() => {
@@ -31,9 +42,24 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
     document.documentElement.lang = locale;
   }, [locale, storageLoaded]);
 
+  const setLocale = useCallback((nextLocale: Locale) => {
+    setLocaleState(nextLocale);
+    window.localStorage.setItem("locale", nextLocale);
+    document.documentElement.lang = nextLocale;
+    if (getAuthSession()) {
+      void updateLanguage(nextLocale)
+        .then(() => {
+          window.localStorage.removeItem("locale_pending_sync");
+        })
+        .catch(() => {
+          window.localStorage.setItem("locale_pending_sync", nextLocale);
+        });
+    }
+  }, []);
+
   const value = useMemo(
     () => ({ locale, setLocale, message: messages[locale], translations }),
-    [locale],
+    [locale, setLocale],
   );
 
   return <LanguageContext.Provider value={value}>{children}</LanguageContext.Provider>;

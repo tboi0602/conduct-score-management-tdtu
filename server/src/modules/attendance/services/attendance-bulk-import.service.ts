@@ -8,6 +8,7 @@ import { rabbitClient } from "@rabbitmq";
 import { redisClient } from "@redis";
 import type { EventAccess } from "@services/events/event-access.service";
 import { ApiError } from "@utils/ApiError";
+import { t } from "../../../i18n";
 const BULK_IMPORT_LIMIT = 5_000;
 const BULK_IMPORT_BATCH_SIZE = 250;
 const STUDENT_EMAIL_SUFFIX = "@student.tdtu.edu.vn";
@@ -64,7 +65,7 @@ export async function getBulkImportBatch(access: EventAccess, eventId: string, b
   const batch = await prisma.attendanceImportBatch.findFirst({
     where: { id: batchId, eventId },
   });
-  if (!batch) throw new ApiError(404, "Attendance import batch not found");
+  if (!batch) throw new ApiError(404, t("attendance.importBatchNotFound"));
   return serializeBatch(batch);
 }
 
@@ -75,29 +76,25 @@ export async function submitBulkImport(
 ) {
   const event = await managedEvent(eventId, access);
   if (event.deliveryMode !== "ONLINE") {
-    throw new ApiError(409, "Bulk attendance import is only available for online events");
+    throw new ApiError(409, t("attendance.bulkImportOnlineOnly"));
   }
   if (event.onlinePassingScore === null) {
     throw new ApiError(
       409,
-      "Configure the online passing score before importing attendance",
+      t("attendance.onlinePassingScoreRequired"),
       "ONLINE_PASSING_SCORE_REQUIRED",
     );
   }
   if (new Date() < event.timeEnd) {
-    throw new ApiError(
-      409,
-      "Online attendance can only be imported after the event ends",
-      "ONLINE_IMPORT_BEFORE_END",
-    );
+    throw new ApiError(409, t("attendance.onlineImportBeforeEnd"), "ONLINE_IMPORT_BEFORE_END");
   }
   if (redisClient.getClient().status !== "ready" || !rabbitClient.isConnected()) {
-    throw new ApiError(503, "Attendance processing service is temporarily unavailable");
+    throw new ApiError(503, t("attendance.serviceUnavailable"));
   }
 
-  if (!input.identifiers.length) throw new ApiError(400, "identifiers must not be empty");
+  if (!input.identifiers.length) throw new ApiError(400, t("attendance.identifiersEmpty"));
   if (input.identifiers.length > BULK_IMPORT_LIMIT) {
-    throw new ApiError(400, `identifiers must contain at most ${BULK_IMPORT_LIMIT} items`);
+    throw new ApiError(400, t("attendance.identifiersLimit", { limit: BULK_IMPORT_LIMIT }));
   }
   const parsed = input.identifiers.map((value) => ({
     value,

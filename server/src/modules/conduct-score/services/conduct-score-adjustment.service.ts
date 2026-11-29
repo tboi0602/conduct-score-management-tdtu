@@ -14,6 +14,7 @@ import {
 } from "@modules/conduct-score/services/conduct-score-access.service";
 import { invalidateDashboardCache } from "@modules/dashboard";
 import { ApiError } from "@utils/ApiError";
+import { t } from "../../../i18n";
 
 const BULK_ADJUSTMENT_LIMIT = 5_000;
 export async function addAdjustment(
@@ -33,19 +34,18 @@ export async function addAdjustment(
       where: { id: input.criteriaId },
       select: { id: true },
     });
-    if (!criteria) throw new ApiError(400, "Criteria does not exist");
+    if (!criteria) throw new ApiError(400, t("conductScore.criteriaNotFound"));
     const semester = await tx.semester.findUnique({
       where: { id: input.semesterId },
       select: { id: true },
     });
-    if (!semester) throw new ApiError(400, "Semester does not exist");
+    if (!semester) throw new ApiError(400, t("conductScore.semesterNotFound"));
     const score = await tx.conductScore.upsert({
       where: { studentId_semesterId: { studentId, semesterId: input.semesterId } },
       update: {},
       create: { studentId, semesterId: input.semesterId },
     });
-    if (score.status === "FINAL")
-      throw new ApiError(409, "Finalized conduct score must be reopened first");
+    if (score.status === "FINAL") throw new ApiError(409, t("conductScore.mustReopenFirst"));
     await tx.conductScoreEntry.create({
       data: {
         conductScoreId: score.id,
@@ -77,7 +77,10 @@ export async function addBulkAdjustment(
   },
 ) {
   if (input.studentCodes.length > BULK_ADJUSTMENT_LIMIT) {
-    throw new ApiError(400, `A bulk adjustment supports at most ${BULK_ADJUSTMENT_LIMIT} students`);
+    throw new ApiError(
+      400,
+      t("conductScore.bulkAdjustmentLimit", { limit: BULK_ADJUSTMENT_LIMIT }),
+    );
   }
   const facultyId = await facultyScope(userId);
   const [criterion, semester, students] = await prisma.$transaction([
@@ -95,8 +98,8 @@ export async function addBulkAdjustment(
       orderBy: { id: "asc" },
     }),
   ]);
-  if (!criterion) throw new ApiError(400, "Criteria does not exist");
-  if (!semester) throw new ApiError(400, "Semester does not exist");
+  if (!criterion) throw new ApiError(400, t("conductScore.criteriaNotFound"));
+  if (!semester) throw new ApiError(400, t("conductScore.semesterNotFound"));
 
   const foundCodes = new Set(students.map((student) => student.studentCode));
   const notFoundCodes = input.studentCodes.filter((code) => !foundCodes.has(code));

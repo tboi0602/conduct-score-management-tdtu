@@ -1,6 +1,7 @@
 import type { Request, Response, NextFunction } from "express";
 import { logger } from "@config/logger";
 import { ApiError } from "@utils/ApiError";
+import { getCurrentLanguage, t, type ServerLanguage } from "../i18n";
 
 /**
  * Error middleware trung tâm - luôn mount CUỐI cùng trong index.ts.
@@ -12,8 +13,9 @@ export function errorHandler(err: Error, req: Request, res: Response, _next: Nex
   const apiError = err instanceof ApiError ? err : null;
   const status = apiError?.status ?? 500;
   const requestId = String(res.locals.requestId ?? req.header("x-request-id") ?? "unknown");
-  const message = status >= 500 ? "Internal Server Error" : err.message;
+  const language = (res.locals.language as ServerLanguage | undefined) ?? getCurrentLanguage();
   const code = apiError?.code ?? "INTERNAL_ERROR";
+  const message = status >= 500 ? t("system.internalError", language) : err.message;
 
   if (status >= 500) {
     logger.error("[api] unhandled error", {
