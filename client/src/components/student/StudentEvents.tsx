@@ -521,15 +521,6 @@ function EventDetail({
           value={event.organizer ? organizerLabel(event.organizer) : "TDTU"}
         />
         <DetailField icon={ShieldCheck} label={t.criterion} value={event.criteria.title} />
-        <DetailField
-          icon={ShieldCheck}
-          label={t.eventType}
-          value={
-            { UNIVERSITY: t.university, FACULTY: t.facultyType, CLASS: t.classType, CLUB: t.club }[
-              event.type
-            ]
-          }
-        />
         <DetailField icon={ShieldCheck} label={t.deliveryMode} value={t[event.deliveryMode]} />
         {event.deliveryMode === "OFFLINE" ? (
           <DetailField

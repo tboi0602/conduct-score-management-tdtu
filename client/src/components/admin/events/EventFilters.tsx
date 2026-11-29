@@ -186,19 +186,6 @@ export function EventFilters({
                 />
               </div>
             ) : null}
-            <div className="space-y-2 text-xs font-semibold text-[#66758a]">
-              <p>{t.eventType}</p>
-              <CustomSelect
-                value={type}
-                onChange={setType}
-                placeholder={t.allEventTypes}
-                ariaLabel={t.eventType}
-                options={(["UNIVERSITY", "FACULTY", "CLASS", "CLUB"] as const).map((value) => ({
-                  value,
-                  label: t[value],
-                }))}
-              />
-            </div>
           </div>
           <div className="mt-4 grid items-end gap-4 md:grid-cols-2 xl:grid-cols-[1fr_1fr_auto]">
             <Input
