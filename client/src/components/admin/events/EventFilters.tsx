@@ -2,6 +2,8 @@
 
 import { useState, type FormEvent } from "react";
 import { ChevronDown, FilterX, Search, SlidersHorizontal } from "lucide-react";
+import { Button } from "@/components/ui/Button";
+import { Input } from "@/components/ui/Input";
 import { CustomSelect } from "@/components/ui/CustomSelect";
 import { EventReferenceSelect } from "@/components/admin/events/EventReferenceSelect";
 import { EventOrganizerFilter } from "@/components/admin/events/EventOrganizerFilter";
@@ -85,11 +87,7 @@ export function EventFilters({
   ].filter(Boolean).length;
   return (
     <div className="mt-5">
-      <button
-        type="button"
-        onClick={() => setOpen((value) => !value)}
-        className="inline-flex items-center gap-2 rounded-xl border border-[#cdd9e7] bg-white px-4 py-2.5 text-sm font-bold text-[#263b58] hover:border-[#9fb7d5]"
-      >
+      <Button type="button" variant="secondary" onClick={() => setOpen((value) => !value)}>
         <SlidersHorizontal size={17} />
         {t.filters}
         {activeCount > 0 ? (
@@ -98,26 +96,18 @@ export function EventFilters({
           </span>
         ) : null}
         <ChevronDown size={16} className={`transition ${open ? "rotate-180" : ""}`} />
-      </button>
+      </Button>
       {open ? (
         <form onSubmit={apply} className={filterPanel}>
-          <label className="block text-sm font-semibold text-[#263b58]">
-            {t.search}
-            <div className="relative">
-              <Search
-                size={17}
-                className="pointer-events-none absolute left-3.5 top-5 text-[#718096]"
-              />
-              <input
-                type="search"
-                value={searchTerm}
-                onChange={(event) => onSearch(event.target.value)}
-                placeholder={t.eventSearch}
-                maxLength={100}
-                className={`${inputClass} pl-10`}
-              />
-            </div>
-          </label>
+          <Input
+            label={t.search}
+            type="search"
+            prefixIcon={<Search size={17} />}
+            value={searchTerm}
+            onChange={(event) => onSearch(event.target.value)}
+            placeholder={t.eventSearch}
+            maxLength={100}
+          />
           {searchTerm.trim().length > 0 && searchTerm.trim().length < 3 ? (
             <p className="mt-2 text-xs text-[#66758a]">{t.searchHint}</p>
           ) : null}
@@ -196,49 +186,28 @@ export function EventFilters({
                 />
               </div>
             ) : null}
-            <div className="space-y-2 text-xs font-semibold text-[#66758a]">
-              <p>{t.eventType}</p>
-              <CustomSelect
-                value={type}
-                onChange={setType}
-                placeholder={t.allEventTypes}
-                ariaLabel={t.eventType}
-                options={(["UNIVERSITY", "FACULTY", "CLASS", "CLUB"] as const).map((value) => ({
-                  value,
-                  label: t[value],
-                }))}
-              />
-            </div>
           </div>
           <div className="mt-4 grid items-end gap-4 md:grid-cols-2 xl:grid-cols-[1fr_1fr_auto]">
-            <label className="text-xs font-semibold text-[#66758a]">
-              {t.startsFrom}
-              <input
-                type="datetime-local"
-                step={1}
-                value={from}
-                onChange={(event) => setFrom(event.target.value)}
-                className={inputClass}
-              />
-            </label>
-            <label className="text-xs font-semibold text-[#66758a]">
-              {t.startsTo}
-              <input
-                type="datetime-local"
-                step={1}
-                value={to}
-                onChange={(event) => setTo(event.target.value)}
-                className={inputClass}
-              />
-            </label>
+            <Input
+              label={t.startsFrom}
+              type="datetime-local"
+              step={1}
+              value={from}
+              onChange={(event) => setFrom(event.target.value)}
+            />
+            <Input
+              label={t.startsTo}
+              type="datetime-local"
+              step={1}
+              value={to}
+              onChange={(event) => setTo(event.target.value)}
+            />
             <div className="flex gap-2">
-              <button type="submit" className={primaryButton}>
-                {t.applyFilter}
-              </button>
-              <button type="button" onClick={clear} className={secondaryButton}>
+              <Button type="submit">{t.applyFilter}</Button>
+              <Button type="button" variant="secondary" onClick={clear}>
                 <FilterX size={16} />
                 {t.clearFilter}
-              </button>
+              </Button>
             </div>
           </div>
           <p className="mt-3 text-xs text-[#66758a]">

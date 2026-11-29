@@ -191,21 +191,6 @@ export function StudentEvents() {
                 ]}
               />
             ) : null}
-            <CustomSelect
-              ariaLabel={t.eventType}
-              value={state.filters.type ?? ""}
-              placeholder={t.allTypes}
-              onChange={(value) => {
-                state.updateEventType((value || undefined) as EventType | undefined);
-              }}
-              options={[
-                { value: "", label: t.allTypes },
-                { value: "UNIVERSITY", label: t.university },
-                { value: "FACULTY", label: t.facultyType },
-                { value: "CLASS", label: t.classType },
-                { value: "CLUB", label: t.club },
-              ]}
-            />
             <div className="space-y-2">
               <p className="text-xs font-semibold text-[#66758a]">{t.organizer}</p>
               <SearchableCombobox
@@ -521,15 +506,6 @@ function EventDetail({
           value={event.organizer ? organizerLabel(event.organizer) : "TDTU"}
         />
         <DetailField icon={ShieldCheck} label={t.criterion} value={event.criteria.title} />
-        <DetailField
-          icon={ShieldCheck}
-          label={t.eventType}
-          value={
-            { UNIVERSITY: t.university, FACULTY: t.facultyType, CLASS: t.classType, CLUB: t.club }[
-              event.type
-            ]
-          }
-        />
         <DetailField icon={ShieldCheck} label={t.deliveryMode} value={t[event.deliveryMode]} />
         {event.deliveryMode === "OFFLINE" ? (
           <DetailField

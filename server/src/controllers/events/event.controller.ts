@@ -1,5 +1,5 @@
 import type { Request, Response } from "express";
-import { CheckInMode, EventDeliveryMode, EventType } from "@prisma/client";
+import { CheckInMode, EventDeliveryMode } from "@prisma/client";
 import type { AuthContext } from "@middleware/auth.middleware";
 import { getEventAccess } from "@services/events/event-access.service";
 import { sanitizeEventDescription } from "@utils/eventDescription";
@@ -99,9 +99,6 @@ export async function listEvents(req: Request, res: Response): Promise<void> {
     semesterId: optionalQuery(req.query.semesterId, (value) => uuidInput(value, "semesterId")),
     organizerId: optionalQuery(req.query.organizerId, (value) => uuidInput(value, "organizerId")),
     facultyId: optionalQuery(req.query.facultyId, (value) => uuidInput(value, "facultyId")),
-    type: optionalQuery(req.query.type, (value) =>
-      enumInput(value, Object.values(EventType), "type"),
-    ),
     deliveryMode: optionalQuery(req.query.deliveryMode, (value) =>
       enumInput(value, Object.values(EventDeliveryMode), "deliveryMode"),
     ),

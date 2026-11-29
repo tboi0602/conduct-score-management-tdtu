@@ -19,7 +19,7 @@ export function SheetToolbarActiveFilters({
 }) {
   const { t } = useAdminTranslations();
   return (
-    <div className="fixed bottom-5 left-1/2 z-40 flex max-w-[calc(100vw-2rem)] -translate-x-1/2 flex-wrap items-center justify-center gap-2 rounded-full bg-[#154273] py-1.5 pl-3 pr-1.5 text-xs text-white shadow-xl shadow-[#0b1f3a]/35 ring-1 ring-white/10">
+    <div className="fixed bottom-5 left-1/2 z-40 hidden max-w-[calc(100vw-2rem)] -translate-x-1/2 flex-wrap items-center justify-center gap-2 rounded-full bg-[#154273] py-1.5 pl-3 pr-1.5 text-xs text-white shadow-xl shadow-[#0b1f3a]/35 ring-1 ring-white/10 sm:flex">
       <span className="inline-flex items-center gap-1.5 font-medium text-white/70">
         <Filter size={13} className="text-white/60" />
         {t.filteringBy}

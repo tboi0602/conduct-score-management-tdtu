@@ -1,8 +1,8 @@
 "use client";
 
-import { CustomSelect } from "@/components/ui/CustomSelect";
-import { useAdminTranslations } from "@/hooks/layout/useAdminTranslations";
+import { SearchableCombobox } from "@/components/ui/SearchableCombobox";
 import { useEventOrganizerOptions } from "@/hooks/events/useEventOptions";
+import { useAdminTranslations } from "@/hooks/layout/useAdminTranslations";
 import { organizerLabel } from "@/lib/event-form";
 import type { OrganizingUnit } from "@/types/events";
 
@@ -26,21 +26,24 @@ export function EventOrganizerSelect({
     facultyId,
   );
   return (
-    <div className="space-y-2">
-      <input
-        className="w-full rounded-xl border border-[#d9e2ed] px-3 py-2 text-sm"
-        value={search}
-        onChange={(e) => setSearch(e.target.value)}
-        placeholder={t.organizerSearch}
-      />
-      <CustomSelect
-        name="organizerId"
-        value={selected?.id ?? ""}
-        onChange={(id) => onChange(items.find((item) => item.id === id) ?? null)}
-        ariaLabel={t.organizer}
-        disabled={disabled || query.isLoading}
-        placeholder={placeholder ?? t.selectOrganizer}
+    <div>
+      <input type="hidden" name="organizerId" value={selected?.id ?? ""} />
+      <SearchableCombobox
+        selected={selected ? { value: selected.id, label: organizerLabel(selected) } : null}
+        search={search}
+        onSearchChange={setSearch}
+        onSelect={(opt) => onChange(items.find((item) => item.id === opt?.value) ?? null)}
         options={items.map((item) => ({ value: item.id, label: organizerLabel(item) }))}
+        placeholder={placeholder ?? t.selectOrganizer}
+        ariaLabel={t.organizer}
+        clearLabel={t.clearFilter}
+        retryLabel={t.retry}
+        loadingLabel={t.loading}
+        emptyMessage={t.noOptions}
+        minimumCharactersMessage=""
+        minimumSearchLength={0}
+        loading={query.isLoading || query.isFetching}
+        disabled={disabled}
       />
     </div>
   );

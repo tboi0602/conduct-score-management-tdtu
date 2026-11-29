@@ -52,18 +52,6 @@ export function RolesManagement() {
   const columnDefs = useMemo<ColumnDef<Role>[]>(
     () => [
       {
-        key: "ordinal",
-        title: t.ordinal,
-        width: 64,
-        align: "center",
-        sticky: "left",
-        render: (_row, index) => (
-          <span className="tabular-nums text-[#66758a]">
-            {(state.pagination.page - 1) * state.pagination.limit + index + 1}
-          </span>
-        ),
-      },
-      {
         key: "code",
         title: t.roleName,
         width: 200,

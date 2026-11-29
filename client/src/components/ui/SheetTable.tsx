@@ -1,9 +1,10 @@
 "use client";
 
 import { type ReactNode } from "react";
-import { ArrowDown, ArrowUp, ArrowUpDown } from "lucide-react";
+import { AlertTriangle, ArrowDown, ArrowUp, ArrowUpDown } from "lucide-react";
 import { SelectionCheckbox } from "@/components/admin/SelectionCheckbox";
 import { EmptyTable, TableSkeleton } from "@/components/admin/TableState";
+import { Button } from "@/components/ui/Button";
 import { SheetTableFilterButton } from "@/components/ui/sheet-table/SheetTableFilterButton";
 import { SheetTablePagination } from "@/components/ui/sheet-table/SheetTablePagination";
 import { useAdminTranslations } from "@/hooks/layout/useAdminTranslations";
@@ -40,6 +41,7 @@ export interface SheetTableProps<T> {
   rowKey: (row: T) => string;
   isLoading?: boolean;
   error?: string | null;
+  onRetry?: () => void;
   pagination?: PaginationMeta;
   onPageChange?: (page: number) => void;
   sortBy?: string;
@@ -58,6 +60,7 @@ export function SheetTable<T>({
   rowKey,
   isLoading = false,
   error,
+  onRetry,
   pagination,
   onPageChange,
   sortBy,
@@ -105,15 +108,18 @@ export function SheetTable<T>({
                   />
                 </th>
               ) : null}
+              <th className="w-12 border-r border-[#e2e8f0] px-2.5 py-1.5 text-center font-bold">
+                #
+              </th>
               {columns.map((col) => {
                 const align = ALIGN_CLASS[col.align ?? "left"];
                 const weight = WEIGHT_CLASS[col.headerWeight ?? "bold"];
                 const isSorted = sortBy === col.key;
                 const stickyCls =
                   col.sticky === "left"
-                    ? "sticky left-0 z-[1] bg-[#f7f9fc]"
+                    ? "md:sticky md:left-0 md:z-[1] md:bg-[#f7f9fc] md:shadow-[inset_-1px_0_0_#e2e8f0,inset_0_-1px_0_#d8e2ee]"
                     : col.sticky === "right"
-                      ? "sticky right-0 z-10 bg-[#f7f9fc]"
+                      ? "sticky right-0 z-10 bg-[#f7f9fc] shadow-[inset_1px_0_0_#e2e8f0,inset_0_-1px_0_#d8e2ee]"
                       : "";
                 return (
                   <th
@@ -160,7 +166,7 @@ export function SheetTable<T>({
             </tr>
           </thead>
           {isLoading ? (
-            <TableSkeleton columns={columns.length + (rowSelection ? 1 : 0)} />
+            <TableSkeleton columns={columns.length + 1 + (rowSelection ? 1 : 0)} />
           ) : (
             <tbody className="divide-y divide-[#e2e8f0]">
               {data.map((row, index) => {
@@ -185,6 +191,9 @@ export function SheetTable<T>({
                         />
                       </td>
                     ) : null}
+                    <td className="w-12 whitespace-nowrap border-r border-[#e2e8f0] px-2.5 py-1.5 text-center font-mono text-[12px] text-[#66758a]">
+                      {pagination ? (pagination.page - 1) * pagination.limit + index + 1 : index + 1}
+                    </td>
                     {columns.map((col, colIndex) => {
                       const isCellActive =
                         selection &&
@@ -197,9 +206,9 @@ export function SheetTable<T>({
                       const align = ALIGN_CLASS[col.align ?? "left"];
                       const stickyCls =
                         col.sticky === "left"
-                          ? "sticky left-0 z-[1] bg-[#f7f9fc]"
+                          ? "md:sticky md:left-0 md:z-[1] md:bg-[#f7f9fc] md:shadow-[inset_-1px_0_0_#e2e8f0,inset_0_-1px_0_#e2e8f0]"
                           : col.sticky === "right"
-                            ? "sticky right-0 z-[1] bg-white"
+                            ? "sticky right-0 z-[1] bg-white shadow-[inset_1px_0_0_#e2e8f0,inset_0_-1px_0_#e2e8f0]"
                             : "";
                       return (
                         <td
@@ -245,7 +254,19 @@ export function SheetTable<T>({
             description={emptyDescription ?? t.tryFilter}
           />
         ) : null}
-        {error ? <p className="p-4 text-sm text-[#b72e3f]">{error}</p> : null}
+        {error ? (
+          <div className="flex flex-col items-center justify-center gap-3 px-6 py-14 text-center">
+            <span className="grid h-12 w-12 place-items-center rounded-2xl bg-[#fff1f2] text-[#b72e3f]">
+              <AlertTriangle size={24} />
+            </span>
+            <p className="max-w-md text-sm font-medium text-[#b72e3f]">{error}</p>
+            {onRetry ? (
+              <Button type="button" variant="secondary" size="sm" onClick={onRetry}>
+                {t.retry}
+              </Button>
+            ) : null}
+          </div>
+        ) : null}
       </div>
       {pagination && onPageChange ? (
         <SheetTablePagination pagination={pagination} onPageChange={onPageChange} />
