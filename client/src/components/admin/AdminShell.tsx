@@ -68,8 +68,8 @@ export function AdminShell({ children }: { children: ReactNode }) {
           <div className="h-full w-[276px]">{sidebar}</div>
         </div>
       ) : null}
-      <main className="h-dvh min-w-0 overflow-hidden pt-16 lg:col-start-2 lg:pt-0">
-        <div className="h-full w-full overflow-hidden">{children}</div>
+      <main className="flex h-dvh min-w-0 flex-col overflow-hidden pt-16 lg:col-start-2 lg:pt-0">
+        <div className="min-h-0 w-full flex-1 overflow-hidden">{children}</div>
       </main>
     </div>
   );

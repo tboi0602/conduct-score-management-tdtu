@@ -294,7 +294,7 @@ export function AdminSidebar({
             />
           </SidebarGroup>
         ) : null}
-        {can("role.read") || can("permission.read") || canAssignUserRoles ? (
+        {can("role.read") || can("permission.read") ? (
           <SidebarGroup
             collapsed={collapsed}
             label={t.authorization}

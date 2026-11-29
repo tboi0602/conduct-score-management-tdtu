@@ -83,7 +83,7 @@ export function PermissionsManagement() {
   );
 
   return (
-    <section className="flex h-dvh w-full overflow-hidden">
+    <section className="flex h-full w-full overflow-hidden">
       <div className="min-w-0 flex-1 overflow-hidden">
         <SheetTable
           columns={visibleColumns}

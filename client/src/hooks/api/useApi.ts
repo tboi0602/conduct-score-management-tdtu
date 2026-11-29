@@ -11,6 +11,7 @@ interface ApiErrorLike {
 
 export interface UseApiOptions<T> {
   successMessage?: string;
+  fallbackMessage?: string;
   silentError?: boolean;
   onSuccess?: (data: T) => void | Promise<void>;
   onError?: (message: string, rawError: unknown) => void;
@@ -46,7 +47,7 @@ export function useApi() {
         await options?.onSuccess?.(result);
         return result;
       } catch (err) {
-        const message = extractServerErrorMessage(err, t.loadError);
+        const message = extractServerErrorMessage(err, options?.fallbackMessage ?? t.loadError);
         setError(message);
         if (!options?.silentError) {
           showToast(message, "error");

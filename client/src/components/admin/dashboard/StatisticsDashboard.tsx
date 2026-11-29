@@ -2,8 +2,10 @@
 
 import { useMemo, useState } from "react";
 import { Building2, CalendarDays, CheckCircle2, KeyRound, Percent, Users } from "lucide-react";
+import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
 import { PageLoadingSkeleton } from "@/components/ui/PageLoadingSkeleton";
+import { SheetTable } from "@/components/ui/SheetTable";
 import { useAdminAccess } from "@/hooks/auth/useAdminAccess";
 import { useAdminTranslations } from "@/hooks/layout/useAdminTranslations";
 import { useDashboardData } from "@/hooks/dashboard/useDashboardData";
@@ -40,7 +42,7 @@ export function StatisticsDashboard() {
       ]
     : [];
   return (
-    <section>
+    <section className="h-full overflow-y-auto px-3 py-5 sm:px-4 sm:py-6">
       <div className="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
         <div>
           <p className="text-xs font-bold tracking-[.16em] text-[#154a9b]">{t.eyebrow}</p>
@@ -49,16 +51,17 @@ export function StatisticsDashboard() {
           </h1>
           <p className="mt-2 max-w-2xl text-sm leading-6 text-[#66758a]">{t.description}</p>
         </div>
-        <button
+        <Button
           type="button"
+          variant="secondary"
           onClick={() => setPermissionsOpen(true)}
-          className="flex items-center gap-3 self-start rounded-2xl border border-[#dce4ef] bg-white px-4 py-3 shadow-[0_12px_28px_-24px_rgba(31,67,111,.4)]"
+          className="self-start rounded-2xl px-4 py-3 shadow-[0_12px_28px_-24px_rgba(31,67,111,.4)]"
         >
           <KeyRound size={18} className="text-[#154a9b]" />
           <span className="font-bold text-[#102a50]">
             {access.profile?.permissions.length ?? 0} {t.permissions}
           </span>
-        </button>
+        </Button>
       </div>
       {query.error ? (
         <p className="mt-6 rounded-xl bg-red-50 p-4 text-sm text-red-700">{t.loadError}</p>
@@ -98,36 +101,37 @@ export function StatisticsDashboard() {
           <div className="border-b border-[#e6ebf2] p-5">
             <h2 className="font-bold text-[#102a50]">{t.facultyStatistics}</h2>
           </div>
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[760px] text-left text-sm">
-              <thead className="bg-[#f7f9fc] text-xs uppercase text-[#718096]">
-                <tr>
-                  <th className="px-5 py-3">{t.faculty}</th>
-                  <th>{t.students}</th>
-                  <th>{t.events}</th>
-                  <th>{t.registrations}</th>
-                  <th>{t.attendance}</th>
-                  <th>{t.absences}</th>
-                  <th>{t.attendanceRate}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {data.faculties?.map((faculty) => (
-                  <tr key={faculty.id} className="border-t border-[#edf1f5]">
-                    <td className="px-5 py-4">
-                      <p className="font-bold text-[#263b58]">{faculty.name}</p>
-                    </td>
-                    <td>{faculty.students}</td>
-                    <td>{faculty.events}</td>
-                    <td>{faculty.registrations}</td>
-                    <td>{faculty.attendanceRecords}</td>
-                    <td>{faculty.absences}</td>
-                    <td>{faculty.attendanceRate}%</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <SheetTable
+            data={data.faculties}
+            rowKey={(faculty) => faculty.id}
+            columns={[
+              {
+                key: "name",
+                title: t.faculty,
+                render: (faculty) => (
+                  <span className="font-bold text-[#263b58]">{faculty.name}</span>
+                ),
+              },
+              { key: "students", title: t.students, render: (faculty) => faculty.students },
+              { key: "events", title: t.events, render: (faculty) => faculty.events },
+              {
+                key: "registrations",
+                title: t.registrations,
+                render: (faculty) => faculty.registrations,
+              },
+              {
+                key: "attendanceRecords",
+                title: t.attendance,
+                render: (faculty) => faculty.attendanceRecords,
+              },
+              { key: "absences", title: t.absences, render: (faculty) => faculty.absences },
+              {
+                key: "attendanceRate",
+                title: t.attendanceRate,
+                render: (faculty) => `${faculty.attendanceRate}%`,
+              },
+            ]}
+          />
         </div>
       ) : null}
       <Modal
