@@ -1,223 +1,261 @@
 "use client";
 
-import { CheckCircle2, Eye, MessageSquareWarning, XCircle } from "lucide-react";
+import { CheckCircle2, Eye, XCircle } from "lucide-react";
+import { useMemo } from "react";
 
 import { useLanguage } from "@/components/i18n/LanguageProvider";
-import { CustomSelect } from "@/components/ui/CustomSelect";
-import { Modal } from "@/components/ui/Modal";
-import { PageLoadingSkeleton } from "@/components/ui/PageLoadingSkeleton";
+import { Button } from "@/components/ui/Button";
+import { IconButton } from "@/components/ui/IconButton";
+import { OpsDetailDrawer } from "@/components/ui/OpsDetailDrawer";
+import { SheetTable } from "@/components/ui/SheetTable";
+import { SheetToolbar } from "@/components/ui/SheetToolbar";
+import { Textarea } from "@/components/ui/Textarea";
 import { useAdminAppeals } from "@/hooks/appeals/useAdminAppeals";
+import { useAdminAccess } from "@/hooks/auth/useAdminAccess";
+import { useColumns, type ColumnDef } from "@/hooks/ui/useColumns";
 import { appealFailureMessages } from "@/i18n";
-import type { AppealStatus } from "@/types/appeal";
+import { appealMessages } from "@/i18n/appeal-messages";
+import type { AppealStatus, AttendanceAppeal } from "@/types/appeal";
 
-const failureLabels = appealFailureMessages;
-
-const tones = {
+const tones: Record<AppealStatus, string> = {
   PENDING: "bg-amber-50 text-amber-800",
   APPROVED: "bg-emerald-50 text-emerald-800",
   REJECTED: "bg-red-50 text-red-700",
-} as const;
+};
 
 export function AdminAppeals() {
   const { locale } = useLanguage();
-  const vi = locale === "vi";
-  const statusLabel = (value: AppealStatus) =>
-    vi
-      ? { PENDING: "Chờ xử lý", APPROVED: "Đã chấp nhận", REJECTED: "Đã từ chối" }[value]
-      : { PENDING: "Pending", APPROVED: "Approved", REJECTED: "Rejected" }[value];
+  const t = appealMessages[locale];
+  const access = useAdminAccess();
+  const canManage = access.can("appeal.manage");
+
   const {
     error,
     list,
     note,
     openEvidence,
-    review,
+    handleReview,
+    isReviewing,
     search,
     selected,
-    setError,
     setNote,
     setSearch,
     setSelected,
     setStatus,
     status,
   } = useAdminAppeals();
-  if (list.isPending) return <PageLoadingSkeleton />;
-  return (
-    <section>
-      <header className="flex flex-col gap-4 border-b border-[#dfe7f0] pb-6 lg:flex-row lg:items-end lg:justify-between">
-        <div>
-          <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-[.16em] text-[#154a9b]">
-            <MessageSquareWarning size={17} /> TDTU Admin
+
+  const statusOptions = useMemo(
+    () => [
+      { value: "", label: t.allStatuses },
+      { value: "PENDING", label: t.statusLabels.PENDING },
+      { value: "APPROVED", label: t.statusLabels.APPROVED },
+      { value: "REJECTED", label: t.statusLabels.REJECTED },
+    ],
+    [t],
+  );
+
+  const columnDefs = useMemo<ColumnDef<AttendanceAppeal>[]>(
+    () => [
+      {
+        key: "student",
+        title: t.columns.student,
+        minWidth: 200,
+        render: (item) => (
+          <div>
+            <strong className="block text-[#263b58]">{item.student.user.name}</strong>
+            <span className="text-xs text-[#718096]">{item.student.studentCode}</span>
           </div>
-          <h1 className="mt-3 text-3xl font-bold text-[#102a50]">
-            {vi ? "Khiếu nại điểm danh" : "Attendance appeals"}
-          </h1>
-          <p className="mt-2 text-sm text-[#66758a]">
-            {vi
-              ? "Xem xét minh chứng và điều chỉnh kết quả điểm danh."
-              : "Review evidence and correct attendance results."}
-          </p>
-        </div>
-        <div className="flex flex-col gap-3 sm:flex-row">
-          <input
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-            placeholder={vi ? "Tên, MSSV hoặc sự kiện" : "Name, student ID or event"}
-            className="min-h-11 rounded-xl border border-[#cdd9e7] px-3 text-sm outline-none focus:border-[#154a9b]"
+        ),
+      },
+      {
+        key: "event",
+        title: t.columns.event,
+        minWidth: 220,
+        render: (item) => <span className="text-[#40546f]">{item.event.name}</span>,
+      },
+      {
+        key: "attempt",
+        title: t.columns.attempt,
+        width: 90,
+        align: "center",
+        render: (item) => `${item.attemptNumber}/3`,
+      },
+      {
+        key: "status",
+        title: t.columns.status,
+        width: 140,
+        filter: {
+          value: status,
+          options: statusOptions,
+          onChange: (value) => setStatus(value as AppealStatus | ""),
+        },
+        render: (item) => (
+          <span
+            className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-semibold ${tones[item.status]}`}
+          >
+            {t.statusLabels[item.status]}
+          </span>
+        ),
+      },
+      {
+        key: "actions",
+        title: t.columns.actions,
+        width: 90,
+        align: "right",
+        sticky: "right",
+        render: (item) => (
+          <div className="flex justify-end">
+            <IconButton label={t.view} onClick={() => setSelected(item)}>
+              <Eye size={15} />
+            </IconButton>
+          </div>
+        ),
+      },
+    ],
+    [status, statusOptions, setSelected, setStatus, t],
+  );
+
+  const { allColumns, visibleColumns, hiddenKeys, toggleColumn } = useColumns(
+    columnDefs,
+    "sheet.columns.appeals",
+  );
+
+  return (
+    <div className="flex h-full flex-col">
+      <SheetTable
+        columns={visibleColumns}
+        data={list.data?.data ?? []}
+        rowKey={(item) => item.id}
+        isLoading={list.isPending}
+        onRowClick={(item) => setSelected(item)}
+        emptyTitle={t.emptyTitle}
+        emptyDescription={t.emptyDescription}
+        toolbar={
+          <SheetToolbar
+            search={search}
+            onSearchChange={setSearch}
+            searchPlaceholder={t.searchPlaceholder}
+            columns={allColumns}
+            hiddenColumnKeys={hiddenKeys}
+            onToggleColumn={toggleColumn}
+            activeFilters={
+              status
+                ? [
+                    {
+                      key: "status",
+                      label: `${t.statusFilterLabel}: ${t.statusLabels[status]}`,
+                    },
+                  ]
+                : []
+            }
+            onClearFilters={() => {
+              setStatus("");
+              setSearch("");
+            }}
           />
-          <CustomSelect
-            className="w-full sm:w-48"
-            value={status}
-            onChange={(value) => setStatus(value as AppealStatus | "")}
-            placeholder={vi ? "Tất cả trạng thái" : "All statuses"}
-            options={[
-              { value: "PENDING", label: vi ? "Chờ xử lý" : "Pending" },
-              { value: "APPROVED", label: vi ? "Đã duyệt" : "Approved" },
-              { value: "REJECTED", label: vi ? "Từ chối" : "Rejected" },
-            ]}
-          />
-        </div>
-      </header>
-      <div className="mt-6 overflow-x-auto rounded-2xl border border-[#d9e3ee] bg-white shadow-sm">
-        <table className="w-full min-w-[900px] text-left text-sm">
-          <thead className="bg-[#f7f9fc] text-xs uppercase text-[#60728a]">
-            <tr>
-              <th className="p-4">{vi ? "Sinh viên" : "Student"}</th>
-              <th className="p-4">{vi ? "Sự kiện" : "Event"}</th>
-              <th className="p-4">{vi ? "Lần" : "Attempt"}</th>
-              <th className="p-4">{vi ? "Trạng thái" : "Status"}</th>
-              <th className="p-4 text-right">{vi ? "Thao tác" : "Action"}</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-[#edf1f5]">
-            {(list.data?.data ?? []).map((item) => (
-              <tr key={item.id}>
-                <td className="p-4">
-                  <strong className="block text-[#263b58]">{item.student.user.name}</strong>
-                  <span className="text-xs text-[#718096]">{item.student.studentCode}</span>
-                </td>
-                <td className="p-4 text-[#40546f]">{item.event.name}</td>
-                <td className="p-4">{item.attemptNumber}/3</td>
-                <td className="p-4">
-                  <span className={`rounded-lg px-2 py-1 text-xs font-bold ${tones[item.status]}`}>
-                    {statusLabel(item.status)}
-                  </span>
-                </td>
-                <td className="p-4 text-right">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSelected(item);
-                      setNote(item.reviewNote ?? "");
-                      setError("");
-                    }}
-                    className="inline-flex items-center gap-2 rounded-lg border px-3 py-2 font-bold text-[#154a9b]"
-                  >
-                    <Eye size={16} />
-                    {vi ? "Xem" : "View"}
-                  </button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        {!list.data?.data.length ? (
-          <p className="py-12 text-center text-sm text-[#718096]">
-            {vi ? "Không có khiếu nại phù hợp." : "No matching appeals."}
-          </p>
-        ) : null}
-      </div>
-      <Modal
+        }
+      />
+
+      <OpsDetailDrawer
         open={Boolean(selected)}
         onClose={() => setSelected(null)}
-        title={vi ? "Chi tiết khiếu nại" : "Appeal details"}
-        size="lg"
+        title={t.detailTitle}
+        subtitle={selected ? `${selected.student.user.name} · ${selected.student.studentCode}` : ""}
+        footer={
+          selected && selected.status === "PENDING" && canManage ? (
+            <div className="flex flex-wrap justify-end gap-2">
+              <Button
+                type="button"
+                variant="danger"
+                disabled={isReviewing}
+                onClick={() => void handleReview("REJECTED")}
+              >
+                <XCircle size={15} />
+                {t.reject}
+              </Button>
+              <Button
+                type="button"
+                disabled={isReviewing}
+                onClick={() => void handleReview("APPROVED")}
+              >
+                <CheckCircle2 size={15} />
+                {t.approve}
+              </Button>
+            </div>
+          ) : null
+        }
       >
         {selected ? (
-          <div>
-            <dl className="grid gap-4 sm:grid-cols-2">
+          <div className="space-y-4 text-sm text-[#40546f]">
+            <div className="grid gap-3 rounded-xl bg-[#f7f9fc] p-4 sm:grid-cols-2">
               <div>
-                <dt className="text-xs font-bold uppercase text-[#718096]">
-                  {vi ? "Sinh viên" : "Student"}
-                </dt>
-                <dd className="mt-1 font-semibold text-[#263b58]">
-                  {selected.student.user.name} · {selected.student.studentCode}
-                </dd>
+                <p className="text-xs font-bold uppercase text-[#718096]">{t.studentLabel}</p>
+                <p className="mt-1 font-semibold text-[#102a50]">{selected.student.user.name}</p>
+                <p className="text-xs">{selected.student.studentCode}</p>
               </div>
               <div>
-                <dt className="text-xs font-bold uppercase text-[#718096]">
-                  {vi ? "Sự kiện" : "Event"}
-                </dt>
-                <dd className="mt-1 font-semibold text-[#263b58]">{selected.event.name}</dd>
+                <p className="text-xs font-bold uppercase text-[#718096]">{t.eventLabel}</p>
+                <p className="mt-1 font-semibold text-[#102a50]">{selected.event.name}</p>
               </div>
               <div>
-                <dt className="text-xs font-bold uppercase text-[#718096]">
-                  {vi ? "Lần gửi" : "Attempt"}
-                </dt>
-                <dd className="mt-1 text-[#40546f]">{selected.attemptNumber}/3</dd>
+                <p className="text-xs font-bold uppercase text-[#718096]">{t.attemptLabel}</p>
+                <p className="mt-1">{selected.attemptNumber}/3</p>
               </div>
-            </dl>
-            {selected.failureCategory ? (
-              <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
-                <strong>{vi ? "Lỗi do thiết bị báo cáo:" : "Device-reported failure:"}</strong>{" "}
-                {failureLabels[selected.failureCategory][locale]}
-                {selected.failedAt
-                  ? ` · ${new Date(selected.failedAt).toLocaleString(locale)}`
-                  : ""}
+              <div>
+                <p className="text-xs font-bold uppercase text-[#718096]">{t.columns.status}</p>
+                <span
+                  className={`mt-1 inline-block rounded-full px-2.5 py-0.5 text-xs font-semibold ${tones[selected.status]}`}
+                >
+                  {t.statusLabels[selected.status]}
+                </span>
               </div>
-            ) : null}
-            <div className="mt-5 rounded-xl bg-[#f6f8fb] p-4 text-sm leading-6 text-[#40546f]">
-              {selected.explanation}
             </div>
-            <button
-              type="button"
-              onClick={() => void openEvidence(selected.id)}
-              className="mt-4 inline-flex items-center gap-2 font-bold text-[#154a9b]"
-            >
-              <Eye size={17} />
-              {vi ? "Mở ảnh minh chứng" : "Open evidence"}
-            </button>
-            {selected.status === "PENDING" ? (
-              <>
-                <label className="mt-5 block text-sm font-semibold text-[#40546f]">
-                  {vi ? "Ghi chú xử lý / lý do từ chối" : "Review note / rejection reason"}
-                </label>
-                <textarea
+
+            {selected.failureCategory ? (
+              <p className="rounded-xl bg-amber-50 p-3 text-xs text-amber-900">
+                <strong>{t.deviceFailure}</strong>{" "}
+                {appealFailureMessages[selected.failureCategory]?.[locale] ??
+                  selected.failureCategory}
+              </p>
+            ) : null}
+
+            <p className="rounded-xl border border-[#e3eaf2] p-4">{selected.explanation}</p>
+
+            {selected.evidenceName ? (
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={() => void openEvidence(selected.id)}
+              >
+                <Eye size={15} />
+                {t.openEvidence}
+              </Button>
+            ) : null}
+
+            {selected.status === "PENDING" && canManage ? (
+              <div className="space-y-2 border-t border-[#e3eaf2] pt-4">
+                <Textarea
+                  rows={3}
+                  maxLength={1000}
+                  label={t.noteLabel}
                   value={note}
                   onChange={(event) => setNote(event.target.value)}
-                  maxLength={1000}
-                  rows={3}
-                  className="mt-2 w-full rounded-xl border border-[#cdd9e7] p-3 text-sm outline-none focus:border-[#154a9b]"
+                  error={error}
                 />
-                {error ? <p className="mt-2 text-sm text-red-700">{error}</p> : null}
-                <div className="mt-5 flex flex-wrap justify-end gap-3">
-                  <button
-                    type="button"
-                    disabled={review.isPending}
-                    onClick={() => review.mutate("REJECTED")}
-                    className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-red-50 px-4 font-bold text-red-700"
-                  >
-                    <XCircle size={17} />
-                    {vi ? "Từ chối" : "Reject"}
-                  </button>
-                  <button
-                    type="button"
-                    disabled={review.isPending}
-                    onClick={() => review.mutate("APPROVED")}
-                    className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#154a9b] px-4 font-bold text-white"
-                  >
-                    <CheckCircle2 size={17} />
-                    {vi ? "Chấp nhận" : "Approve"}
-                  </button>
-                </div>
-              </>
+              </div>
             ) : selected.reviewNote ? (
-              <p className="mt-5 rounded-xl border p-3 text-sm text-[#52647d]">
-                {selected.reviewNote}
-              </p>
+              <div className="space-y-1 border-t border-[#e3eaf2] pt-4">
+                <p className="text-xs font-bold uppercase text-[#718096]">{t.noteLabel}</p>
+                <p className="rounded-xl bg-[#f7f9fc] p-3 text-sm text-[#263b58]">
+                  {selected.reviewNote}
+                </p>
+              </div>
             ) : null}
           </div>
         ) : null}
-      </Modal>
-    </section>
+      </OpsDetailDrawer>
+    </div>
   );
 }
