@@ -27,6 +27,7 @@ import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { Button } from "@/components/ui/Button";
 import { IconButton } from "@/components/ui/IconButton";
 import { SheetTable } from "@/components/ui/SheetTable";
+import { SheetToolbar } from "@/components/ui/SheetToolbar";
 import { useEventsColumns } from "@/hooks/events/useEventsColumns";
 import { Modal } from "@/components/ui/Modal";
 import { EventCardGallery } from "@/components/ui/EventCardGallery";
@@ -72,60 +73,20 @@ export function EventsManagement() {
       // The shared mutation reports a localized error and keeps the dialog open.
     }
   };
-  const { visibleColumns } = useEventsColumns({
+  const { allColumns, visibleColumns, hiddenKeys, toggleColumn } = useEventsColumns({
     onView: (event) => loadDetail(event, setViewing),
     onEdit: (event) => loadDetail(event, state.openEdit),
     onDelete: (event) => state.openDelete(event),
   });
   return (
-    <section>
-      <AdminPageHeader
-        eyebrow={t.activitiesEyebrow}
-        title={t.eventTitle}
-        description={t.eventDescription}
-        action={
-          <div className="flex items-center gap-3">
-            <IconButton
-              label={t.refreshData}
-              onClick={() => void state.reload()}
-              disabled={state.isFetching}
-            >
-              <RotateCw size={17} />
-            </IconButton>
-            {can("event.create") ? (
-              <Button type="button" onClick={state.openCreate}>
-                <Plus size={17} />
-                {t.addEvent}
-              </Button>
-            ) : null}
-          </div>
-        }
-      />
-      <ManagementNotice notice={state.notice} />
-      <EventFilters
-        searchTerm={state.searchTerm}
-        onSearch={state.setSearchTerm}
-        onApply={state.applyFilters}
-        onClear={state.clearFilters}
-      />
-      {canDelete && state.items.length > 0 ? (
-        <div className="mt-4 flex items-center gap-2 rounded-xl border border-[#d9e3ee] bg-white px-4 py-3 text-sm font-semibold text-[#52647d]">
-          <SelectionCheckbox
-            checked={selection.allSelected}
-            indeterminate={selection.someSelected}
-            onChange={selection.toggleAll}
-            label={t.selectAllPage}
-          />
-          <span>{t.selectAllPage}</span>
-        </div>
-      ) : null}
+    <div className="flex h-full w-full flex-col overflow-hidden">
       <BulkActionBar count={selection.selectedIds.length} onClear={selection.clear}>
         <Button type="button" variant="danger" onClick={() => setBulkDeleteOpen(true)}>
           <Trash2 size={16} /> {t.deleteSelected}
         </Button>
       </BulkActionBar>
       {state.requestError ? (
-        <div className="mt-5 rounded-2xl border border-[#dce4ef] bg-white p-5">
+        <div className="p-4">
           <ManagementError
             error={state.requestError}
             fallback={t.loadError}
@@ -133,7 +94,7 @@ export function EventsManagement() {
           />
         </div>
       ) : null}
-      <div className="mt-5 overflow-hidden rounded-2xl border border-[#d9e3ee] bg-white">
+      <div className="min-h-0 flex-1">
         <SheetTable
           columns={visibleColumns}
           data={state.items}
@@ -144,6 +105,33 @@ export function EventsManagement() {
           onRowClick={(event) => loadDetail(event, setViewing)}
           emptyTitle={t.noData}
           emptyDescription={t.tryFilter}
+          toolbar={
+            <SheetToolbar
+              search={state.searchTerm}
+              onSearchChange={state.setSearchTerm}
+              searchPlaceholder={t.eventSearch}
+              columns={allColumns}
+              hiddenColumnKeys={hiddenKeys}
+              onToggleColumn={toggleColumn}
+              actions={
+                <div className="flex items-center gap-2">
+                  <IconButton
+                    label={t.refreshData}
+                    onClick={() => void state.reload()}
+                    disabled={state.isFetching}
+                  >
+                    <RotateCw size={16} />
+                  </IconButton>
+                  {can("event.create") ? (
+                    <Button type="button" size="sm" onClick={state.openCreate}>
+                      <Plus size={16} />
+                      {t.addEvent}
+                    </Button>
+                  ) : null}
+                </div>
+              }
+            />
+          }
           rowSelection={
             canDelete
               ? {
@@ -193,6 +181,6 @@ export function EventsManagement() {
         pending={state.bulkDelete.isPending}
         confirmLabel={t.deleteSelected}
       />
-    </section>
+    </div>
   );
 }
