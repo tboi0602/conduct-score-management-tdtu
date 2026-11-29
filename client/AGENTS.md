@@ -46,6 +46,7 @@ inside `src/components/ui/`, where the primitives themselves are implemented.
 | Text button | `Button` | `<button>` |
 | Icon-only action | `IconButton` (includes `Tooltip` + `aria-label`) | `<button>` with an icon, native `title` |
 | Text field | `Input` | `<input type="text/email/password/search/number/date">` |
+| Multiline text | `Textarea` | `<textarea>` |
 | Select | `CustomSelect` / `SearchableCombobox` | `<select>` |
 | Create/edit form | `Modal` or `OpsDetailDrawer` | ad-hoc overlay `div` |
 | Delete/irreversible confirm | `ConfirmDialog` | `window.confirm`, `alert`, `prompt` |

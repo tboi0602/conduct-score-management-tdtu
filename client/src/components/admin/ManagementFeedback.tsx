@@ -1,5 +1,6 @@
 "use client";
 
+import { Button } from "@/components/ui/Button";
 import { useAdminTranslations } from "@/hooks/layout/useAdminTranslations";
 import { managementError } from "@/lib/event-form";
 
@@ -18,13 +19,15 @@ export function ManagementError({
     <div role="alert" className="rounded-xl bg-[#fff1f2] px-4 py-3 text-sm text-[#b72e3f]">
       <p>{managementError(error, t, fallback)}</p>
       {retry ? (
-        <button
+        <Button
           type="button"
+          variant="ghost"
+          size="sm"
           onClick={retry}
           className="mt-2 font-semibold underline underline-offset-4"
         >
           {t.retry}
-        </button>
+        </Button>
       ) : null}
     </div>
   );

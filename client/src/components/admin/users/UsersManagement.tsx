@@ -47,7 +47,7 @@ export function UsersManagement({ mode }: { mode?: UserManagementMode }) {
   });
 
   return (
-    <section className="flex h-dvh w-full overflow-hidden">
+    <section className="flex h-full w-full overflow-hidden">
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
         <UsersBulkActions mode={mode} state={state} selection={selection} />
         <div className="min-h-0 flex-1 overflow-hidden">

@@ -78,7 +78,6 @@ export function AdminSidebar({
     semesters: t.navSemesters,
     attendance: t.navAttendance,
   };
-  const canAssignUserRoles = can("user.assign-role");
   const canManageAcademicCatalog =
     can("academic.create") || can("academic.update") || can("academic.delete");
   const canManageClasses = can("academic.class.create") || can("academic.class.update");
@@ -294,7 +293,7 @@ export function AdminSidebar({
             />
           </SidebarGroup>
         ) : null}
-        {can("role.read") || can("permission.read") || canAssignUserRoles ? (
+        {can("role.read") || can("permission.read") ? (
           <SidebarGroup
             collapsed={collapsed}
             label={t.authorization}

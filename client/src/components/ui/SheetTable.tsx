@@ -2,6 +2,7 @@
 
 import { type ReactNode } from "react";
 import { ArrowDown, ArrowUp, ArrowUpDown } from "lucide-react";
+import { SelectionCheckbox } from "@/components/admin/SelectionCheckbox";
 import { EmptyTable, TableSkeleton } from "@/components/admin/TableState";
 import { SheetTableFilterButton } from "@/components/ui/sheet-table/SheetTableFilterButton";
 import { SheetTablePagination } from "@/components/ui/sheet-table/SheetTablePagination";
@@ -24,6 +25,15 @@ const WEIGHT_CLASS: Record<HeaderWeight, string> = {
   bold: "font-bold",
 };
 
+export interface SheetTableSelection {
+  selectedIds: Set<string>;
+  isAllSelected: boolean;
+  onToggleRow: (id: string) => void;
+  onToggleAll: () => void;
+  selectAllLabel: string;
+  selectRowLabel?: (id: string) => string;
+}
+
 export interface SheetTableProps<T> {
   columns: ColumnDef<T>[];
   data: T[];
@@ -36,6 +46,7 @@ export interface SheetTableProps<T> {
   sortOrder?: "asc" | "desc";
   onSort?: (key: string) => void;
   onRowClick?: (row: T) => void;
+  rowSelection?: SheetTableSelection;
   emptyTitle?: string;
   emptyDescription?: string;
   toolbar?: ReactNode;
@@ -53,6 +64,7 @@ export function SheetTable<T>({
   sortOrder,
   onSort,
   onRowClick,
+  rowSelection,
   emptyTitle,
   emptyDescription,
   toolbar,
@@ -81,6 +93,18 @@ export function SheetTable<T>({
         >
           <thead className="sticky top-0 z-[5] bg-[#f7f9fc] text-[11px] uppercase tracking-[.06em] text-[#52647d] shadow-[inset_0_-1px_0_#d8e2ee]">
             <tr>
+              {rowSelection ? (
+                <th className="w-10 border-r border-[#e2e8f0] px-2.5 py-1.5 text-center">
+                  <SelectionCheckbox
+                    checked={rowSelection.isAllSelected}
+                    indeterminate={
+                      !rowSelection.isAllSelected && rowSelection.selectedIds.size > 0
+                    }
+                    onChange={rowSelection.onToggleAll}
+                    label={rowSelection.selectAllLabel}
+                  />
+                </th>
+              ) : null}
               {columns.map((col) => {
                 const align = ALIGN_CLASS[col.align ?? "left"];
                 const weight = WEIGHT_CLASS[col.headerWeight ?? "bold"];
@@ -136,65 +160,82 @@ export function SheetTable<T>({
             </tr>
           </thead>
           {isLoading ? (
-            <TableSkeleton columns={columns.length} />
+            <TableSkeleton columns={columns.length + (rowSelection ? 1 : 0)} />
           ) : (
             <tbody className="divide-y divide-[#e2e8f0]">
-              {data.map((row, index) => (
-                <tr
-                  key={rowKey(row)}
-                  onDoubleClick={onRowClick ? () => onRowClick(row) : undefined}
-                  className="border-b border-[#e2e8f0] even:bg-[#f8fafc] transition-colors hover:bg-[#edf4fc]/70"
-                >
-                  {columns.map((col, colIndex) => {
-                    const isCellActive =
-                      selection &&
-                      index >= Math.min(selection.start.r, selection.end.r) &&
-                      index <= Math.max(selection.start.r, selection.end.r) &&
-                      colIndex >= Math.min(selection.start.c, selection.end.c) &&
-                      colIndex <= Math.max(selection.start.c, selection.end.c);
-                    const isAnchor =
-                      selection?.start.r === index && selection?.start.c === colIndex;
-                    const align = ALIGN_CLASS[col.align ?? "left"];
-                    const stickyCls =
-                      col.sticky === "left"
-                        ? "sticky left-0 z-[1] bg-[#f7f9fc]"
-                        : col.sticky === "right"
-                          ? "sticky right-0 z-[1] bg-white"
-                          : "";
-                    return (
+              {data.map((row, index) => {
+                const id = rowKey(row);
+                return (
+                  <tr
+                    key={id}
+                    onDoubleClick={onRowClick ? () => onRowClick(row) : undefined}
+                    className="border-b border-[#e2e8f0] even:bg-[#f8fafc] transition-colors hover:bg-[#edf4fc]/70"
+                  >
+                    {rowSelection ? (
                       <td
-                        key={col.key}
-                        data-r={index}
-                        data-c={colIndex}
-                        onMouseDown={() => {
-                          draggingRef.current = true;
-                          setSelection({
-                            start: { r: index, c: colIndex },
-                            end: { r: index, c: colIndex },
-                          });
-                        }}
-                        onMouseEnter={() => {
-                          if (draggingRef.current) {
-                            setSelection((prev) =>
-                              prev ? { ...prev, end: { r: index, c: colIndex } } : null,
-                            );
-                          }
-                        }}
-                        style={{ width: col.width, minWidth: col.minWidth }}
-                        className={`cursor-cell whitespace-nowrap border-r border-[#e2e8f0] px-2.5 py-1.5 text-[12px] leading-tight last:border-r-0 ${align} ${stickyCls} ${
-                          isAnchor
-                            ? "ring-2 ring-inset ring-[#154273]"
-                            : isCellActive
-                              ? "bg-[#dbeafe]/60"
-                              : ""
-                        }`}
+                        className="w-10 border-r border-[#e2e8f0] px-2.5 py-1.5 text-center"
+                        onClick={(e) => e.stopPropagation()}
                       >
-                        {col.render(row, index)}
+                        <SelectionCheckbox
+                          checked={rowSelection.selectedIds.has(id)}
+                          onChange={() => rowSelection.onToggleRow(id)}
+                          label={
+                            rowSelection.selectRowLabel ? rowSelection.selectRowLabel(id) : id
+                          }
+                        />
                       </td>
-                    );
-                  })}
-                </tr>
-              ))}
+                    ) : null}
+                    {columns.map((col, colIndex) => {
+                      const isCellActive =
+                        selection &&
+                        index >= Math.min(selection.start.r, selection.end.r) &&
+                        index <= Math.max(selection.start.r, selection.end.r) &&
+                        colIndex >= Math.min(selection.start.c, selection.end.c) &&
+                        colIndex <= Math.max(selection.start.c, selection.end.c);
+                      const isAnchor =
+                        selection?.start.r === index && selection?.start.c === colIndex;
+                      const align = ALIGN_CLASS[col.align ?? "left"];
+                      const stickyCls =
+                        col.sticky === "left"
+                          ? "sticky left-0 z-[1] bg-[#f7f9fc]"
+                          : col.sticky === "right"
+                            ? "sticky right-0 z-[1] bg-white"
+                            : "";
+                      return (
+                        <td
+                          key={col.key}
+                          data-r={index}
+                          data-c={colIndex}
+                          onMouseDown={() => {
+                            draggingRef.current = true;
+                            setSelection({
+                              start: { r: index, c: colIndex },
+                              end: { r: index, c: colIndex },
+                            });
+                          }}
+                          onMouseEnter={() => {
+                            if (draggingRef.current) {
+                              setSelection((prev) =>
+                                prev ? { ...prev, end: { r: index, c: colIndex } } : null,
+                              );
+                            }
+                          }}
+                          style={{ width: col.width, minWidth: col.minWidth }}
+                          className={`cursor-cell whitespace-nowrap border-r border-[#e2e8f0] px-2.5 py-1.5 text-[12px] leading-tight last:border-r-0 ${align} ${stickyCls} ${
+                            isAnchor
+                              ? "ring-2 ring-inset ring-[#154273]"
+                              : isCellActive
+                                ? "bg-[#dbeafe]/60"
+                                : ""
+                          }`}
+                        >
+                          {col.render(row, index)}
+                        </td>
+                      );
+                    })}
+                  </tr>
+                );
+              })}
             </tbody>
           )}
         </table>

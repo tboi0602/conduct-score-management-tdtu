@@ -4,8 +4,7 @@ import { useRef, useState, type FormEvent } from "react";
 import { useQueryClient, type QueryKey } from "@tanstack/react-query";
 import { removeCachedEntity, updateCachedEntity } from "@/lib/admin-query-cache";
 import { useAdminTranslations } from "@/hooks/layout/useAdminTranslations";
-import { useToast } from "@/components/ui/ToastProvider";
-import { extractServerErrorMessage } from "@/hooks/api/useApi";
+import { useApi } from "@/hooks/api/useApi";
 
 export function useCrudManagement<T extends { id: string }, P>({
   service,
@@ -26,7 +25,7 @@ export function useCrudManagement<T extends { id: string }, P>({
 }) {
   const client = useQueryClient();
   const { t } = useAdminTranslations();
-  const { showToast } = useToast();
+  const { execute } = useApi();
   const busy = useRef(false);
   const [editing, setEditing] = useState<T | null>(null);
   const [deleting, setDeleting] = useState<T | null>(null);
@@ -49,27 +48,34 @@ export function useCrudManagement<T extends { id: string }, P>({
     busy.current = true;
     setSaving(true);
     setActionError(null);
-    try {
-      const payload = parse(new FormData(event.currentTarget));
-      const response = editing
-        ? await service.update(editing.id, payload)
-        : await service.create(payload);
-      const action = editing ? "update" : "create";
-      if (editing) updateCachedEntity(client, queryKey, response.data);
-      onChanged?.(action);
-      setModalOpen(false);
-      setEditing(null);
-      setNotice("saved");
-      showToast(t.crudSaved);
-    } catch (error) {
-      setActionError(error);
-      showToast(extractServerErrorMessage(error, t.crudSaveError), "error");
-      return;
-    } finally {
-      busy.current = false;
-      setSaving(false);
+    const form = event.currentTarget;
+    const isUpdate = Boolean(editing);
+    const result = await execute(
+      async () => {
+        const payload = parse(new FormData(form));
+        return editing ? service.update(editing.id, payload) : service.create(payload);
+      },
+      {
+        successMessage: t.crudSaved,
+        fallbackMessage: t.crudSaveError,
+        onSuccess: (response) => {
+          const action = isUpdate ? "update" : "create";
+          if (isUpdate) updateCachedEntity(client, queryKey, response.data);
+          onChanged?.(action);
+          setModalOpen(false);
+          setEditing(null);
+          setNotice("saved");
+        },
+        onError: (_message, rawError) => {
+          setActionError(rawError);
+        },
+      },
+    );
+    busy.current = false;
+    setSaving(false);
+    if (result) {
+      void refresh().catch(() => undefined);
     }
-    void refresh().catch(() => undefined);
   }
 
   async function confirmDelete() {
@@ -77,22 +83,25 @@ export function useCrudManagement<T extends { id: string }, P>({
     busy.current = true;
     setIsDeleting(true);
     setActionError(null);
-    try {
-      await service.delete(deleting.id);
-      removeCachedEntity(client, queryKey, deleting.id);
-      onChanged?.("delete");
-      setDeleting(null);
-      setNotice("deleted");
-      showToast(t.crudDeleted);
-    } catch (error) {
-      setActionError(error);
-      showToast(extractServerErrorMessage(error, t.crudDeleteError), "error");
-      return;
-    } finally {
-      busy.current = false;
-      setIsDeleting(false);
+    const targetId = deleting.id;
+    const result = await execute(() => service.delete(targetId), {
+      successMessage: t.crudDeleted,
+      fallbackMessage: t.crudDeleteError,
+      onSuccess: () => {
+        removeCachedEntity(client, queryKey, targetId);
+        onChanged?.("delete");
+        setDeleting(null);
+        setNotice("deleted");
+      },
+      onError: (_message, rawError) => {
+        setActionError(rawError);
+      },
+    });
+    busy.current = false;
+    setIsDeleting(false);
+    if (result !== null) {
+      void refresh().catch(() => undefined);
     }
-    void refresh().catch(() => undefined);
   }
 
   return {
