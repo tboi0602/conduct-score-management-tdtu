@@ -7,22 +7,22 @@ import { useAdminAccess } from "@/hooks/auth/useAdminAccess";
 import { useAdminTranslations } from "@/hooks/layout/useAdminTranslations";
 import { useColumns, type ColumnDef } from "@/hooks/ui/useColumns";
 import { formatDate, organizerLabel, semesterLabel } from "@/lib/event-form";
-import type { ConductEvent } from "@/types/events";
+import type { ManagedEvent } from "@/types/events";
 
 export function useEventsColumns({
   onView,
   onEdit,
   onDelete,
 }: {
-  onView: (event: ConductEvent) => void;
-  onEdit: (event: ConductEvent) => void;
-  onDelete: (event: ConductEvent) => void;
+  onView: (event: ManagedEvent) => void;
+  onEdit: (event: ManagedEvent) => void;
+  onDelete: (event: ManagedEvent) => void;
 }) {
   const { t, locale } = useAdminTranslations();
   const { can } = useAdminAccess();
   const router = useRouter();
 
-  const columnDefs: ColumnDef<ConductEvent>[] = [
+  const columnDefs: ColumnDef<ManagedEvent>[] = [
     {
       key: "name",
       title: t.eventName,
