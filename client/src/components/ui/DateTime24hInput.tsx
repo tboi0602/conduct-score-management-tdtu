@@ -45,11 +45,18 @@ export function DateTime24hInput({
           value={date}
           onChange={(e) => setDate(e.target.value)}
         />
-        <CustomSelect value={hour} onChange={setHour} options={HOURS} ariaLabel={`${label} HH`} />
+        <CustomSelect
+          value={hour}
+          onChange={setHour}
+          options={HOURS}
+          placeholder="HH"
+          ariaLabel={`${label} HH`}
+        />
         <CustomSelect
           value={minute}
           onChange={setMinute}
           options={MINUTES}
+          placeholder="mm"
           ariaLabel={`${label} mm`}
         />
       </div>

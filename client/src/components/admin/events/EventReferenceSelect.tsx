@@ -43,6 +43,7 @@ export function EventReferenceSelect({
         placeholder={placeholder}
         ariaLabel={kind === "criteria" ? t.criterion : t.semester}
         clearLabel={t.clearFilter}
+        retryLabel={t.retry}
         loadingLabel={t.loading}
         emptyMessage={
           query.search ? t.noOptions : kind === "criteria" ? t.noCriteriaOptions : t.noSemesters

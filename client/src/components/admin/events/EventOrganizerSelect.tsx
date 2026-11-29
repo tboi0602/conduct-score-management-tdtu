@@ -37,6 +37,7 @@ export function EventOrganizerSelect({
         placeholder={placeholder ?? t.selectOrganizer}
         ariaLabel={t.organizer}
         clearLabel={t.clearFilter}
+        retryLabel={t.retry}
         loadingLabel={t.loading}
         emptyMessage={t.noOptions}
         minimumCharactersMessage=""

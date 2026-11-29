@@ -191,21 +191,6 @@ export function StudentEvents() {
                 ]}
               />
             ) : null}
-            <CustomSelect
-              ariaLabel={t.eventType}
-              value={state.filters.type ?? ""}
-              placeholder={t.allTypes}
-              onChange={(value) => {
-                state.updateEventType((value || undefined) as EventType | undefined);
-              }}
-              options={[
-                { value: "", label: t.allTypes },
-                { value: "UNIVERSITY", label: t.university },
-                { value: "FACULTY", label: t.facultyType },
-                { value: "CLASS", label: t.classType },
-                { value: "CLUB", label: t.club },
-              ]}
-            />
             <div className="space-y-2">
               <p className="text-xs font-semibold text-[#66758a]">{t.organizer}</p>
               <SearchableCombobox
