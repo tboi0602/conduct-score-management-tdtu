@@ -15,7 +15,7 @@ import type { AppealStatus, AttendanceAppeal } from "@/types/appeal";
 export function useAdminAppealsList() {
   const [statusParam, setStatusParam] = useUrlQueryState("status", "PENDING");
   const [search, setSearch] = useUrlQueryState("search", "");
-  const status = (statusParam || "") as AppealStatus | "";
+  const status = (statusParam === "ALL" ? "" : statusParam) as AppealStatus | "";
   const debounced = useDebounce(search, 500);
 
   const list = useQuery({
@@ -28,7 +28,7 @@ export function useAdminAppealsList() {
     search,
     status,
     setSearch,
-    setStatus: (value: AppealStatus | "") => setStatusParam(value),
+    setStatus: (value: AppealStatus | "") => setStatusParam(value === "" ? "ALL" : value),
   };
 }
 
@@ -56,15 +56,18 @@ export function useAppealReview({ onReviewed }: { onReviewed?: () => void } = {}
         await Promise.all([
           client.invalidateQueries({ queryKey: queryKeys.appeals.all }),
           client.invalidateQueries({ queryKey: queryKeys.conductScores.all }),
-          client.invalidateQueries({ queryKey: queryKeys.dashboard() }),
+          client.invalidateQueries({ queryKey: queryKeys.dashboardAll }),
         ]);
       },
     });
   };
 
   const openEvidence = async (id: string) => {
-    const response = await appealService.evidence(id, false);
-    window.open(response.data.url, "_blank", "noopener,noreferrer");
+    await execute(() => appealService.evidence(id, false), {
+      onSuccess: (response) => {
+        window.open(response.data.url, "_blank", "noopener,noreferrer");
+      },
+    });
   };
 
   const validateRejection = (decision: "APPROVED" | "REJECTED", note: string) => {

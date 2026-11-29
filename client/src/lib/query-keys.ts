@@ -93,6 +93,7 @@ export const queryKeys = {
       ["conduct-scores", "detail", studentId, semesterId] as const,
     mine: (semesterId: string) => ["conduct-scores", "mine", semesterId] as const,
   },
+  dashboardAll: ["admin", "dashboard"] as const,
   dashboard: (semesterId?: string) => ["admin", "dashboard", semesterId] as const,
   reports: {
     students: (filters: StudentReportFilter, page: number) =>

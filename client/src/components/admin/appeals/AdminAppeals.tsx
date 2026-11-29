@@ -238,11 +238,19 @@ export function AdminAppeals() {
               <div className="space-y-2 border-t border-[#e3eaf2] pt-4">
                 <Textarea
                   rows={3}
+                  maxLength={1000}
                   label={t.noteLabel}
                   value={note}
                   onChange={(event) => setNote(event.target.value)}
                   error={error}
                 />
+              </div>
+            ) : selected.reviewNote ? (
+              <div className="space-y-1 border-t border-[#e3eaf2] pt-4">
+                <p className="text-xs font-bold uppercase text-[#718096]">{t.noteLabel}</p>
+                <p className="rounded-xl bg-[#f7f9fc] p-3 text-sm text-[#263b58]">
+                  {selected.reviewNote}
+                </p>
               </div>
             ) : null}
           </div>
