@@ -47,7 +47,13 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
     window.localStorage.setItem("locale", nextLocale);
     document.documentElement.lang = nextLocale;
     if (getAuthSession()) {
-      void updateLanguage(nextLocale).catch(() => {});
+      void updateLanguage(nextLocale)
+        .then(() => {
+          window.localStorage.removeItem("locale_pending_sync");
+        })
+        .catch(() => {
+          window.localStorage.setItem("locale_pending_sync", nextLocale);
+        });
     }
   }, []);
 

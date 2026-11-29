@@ -6,6 +6,10 @@ let accessToken: string | null = null;
 
 export function syncLocaleFromUser(userLocale?: string) {
   if (typeof window === "undefined") return;
+  const pendingLocale = window.localStorage.getItem("locale_pending_sync");
+  if (pendingLocale === "vi" || pendingLocale === "en") {
+    return;
+  }
   if (userLocale === "vi" || userLocale === "en") {
     window.localStorage.setItem("locale", userLocale);
     document.documentElement.lang = userLocale;
