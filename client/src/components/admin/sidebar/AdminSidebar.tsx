@@ -78,7 +78,6 @@ export function AdminSidebar({
     semesters: t.navSemesters,
     attendance: t.navAttendance,
   };
-  const canAssignUserRoles = can("user.assign-role");
   const canManageAcademicCatalog =
     can("academic.create") || can("academic.update") || can("academic.delete");
   const canManageClasses = can("academic.class.create") || can("academic.class.update");

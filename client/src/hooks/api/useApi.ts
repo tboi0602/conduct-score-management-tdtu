@@ -41,10 +41,10 @@ export function useApi() {
       setError(null);
       try {
         const result = await fn();
+        await options?.onSuccess?.(result);
         if (options?.successMessage) {
           showToast(options.successMessage);
         }
-        await options?.onSuccess?.(result);
         return result;
       } catch (err) {
         const message = extractServerErrorMessage(err, options?.fallbackMessage ?? t.loadError);

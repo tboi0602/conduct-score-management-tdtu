@@ -2,8 +2,8 @@
 
 import { type ReactNode } from "react";
 import { ArrowDown, ArrowUp, ArrowUpDown } from "lucide-react";
+import { SelectionCheckbox } from "@/components/admin/SelectionCheckbox";
 import { EmptyTable, TableSkeleton } from "@/components/admin/TableState";
-import { Input } from "@/components/ui/Input";
 import { SheetTableFilterButton } from "@/components/ui/sheet-table/SheetTableFilterButton";
 import { SheetTablePagination } from "@/components/ui/sheet-table/SheetTablePagination";
 import { useAdminTranslations } from "@/hooks/layout/useAdminTranslations";
@@ -95,12 +95,13 @@ export function SheetTable<T>({
             <tr>
               {rowSelection ? (
                 <th className="w-10 border-r border-[#e2e8f0] px-2.5 py-1.5 text-center">
-                  <Input
-                    type="checkbox"
+                  <SelectionCheckbox
                     checked={rowSelection.isAllSelected}
+                    indeterminate={
+                      !rowSelection.isAllSelected && rowSelection.selectedIds.size > 0
+                    }
                     onChange={rowSelection.onToggleAll}
-                    aria-label={rowSelection.selectAllLabel}
-                    className="h-4 w-4 rounded border-[#cdd9e7] px-0 accent-[#154a9b]"
+                    label={rowSelection.selectAllLabel}
                   />
                 </th>
               ) : null}
@@ -159,7 +160,7 @@ export function SheetTable<T>({
             </tr>
           </thead>
           {isLoading ? (
-            <TableSkeleton columns={columns.length} />
+            <TableSkeleton columns={columns.length + (rowSelection ? 1 : 0)} />
           ) : (
             <tbody className="divide-y divide-[#e2e8f0]">
               {data.map((row, index) => {
@@ -171,16 +172,16 @@ export function SheetTable<T>({
                     className="border-b border-[#e2e8f0] even:bg-[#f8fafc] transition-colors hover:bg-[#edf4fc]/70"
                   >
                     {rowSelection ? (
-                      <td className="w-10 border-r border-[#e2e8f0] px-2.5 py-1.5 text-center">
-                        <Input
-                          type="checkbox"
+                      <td
+                        className="w-10 border-r border-[#e2e8f0] px-2.5 py-1.5 text-center"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <SelectionCheckbox
                           checked={rowSelection.selectedIds.has(id)}
                           onChange={() => rowSelection.onToggleRow(id)}
-                          onClick={(e) => e.stopPropagation()}
-                          aria-label={
+                          label={
                             rowSelection.selectRowLabel ? rowSelection.selectRowLabel(id) : id
                           }
-                          className="h-4 w-4 rounded border-[#cdd9e7] px-0 accent-[#154a9b]"
                         />
                       </td>
                     ) : null}
