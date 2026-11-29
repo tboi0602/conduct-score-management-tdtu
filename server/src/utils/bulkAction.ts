@@ -1,4 +1,5 @@
 import { ApiError } from "@utils/ApiError";
+import { t } from "../i18n";
 
 export type BulkActionFailure = {
   id: string;
@@ -29,7 +30,7 @@ export async function runBulkAction(
         const failure: BulkActionFailure =
           error instanceof ApiError
             ? { id, code: error.code, message: error.message }
-            : { id, code: "REQUEST_FAILED", message: "Unable to process this record" };
+            : { id, code: "REQUEST_FAILED", message: t("utils.unableToProcessRecord") };
         results[index] = { id, failure };
       }
     }

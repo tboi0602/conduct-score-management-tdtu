@@ -56,6 +56,11 @@ enum UserStatus {
   DISABLED
 }
 
+enum Language {
+  vi
+  en
+}
+
 model User {
   id               String     @id @default(uuid()) @db.Uuid
   email            String     @unique @db.VarChar(150)
@@ -64,6 +69,7 @@ model User {
   password         String?    @db.VarChar(255)
   isStudent        Boolean    @default(false)
   status           UserStatus @default(ACTIVE)
+  language         Language   @default(vi)
   userRoles        UserRole[]
   primaryFacultyId String?    @db.Uuid
   primaryFaculty   Faculty?   @relation(fields: [primaryFacultyId], references: [id], onDelete: SetNull)

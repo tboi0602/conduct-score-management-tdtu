@@ -7,6 +7,7 @@
 
 import { prisma } from "@config/prisma";
 import { ApiError } from "@utils/ApiError";
+import { t } from "../../../i18n";
 import { createPaginationMeta, type PaginationParams } from "@utils/pagination";
 import { eventScope, type EventAccess } from "@services/events/event-access.service";
 import { invalidateDashboardCache } from "@modules/dashboard";
@@ -41,11 +42,11 @@ async function register(eventId: string, studentId: string, actorUserId: string,
             registrationEnd: true,
           },
         });
-        if (!event) throw new ApiError(404, "Event not found");
+        if (!event) throw new ApiError(404, t("events.notFound"));
         if (event.deliveryMode === "ONLINE") {
           throw new ApiError(
             409,
-            "Online events do not require registration",
+            t("events.onlineRegistrationNotRequired"),
             "ONLINE_REGISTRATION_NOT_REQUIRED",
           );
         }
@@ -53,15 +54,15 @@ async function register(eventId: string, studentId: string, actorUserId: string,
           where: { id: studentId },
           select: { id: true },
         });
-        if (!student) throw new ApiError(404, "Student not found");
+        if (!student) throw new ApiError(404, t("events.studentNotFound"));
         const now = new Date();
         if (!event.registrationStart || !event.registrationEnd) {
-          throw new ApiError(409, "Registration window is not configured");
+          throw new ApiError(409, t("events.registrationWindowNotConfigured"));
         }
         if (!bypass && now < event.registrationStart)
-          throw new ApiError(409, "Registration has not opened", "REGISTRATION_NOT_OPEN");
+          throw new ApiError(409, t("events.registrationNotOpen"), "REGISTRATION_NOT_OPEN");
         if (!bypass && now > event.registrationEnd)
-          throw new ApiError(409, "Registration has closed", "REGISTRATION_CLOSED");
+          throw new ApiError(409, t("events.registrationClosed"), "REGISTRATION_CLOSED");
         const registration = await tx.$queryRaw<Array<{ id: string }>>(Prisma.sql`
           INSERT INTO "event_registrations" (
             "id", "eventId", "studentId", "status", "registeredAt",
@@ -81,7 +82,7 @@ async function register(eventId: string, studentId: string, actorUserId: string,
           WHERE "event_registrations"."status" = 'CANCELLED'::"EventRegistrationStatus"
           RETURNING "id"
         `);
-        if (registration.length === 0) throw new ApiError(409, "Student is already registered");
+        if (registration.length === 0) throw new ApiError(409, t("events.alreadyRegistered"));
 
         const updated = await tx.event.updateMany({
           where: bypass
@@ -106,7 +107,7 @@ async function register(eventId: string, studentId: string, actorUserId: string,
               registrationEnd: true,
             },
           });
-          if (!latest) throw new ApiError(404, "Event not found");
+          if (!latest) throw new ApiError(404, t("events.notFound"));
           if (latest.deliveryMode === "ONLINE") {
             throw new ApiError(
               409,
@@ -115,13 +116,13 @@ async function register(eventId: string, studentId: string, actorUserId: string,
             );
           }
           if (!latest.registrationStart || !latest.registrationEnd) {
-            throw new ApiError(409, "Registration window is not configured");
+            throw new ApiError(409, t("events.registrationWindowNotConfigured"));
           }
           if (now < latest.registrationStart)
-            throw new ApiError(409, "Registration has not opened", "REGISTRATION_NOT_OPEN");
+            throw new ApiError(409, t("events.registrationNotOpen"), "REGISTRATION_NOT_OPEN");
           if (now > latest.registrationEnd)
-            throw new ApiError(409, "Registration has closed", "REGISTRATION_CLOSED");
-          throw new ApiError(409, "Event is full", "EVENT_FULL");
+            throw new ApiError(409, t("events.registrationClosed"), "REGISTRATION_CLOSED");
+          throw new ApiError(409, t("events.eventFull"), "EVENT_FULL");
         }
         return registration[0];
       });
@@ -135,7 +136,7 @@ async function register(eventId: string, studentId: string, actorUserId: string,
       throw error;
     }
   }
-  throw new ApiError(409, "Registration conflict; please retry", "REGISTRATION_CONFLICT");
+  throw new ApiError(409, t("events.registrationConflict"), "REGISTRATION_CONFLICT");
 }
 
 async function cancel(eventId: string, studentId: string, actorUserId: string, bypass: boolean) {
@@ -144,24 +145,25 @@ async function cancel(eventId: string, studentId: string, actorUserId: string, b
       where: { id: eventId },
       select: { deliveryMode: true, registrationEnd: true },
     });
-    if (!event) throw new ApiError(404, "Event not found");
+    if (!event) throw new ApiError(404, t("events.notFound"));
     if (event.deliveryMode === "ONLINE") {
       throw new ApiError(
         409,
-        "Online events do not require registration",
+        t("events.onlineRegistrationNotRequired"),
         "ONLINE_REGISTRATION_NOT_REQUIRED",
       );
     }
-    if (!event.registrationEnd) throw new ApiError(409, "Registration window is not configured");
+    if (!event.registrationEnd)
+      throw new ApiError(409, t("events.registrationWindowNotConfigured"));
     const now = new Date();
     if (!bypass && now > event.registrationEnd)
-      throw new ApiError(409, "Cancellation period has ended");
+      throw new ApiError(409, t("events.cancellationPeriodEnded"));
     const cancelled = await tx.eventRegistration.updateMany({
       where: { eventId, studentId, status: "REGISTERED" },
       data: { status: "CANCELLED", cancelledAt: now, cancelledByUserId: actorUserId },
     });
     if (cancelled.count === 0)
-      throw new ApiError(409, "Active registration not found", "REGISTRATION_NOT_FOUND");
+      throw new ApiError(409, t("events.activeRegistrationNotFound"), "REGISTRATION_NOT_FOUND");
     await tx.$executeRaw(Prisma.sql`
       UPDATE "events"
       SET "registeredCount" = GREATEST("registeredCount" - 1, 0)
@@ -198,11 +200,11 @@ async function assertManagedEvent(eventId: string, access: EventAccess) {
     where: { id: eventId, ...eventScope(access) },
     select: { id: true, deliveryMode: true, checkInMode: true, timeEnd: true },
   });
-  if (!event) throw new ApiError(404, "Event not found");
+  if (!event) throw new ApiError(404, t("events.notFound"));
   if (event.deliveryMode === "ONLINE") {
     throw new ApiError(
       409,
-      "Online events do not require registration",
+      t("events.onlineRegistrationNotRequired"),
       "ONLINE_REGISTRATION_NOT_REQUIRED",
     );
   }

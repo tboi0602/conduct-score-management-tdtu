@@ -1,6 +1,7 @@
 import type { Request, Response } from "express";
 import * as rbac from "@services/rbac/rbac.service";
 import { ApiError } from "@utils/ApiError";
+import { t } from "../../i18n";
 import { parsePagination } from "@utils/pagination";
 
 function roleInput(req: Request): {
@@ -14,10 +15,10 @@ function roleInput(req: Request): {
     !Array.isArray(permissionIds) ||
     permissionIds.some((id) => typeof id !== "string")
   ) {
-    throw new ApiError(400, "name and permissionIds are invalid");
+    throw new ApiError(400, t("rbac.invalidNameAndPermissionIds"));
   }
   if (displayName !== undefined && displayName !== null && typeof displayName !== "string") {
-    throw new ApiError(400, "displayName must be a string or null");
+    throw new ApiError(400, t("rbac.invalidDisplayName"));
   }
   return { name, displayName, permissionIds };
 }
@@ -25,7 +26,7 @@ function roleInput(req: Request): {
 function permissionDescriptionInput(req: Request): string | null | undefined {
   const { description } = req.body ?? {};
   if (description !== undefined && description !== null && typeof description !== "string") {
-    throw new ApiError(400, "Permission description must be a string or null");
+    throw new ApiError(400, t("rbac.invalidPermissionDescription"));
   }
   return description;
 }

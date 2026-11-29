@@ -4,6 +4,7 @@ import {
   studentLogin,
   me,
   updateMe,
+  updateLanguage,
   refreshToken,
   switchMode,
   logout,
@@ -24,4 +25,5 @@ router.post(
   asyncHandler(switchMode),
 );
 router.put("/me", authenticate, asyncHandler(updateMe));
+router.patch("/me/language", authenticate, asyncHandler(updateLanguage));
 export { router };

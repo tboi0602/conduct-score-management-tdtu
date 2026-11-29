@@ -1,14 +1,15 @@
 import sanitizeHtml from "sanitize-html";
 import { ApiError } from "@utils/ApiError";
+import { t } from "../i18n";
 
 const MAX_DESCRIPTION_BYTES = 500 * 1024;
 const FONT_SIZES = /^(12|14|16|18|20|24|28|32)px$/;
 const COLORS = /^(#[0-9a-fA-F]{6}|rgb\(\s*(?:\d{1,3}\s*,\s*){2}\d{1,3}\s*\))$/;
 
 export function sanitizeEventDescription(value: unknown): string {
-  if (typeof value !== "string") throw new ApiError(400, "description must be HTML text");
+  if (typeof value !== "string") throw new ApiError(400, t("utils.descriptionMustBeHtml"));
   if (Buffer.byteLength(value, "utf8") > MAX_DESCRIPTION_BYTES) {
-    throw new ApiError(400, "description cannot exceed 500 KiB");
+    throw new ApiError(400, t("utils.descriptionTooLarge"));
   }
   return sanitizeHtml(value, {
     allowedTags: [

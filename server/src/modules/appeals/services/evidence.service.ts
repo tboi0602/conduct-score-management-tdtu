@@ -10,10 +10,11 @@ import {
   s3Client,
 } from "@config/s3";
 import { ApiError } from "@utils/ApiError";
+import { t } from "../../../i18n";
 
 export async function createEvidenceUpload(userId: string, mime: string) {
   if (!APPEAL_EVIDENCE_TYPES.includes(mime as (typeof APPEAL_EVIDENCE_TYPES)[number])) {
-    throw new ApiError(400, "Only JPG, PNG and WebP evidence is allowed");
+    throw new ApiError(400, t("appeals.invalidEvidenceFormat"));
   }
   const key = `appeals/${userId}/${randomUUID()}`;
   const upload = await createPresignedPost(s3Client, {
@@ -31,15 +32,16 @@ export async function createEvidenceUpload(userId: string, mime: string) {
 }
 
 export async function verifyEvidence(userId: string, key: string, mime: string, size: number) {
-  if (!key.startsWith(`appeals/${userId}/`)) throw new ApiError(400, "Invalid evidence key");
+  if (!key.startsWith(`appeals/${userId}/`))
+    throw new ApiError(400, t("appeals.invalidEvidenceKey"));
   if (size < 1 || size > APPEAL_EVIDENCE_MAX_BYTES)
-    throw new ApiError(400, "Invalid evidence size");
+    throw new ApiError(400, t("appeals.invalidEvidenceSize"));
   if (!APPEAL_EVIDENCE_TYPES.includes(mime as (typeof APPEAL_EVIDENCE_TYPES)[number])) {
-    throw new ApiError(400, "Invalid evidence type");
+    throw new ApiError(400, t("appeals.invalidEvidenceType"));
   }
   const head = await s3Client.send(new HeadObjectCommand({ Bucket: appealBucket(), Key: key }));
   if (head.Metadata?.owner !== userId || head.ContentType !== mime || head.ContentLength !== size) {
-    throw new ApiError(400, "Evidence metadata does not match the uploaded object");
+    throw new ApiError(400, t("appeals.evidenceMetadataMismatch"));
   }
 }
 

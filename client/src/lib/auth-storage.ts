@@ -4,9 +4,19 @@ import type { AuthUser } from "@/types/auth";
 const AUTH_USER_KEY = "auth.user";
 let accessToken: string | null = null;
 
+export function syncLocaleFromUser(userLocale?: string) {
+  if (typeof window === "undefined") return;
+  if (userLocale === "vi" || userLocale === "en") {
+    window.localStorage.setItem("locale", userLocale);
+    document.documentElement.lang = userLocale;
+    window.dispatchEvent(new CustomEvent("auth-locale-sync", { detail: userLocale }));
+  }
+}
+
 export function saveAuthSession(session: AuthSession) {
   accessToken = session.accessToken;
   window.localStorage.setItem(AUTH_USER_KEY, JSON.stringify(session.user));
+  syncLocaleFromUser(session.user.language);
 }
 
 export function getAuthSession(): AuthSession | null {

@@ -2,6 +2,7 @@ import type { NextFunction, Request, Response } from "express";
 import { z, type ZodTypeAny } from "zod";
 
 import { ApiError, type ApiErrorFields } from "@utils/ApiError";
+import { t } from "../i18n";
 
 type RequestSchemas = {
   body?: ZodTypeAny;
@@ -31,7 +32,7 @@ export function validate(schemas: RequestSchemas) {
         next(
           new ApiError(
             400,
-            "Request validation failed",
+            t("system.validationError"),
             "VALIDATION_ERROR",
             fieldsFor(result.error),
           ),

@@ -16,6 +16,7 @@ import {
 } from "@utils/crudValidation";
 import { parsePagination } from "@utils/pagination";
 import { ApiError } from "@utils/ApiError";
+import { t } from "../../i18n";
 
 const userId = (res: Response) => (res.locals.auth as AuthContext).sub;
 
@@ -32,8 +33,7 @@ export async function eligible(_req: Request, res: Response) {
 export async function create(req: Request, res: Response) {
   const body = objectInput(req.body);
   const explanation = textInput(body.explanation, "explanation", 2000);
-  if (explanation.length < 20)
-    throw new ApiError(400, "explanation must contain at least 20 characters");
+  if (explanation.length < 20) throw new ApiError(400, t("appeals.explanationMinLength"));
   res.status(201).json({
     ok: true,
     data: await appeals.createAppeal(userId(res), {
@@ -52,7 +52,8 @@ export async function create(req: Request, res: Response) {
           ? undefined
           : (() => {
               const date = new Date(textInput(body.failedAt, "failedAt", 50));
-              if (Number.isNaN(date.getTime())) throw new ApiError(400, "failedAt is invalid");
+              if (Number.isNaN(date.getTime()))
+                throw new ApiError(400, t("appeals.invalidFailedAt"));
               return date;
             })(),
       evidenceKey: textInput(body.evidenceKey, "evidenceKey", 500),

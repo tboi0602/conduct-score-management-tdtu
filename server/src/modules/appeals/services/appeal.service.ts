@@ -10,6 +10,7 @@ import { eventScope, type EventAccess } from "@services/events/event-access.serv
 import { syncEventConductScore } from "@modules/conduct-score";
 import { createPaginationMeta, type PaginationParams } from "@utils/pagination";
 import { ApiError } from "@utils/ApiError";
+import { t } from "../../../i18n";
 import { evidenceUrl, verifyEvidence } from "./evidence.service";
 
 const eventView = {
@@ -52,7 +53,7 @@ async function studentFor(userId: string) {
     where: { userId },
     select: { id: true, userId: true },
   });
-  if (!student) throw new ApiError(409, "Student profile is required");
+  if (!student) throw new ApiError(409, t("appeals.studentProfileRequired"));
   return student;
 }
 
@@ -158,12 +159,12 @@ export async function createAppeal(userId: string, input: CreateAppealInput) {
       },
     },
   });
-  if (!event) throw new ApiError(409, "Event is not eligible for an attendance appeal");
+  if (!event) throw new ApiError(409, t("appeals.eventNotEligible"));
   const completedDirections = new Set(event.attendanceRecords.map((item) => item.direction));
   const attendanceComplete =
     completedDirections.has("CHECK_IN") &&
     (event.checkInMode === "ONE_WAY" || completedDirections.has("CHECK_OUT"));
-  if (attendanceComplete) throw new ApiError(409, "Attendance is already complete for this event");
+  if (attendanceComplete) throw new ApiError(409, t("appeals.attendanceAlreadyComplete"));
   try {
     return await prisma.$transaction(
       async (tx) => {
@@ -171,13 +172,13 @@ export async function createAppeal(userId: string, input: CreateAppealInput) {
           where: { studentId: student.id, eventId: event.id, status: "PENDING" },
           select: { id: true },
         });
-        if (pending) throw new ApiError(409, "An appeal is already pending for this event");
+        if (pending) throw new ApiError(409, t("appeals.appealAlreadyPending"));
         const current = await tx.attendanceAppealAttempt.findUnique({
           where: { studentId_eventId: { studentId: student.id, eventId: event.id } },
           select: { totalCount: true },
         });
         const attemptNumber = (current?.totalCount ?? 0) + 1;
-        if (attemptNumber > 3) throw new ApiError(409, "Appeal limit reached for this event");
+        if (attemptNumber > 3) throw new ApiError(409, t("appeals.appealLimitReached"));
         await tx.attendanceAppealAttempt.upsert({
           where: { studentId_eventId: { studentId: student.id, eventId: event.id } },
           update: { totalCount: attemptNumber },
@@ -193,7 +194,7 @@ export async function createAppeal(userId: string, input: CreateAppealInput) {
   } catch (error) {
     if (error instanceof ApiError) throw error;
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
-      throw new ApiError(409, "Appeal or evidence has already been submitted");
+      throw new ApiError(409, t("appeals.alreadySubmitted"));
     }
     throw error;
   }
@@ -234,7 +235,7 @@ async function scopedAppeal(id: string, access: EventAccess) {
     where: { id, event: eventScope(access) },
     select: { ...appealView, evidenceKey: true, studentId: true, eventId: true },
   });
-  if (!appeal) throw new ApiError(404, "Appeal not found");
+  if (!appeal) throw new ApiError(404, t("appeals.notFound"));
   return appeal;
 }
 
@@ -247,7 +248,7 @@ export async function ownEvidence(id: string, userId: string) {
     where: { id, student: { userId } },
     select: { evidenceKey: true },
   });
-  if (!item) throw new ApiError(404, "Appeal not found");
+  if (!item) throw new ApiError(404, t("appeals.notFound"));
   return evidenceUrl(item.evidenceKey);
 }
 
@@ -263,9 +264,9 @@ export async function reviewAppeal(
   reviewNote?: string,
 ) {
   const current = await scopedAppeal(id, access);
-  if (current.status !== "PENDING") throw new ApiError(409, "Appeal has already been reviewed");
+  if (current.status !== "PENDING") throw new ApiError(409, t("appeals.alreadyReviewed"));
   if (decision === "REJECTED" && !reviewNote?.trim()) {
-    throw new ApiError(400, "A rejection reason is required");
+    throw new ApiError(400, t("appeals.rejectionReasonRequired"));
   }
   const reviewedAt = new Date();
   const directions: AttendanceDirection[] =
@@ -280,7 +281,7 @@ export async function reviewAppeal(
         reviewedAt,
       },
     });
-    if (!updated.count) throw new ApiError(409, "Appeal has already been reviewed");
+    if (!updated.count) throw new ApiError(409, t("appeals.alreadyReviewed"));
     if (decision === "APPROVED") {
       for (const direction of directions) {
         const existing = await tx.attendanceRecord.findUnique({

@@ -15,6 +15,7 @@ import { eventScope, type EventAccess } from "@services/events/event-access.serv
 import { invalidateDashboardCache } from "@modules/dashboard";
 import { createAttendanceQrToken, verifyAttendanceQrToken } from "@utils/attendanceQr";
 import { ApiError } from "@utils/ApiError";
+import { t } from "../../../i18n";
 import { createPaginationMeta, type PaginationParams } from "@utils/pagination";
 import { syncEventConductScore } from "@modules/conduct-score";
 import { env } from "@config/env";
@@ -65,7 +66,7 @@ async function createScanRequest(input: {
     }
   }
   if (redisClient.getClient().status !== "ready" || !rabbitClient.isConnected()) {
-    throw new ApiError(503, "Attendance processing service is temporarily unavailable");
+    throw new ApiError(503, t("attendance.serviceUnavailable"));
   }
   const windowSeconds = env.attendanceRateLimitWindow;
   const maximum =
@@ -83,7 +84,7 @@ async function createScanRequest(input: {
   ]);
   if (!actorLimit.allowed || !sessionLimit.allowed) {
     attendanceRateLimitRejectionsTotal.inc();
-    throw new ApiError(429, "Too many attendance requests; please try again shortly");
+    throw new ApiError(429, t("attendance.tooManyRequests"));
   }
   const requestId = randomUUID();
   const correlationId = randomUUID();
@@ -152,7 +153,7 @@ export async function submitStudentQr(
   clientAttemptId?: string,
 ) {
   const student = await prisma.student.findUnique({ where: { userId }, select: { id: true } });
-  if (!student) throw new ApiError(409, "Student profile is required");
+  if (!student) throw new ApiError(409, t("attendance.studentProfileRequired"));
   if (clientAttemptId) {
     const existing = await prisma.attendanceScanRequest.findFirst({
       where: { clientAttemptId, studentId: student.id, submittedByUserId: userId },
@@ -176,7 +177,7 @@ export async function submitStudentQr(
   }
   validateCoordinates(coordinates);
   if (coordinates.accuracyMeters > 100)
-    throw new ApiError(409, "Location accuracy is too low", "LOCATION_ACCURACY_LOW");
+    throw new ApiError(409, t("attendance.locationAccuracyLow"), "LOCATION_ACCURACY_LOW");
   const sessionId = verifyAttendanceQrToken(token);
   const session = await prisma.attendanceSession.findUnique({
     where: { id: sessionId },
@@ -186,14 +187,13 @@ export async function submitStudentQr(
       },
     },
   });
-  if (!session || session.status !== "OPEN")
-    throw new ApiError(409, "Attendance session is closed");
+  if (!session || session.status !== "OPEN") throw new ApiError(409, t("attendance.sessionClosed"));
   if (session.event.deliveryMode !== "OFFLINE") {
-    throw new ApiError(409, "Online events do not use QR attendance", "ONLINE_QR_NOT_AVAILABLE");
+    throw new ApiError(409, t("attendance.onlineQrNotAvailable"), "ONLINE_QR_NOT_AVAILABLE");
   }
   assertAttendanceWindow(session.event);
   const activeId = await redisClient.getClient().get(activeSessionKey(session.eventId));
-  if (activeId !== session.id) throw new ApiError(409, "Attendance session is closed");
+  if (activeId !== session.id) throw new ApiError(409, t("attendance.sessionClosed"));
   const existingRecord = await prisma.attendanceRecord.findUnique({
     where: {
       studentId_eventId_direction: {
@@ -205,11 +205,7 @@ export async function submitStudentQr(
     select: { id: true },
   });
   if (existingRecord) {
-    throw new ApiError(
-      409,
-      "Attendance has already been recorded for this event",
-      "ATTENDANCE_ALREADY_RECORDED",
-    );
+    throw new ApiError(409, t("attendance.alreadyRecorded"), "ATTENDANCE_ALREADY_RECORDED");
   }
   const result = await createScanRequest({
     eventId: session.eventId,
@@ -252,22 +248,18 @@ export async function submitManagedScan(
 ) {
   const event = await managedEvent(eventId, access);
   if (event.deliveryMode !== "OFFLINE") {
-    throw new ApiError(
-      409,
-      "Online events only support attendance import",
-      "ONLINE_IMPORT_REQUIRED",
-    );
+    throw new ApiError(409, t("attendance.onlineImportRequired"), "ONLINE_IMPORT_REQUIRED");
   }
   assertAttendanceStarted(event);
   if (event.checkInMode === "ONE_WAY" && input.direction === "CHECK_OUT")
-    throw new ApiError(409, "One-way events do not support check-out");
+    throw new ApiError(409, t("attendance.oneWayNoCheckout"));
   const normalizedStudentCode = input.studentCode.trim();
   const student = await prisma.student.findFirst({
     where: { studentCode: { equals: normalizedStudentCode, mode: "insensitive" } },
     select: { id: true },
   });
   if (!student) {
-    throw new ApiError(404, "Student does not exist");
+    throw new ApiError(404, t("attendance.studentNotFound"));
   }
   const existingRecord = await prisma.attendanceRecord.findUnique({
     where: {
@@ -280,18 +272,14 @@ export async function submitManagedScan(
     select: { id: true },
   });
   if (existingRecord) {
-    throw new ApiError(
-      409,
-      "Attendance has already been recorded for this event",
-      "ATTENDANCE_ALREADY_RECORDED",
-    );
+    throw new ApiError(409, t("attendance.alreadyRecorded"), "ATTENDANCE_ALREADY_RECORDED");
   }
   const registration = await prisma.eventRegistration.findFirst({
     where: { eventId, studentId: student.id, status: "REGISTERED" },
     select: { id: true },
   });
   if (!registration && input.source !== "MANUAL_ENTRY") {
-    throw new ApiError(409, "Student is not actively registered for this event");
+    throw new ApiError(409, t("attendance.studentNotRegistered"));
   }
   const studentId = student.id;
   return createScanRequest({
@@ -315,7 +303,7 @@ export async function adjustAttendanceStatus(
     where: { id: recordId, eventId },
     select: { id: true, studentId: true, direction: true, pointsEarned: true },
   });
-  if (!current) throw new ApiError(404, "Attendance record not found");
+  if (!current) throw new ApiError(404, t("attendance.recordNotFound"));
   const now = new Date();
   const correlationId = randomUUID();
   const updated = await prisma.$transaction(async (tx) => {

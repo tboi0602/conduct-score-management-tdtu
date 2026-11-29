@@ -2,6 +2,7 @@ import { Prisma, type ScheduleExceptionStatus } from "@prisma/client";
 
 import { prisma } from "@config/prisma";
 import { ApiError } from "@utils/ApiError";
+import { t } from "../../i18n";
 
 export type ScheduleSlotInput = { dayOfWeek: number; classSessionId: string };
 export type ScheduleExceptionInput = {
@@ -19,10 +20,11 @@ const sessionSelect = {
 
 const dateOnly = (value: Date) => value.toISOString().slice(0, 10);
 const parseDateOnly = (value: string, field: string) => {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) throw new ApiError(400, `${field} must be YYYY-MM-DD`);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value))
+    throw new ApiError(400, t("schedule.dateFormat", { field }));
   const date = new Date(`${value}T00:00:00.000Z`);
   if (Number.isNaN(date.getTime()) || dateOnly(date) !== value)
-    throw new ApiError(400, `${field} is invalid`);
+    throw new ApiError(400, t("schedule.invalidField", { field }));
   return date;
 };
 
@@ -44,8 +46,8 @@ async function context(userId: string, semesterId: string) {
     }),
     prisma.classSession.findMany({ select: sessionSelect, orderBy: { startTime: "asc" } }),
   ]);
-  if (!student) throw new ApiError(409, "Student profile is required");
-  if (!semester) throw new ApiError(404, "Semester not found");
+  if (!student) throw new ApiError(409, t("schedule.studentProfileRequired"));
+  if (!semester) throw new ApiError(404, t("schedule.semesterNotFound"));
   return { student, semester, sessions };
 }
 
@@ -69,8 +71,9 @@ export async function replaceMySchedule(
   const unique = new Map<string, ScheduleSlotInput>();
   for (const slot of slots) {
     if (slot.dayOfWeek < 2 || slot.dayOfWeek > 8)
-      throw new ApiError(400, "dayOfWeek must be between 2 and 8");
-    if (!sessionIds.has(slot.classSessionId)) throw new ApiError(400, "classSessionId is invalid");
+      throw new ApiError(400, t("schedule.dayOfWeekRange"));
+    if (!sessionIds.has(slot.classSessionId))
+      throw new ApiError(400, t("schedule.invalidClassSession"));
     unique.set(`${slot.dayOfWeek}:${slot.classSessionId}`, slot);
   }
   await prisma.$transaction(async (tx) => {
@@ -105,7 +108,7 @@ export async function replaceMySchedule(
 export async function getMyWeek(userId: string, semesterId: string, weekStartValue: string) {
   const { student, semester, sessions } = await context(userId, semesterId);
   const weekStart = parseDateOnly(weekStartValue, "weekStart");
-  if (weekStart.getUTCDay() !== 1) throw new ApiError(400, "weekStart must be a Monday");
+  if (weekStart.getUTCDay() !== 1) throw new ApiError(400, t("schedule.weekStartMonday"));
   const weekEnd = new Date(weekStart);
   weekEnd.setUTCDate(weekEnd.getUTCDate() + 6);
   const [slots, exceptions] = await Promise.all([
@@ -137,7 +140,7 @@ export async function replaceMyWeek(
 ) {
   const { student, semester, sessions } = await context(userId, semesterId);
   const weekStart = parseDateOnly(weekStartValue, "weekStart");
-  if (weekStart.getUTCDay() !== 1) throw new ApiError(400, "weekStart must be a Monday");
+  if (weekStart.getUTCDay() !== 1) throw new ApiError(400, t("schedule.weekStartMonday"));
   const weekEnd = new Date(weekStart);
   weekEnd.setUTCDate(weekEnd.getUTCDate() + 6);
   const minDate = dateOnly(semester.startDate);
@@ -156,15 +159,15 @@ export async function replaceMyWeek(
   for (const exception of exceptions) {
     const date = parseDateOnly(exception.date, "date");
     if (date < weekStart || date > weekEnd)
-      throw new ApiError(400, "Exception date must be in the selected week");
+      throw new ApiError(400, t("schedule.exceptionDateInWeek"));
     if (exception.date < today || exception.date < minDate || exception.date > maxDate)
-      throw new ApiError(400, "Exception date cannot be edited");
+      throw new ApiError(400, t("schedule.exceptionDateNotEditable"));
     if (!sessionIds.has(exception.classSessionId))
-      throw new ApiError(400, "classSessionId is invalid");
+      throw new ApiError(400, t("schedule.invalidClassSession"));
     const dayOfWeek = date.getUTCDay() === 0 ? 8 : date.getUTCDay() + 1;
     const hasDefault = defaultKeys.has(`${dayOfWeek}:${exception.classSessionId}`);
     if ((exception.status === "HAS_CLASS") === hasDefault)
-      throw new ApiError(400, "Exception must change the default schedule");
+      throw new ApiError(400, t("schedule.exceptionMustChangeDefault"));
     unique.set(`${exception.date}:${exception.classSessionId}`, {
       date,
       classSessionId: exception.classSessionId,

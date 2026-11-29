@@ -4,7 +4,6 @@ import { getStudentReport } from "@modules/reports";
 import type { AuthContext } from "@middleware/auth.middleware";
 import { enumInput, optionalQuery, searchInput, uuidInput } from "@utils/crudValidation";
 import { parsePagination } from "@utils/pagination";
-import { ApiError } from "@utils/ApiError";
 
 export async function studentReport(req: Request, res: Response): Promise<void> {
   const semesterId = optionalQuery(req.query.semesterId, (value) => uuidInput(value, "semesterId"));

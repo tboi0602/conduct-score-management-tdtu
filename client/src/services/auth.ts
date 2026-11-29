@@ -46,3 +46,16 @@ export async function switchAccessMode(mode: LoginMode) {
 export async function logoutSession() {
   await http<void>("/api/v1/auth/logout", { method: "POST" });
 }
+
+export async function updateLanguage(language: "vi" | "en") {
+  const response = await authHttp<ApiResponse<{ id: string; language: "vi" | "en" }>>(
+    "/api/v1/auth/me/language",
+    {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ language }),
+    },
+  );
+
+  return response.data;
+}

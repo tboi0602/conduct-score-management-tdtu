@@ -7,6 +7,7 @@ import { getEventAccess } from "@services/events/event-access.service";
 import { assertAssignableRoles, withDefaultStudentRole } from "@services/rbac/role-guard";
 import { deleteStudentAccount } from "@services/users/student-account-deletion.service";
 import { ApiError } from "@utils/ApiError";
+import { t } from "../../i18n";
 import { runBulkAction } from "@utils/bulkAction";
 import { createPaginationMeta, type PaginationParams } from "@utils/pagination";
 
@@ -56,7 +57,7 @@ const select = {
 async function access(userId: string) {
   const value = await getEventAccess(userId);
   if (!value.manageAnyUnit && !value.facultyId)
-    throw new ApiError(409, "A primary faculty must be assigned");
+    throw new ApiError(409, t("academic.primaryFacultyRequired"));
   return value;
 }
 
@@ -104,8 +105,7 @@ export async function listFacultyUsers(
   userType?: "STUDENT" | "STAFF",
 ) {
   const actor = await access(actorId);
-  if (actor.manageAnyUnit)
-    throw new ApiError(400, "Use the global user endpoint for administrators");
+  if (actor.manageAnyUnit) throw new ApiError(400, t("academic.useGlobalUserEndpoint"));
   const where: Prisma.UserWhereInput = {
     AND: [
       scopedWhere(actor.facultyId!, userType),
@@ -141,21 +141,20 @@ export async function listFacultyUsers(
 
 async function validateInput(actorId: string, input: FacultyUserInput) {
   const actor = await access(actorId);
-  if (actor.manageAnyUnit)
-    throw new ApiError(400, "Use the global user endpoint for administrators");
+  if (actor.manageAnyUnit) throw new ApiError(400, t("academic.useGlobalUserEndpoint"));
   if (!input.email.trim() || !input.name.trim())
-    throw new ApiError(400, "Email and name are required");
+    throw new ApiError(400, t("academic.emailAndNameRequired"));
   if (input.password && input.password.length < 6)
-    throw new ApiError(400, "Password must contain at least 6 characters");
+    throw new ApiError(400, t("academic.passwordMinLength"));
   const isStudent = Boolean(input.studentCode?.trim());
   if (isStudent) {
     if (!input.studentCode?.trim() || !input.classId)
-      throw new ApiError(400, "Student code and class are required");
+      throw new ApiError(400, t("academic.studentCodeAndClassRequired"));
     const classInScope = await prisma.class.findFirst({
       where: { id: input.classId, major: { is: { facultyId: actor.facultyId! } } },
       select: { id: true },
     });
-    if (!classInScope) throw new ApiError(403, "Class is outside your faculty scope");
+    if (!classInScope) throw new ApiError(403, t("academic.classOutsideFacultyScope"));
   }
   return actor.facultyId!;
 }
@@ -204,11 +203,12 @@ export async function updateFacultyUser(actorId: string, id: string, input: Facu
       userRoles: { select: { roleId: true } },
     },
   });
-  if (!current) throw new ApiError(404, "User not found in your faculty scope");
-  if (current.status === "DISABLED") throw new ApiError(400, "Disabled accounts cannot be edited");
+  if (!current) throw new ApiError(404, t("academic.userNotInFacultyScope"));
+  if (current.status === "DISABLED")
+    throw new ApiError(400, t("academic.disabledAccountCannotEdit"));
   const isStudent = current.isStudent;
   if (isStudent && (!input.studentCode?.trim() || !input.classId)) {
-    throw new ApiError(400, "Student code and class are required");
+    throw new ApiError(400, t("academic.studentCodeAndClassRequired"));
   }
   const roleIds = [...new Set(input.roleIds)];
   if (actorId === id) {
@@ -218,7 +218,7 @@ export async function updateFacultyUser(actorId: string, id: string, input: Facu
       currentRoleIds.size === nextRoleIds.size &&
       [...currentRoleIds].every((roleId) => nextRoleIds.has(roleId));
     if (!sameRoles) {
-      throw new ApiError(403, "Cannot assign roles to yourself");
+      throw new ApiError(403, t("academic.cannotAssignOwnRoles"));
     }
   }
   await assertAssignableRoles(actorId, roleIds, {
@@ -259,11 +259,10 @@ export async function setFacultyStaffStatus(
   id: string,
   status: "ACTIVE" | "DISABLED",
 ) {
-  if (status === "ACTIVE") throw new ApiError(400, "Disabled accounts cannot be reactivated");
-  if (actorId === id) throw new ApiError(409, "You cannot change your own status");
+  if (status === "ACTIVE") throw new ApiError(400, t("academic.disabledAccountCannotReactivate"));
+  if (actorId === id) throw new ApiError(409, t("academic.cannotChangeOwnStatus"));
   const actor = await access(actorId);
-  if (actor.manageAnyUnit)
-    throw new ApiError(400, "Use the global user endpoint for administrators");
+  if (actor.manageAnyUnit) throw new ApiError(400, t("academic.useGlobalUserEndpoint"));
   const staff = await prisma.user.findFirst({
     where: {
       id,
@@ -271,7 +270,7 @@ export async function setFacultyStaffStatus(
     },
     select: { id: true },
   });
-  if (!staff) throw new ApiError(404, "Staff member not found in your faculty scope");
+  if (!staff) throw new ApiError(404, t("academic.staffNotInFacultyScope"));
   const updated = await prisma.user.update({ where: { id }, data: { status }, select });
   await redisClient.revokeUserRefreshSessions(id);
   return updated;
@@ -289,8 +288,7 @@ export async function setFacultyStaffStatuses(
 
 export async function deleteFacultyStudent(actorId: string, id: string) {
   const actor = await access(actorId);
-  if (actor.manageAnyUnit)
-    throw new ApiError(400, "Use the global user endpoint for administrators");
+  if (actor.manageAnyUnit) throw new ApiError(400, t("academic.useGlobalUserEndpoint"));
   await deleteStudentAccount({
     actorUserId: actorId,
     targetUserId: id,

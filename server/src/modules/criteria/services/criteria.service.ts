@@ -1,6 +1,7 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@config/prisma";
 import { ApiError } from "@utils/ApiError";
+import { t } from "../../../i18n";
 import { mapCrudError } from "@utils/crudError";
 import { createPaginationMeta, type PaginationParams } from "@utils/pagination";
 
@@ -43,7 +44,7 @@ export async function findCriteriaById(id: string) {
     where: { id },
     select: criteriaSelect,
   });
-  if (!criteria) throw new ApiError(404, "Criteria not found");
+  if (!criteria) throw new ApiError(404, t("criteria.notFound"));
   return criteria;
 }
 
@@ -65,7 +66,7 @@ export async function deleteCriteria(id: string): Promise<void> {
       const rows = await tx.$queryRaw<{ id: string }[]>`
       SELECT id FROM criteria WHERE id = ${id}::uuid FOR UPDATE
     `;
-      if (!rows.length) throw new ApiError(404, "Criteria not found");
+      if (!rows.length) throw new ApiError(404, t("criteria.notFound"));
       const [event, conductScoreEntry, conductScoreTotal] = await Promise.all([
         tx.event.findFirst({
           where: { criteriaId: id },
@@ -81,10 +82,7 @@ export async function deleteCriteria(id: string): Promise<void> {
         }),
       ]);
       if (event || conductScoreEntry || conductScoreTotal) {
-        throw new ApiError(
-          409,
-          "Criteria is used by events or conduct scores and cannot be deleted",
-        );
+        throw new ApiError(409, t("criteria.inUseCannotDelete"));
       }
       await tx.criteria.delete({ where: { id }, select: { id: true } });
     })

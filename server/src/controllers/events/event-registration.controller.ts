@@ -18,7 +18,6 @@ import {
   uuidInput,
 } from "@utils/crudValidation";
 import { parsePagination } from "@utils/pagination";
-import { ApiError } from "@utils/ApiError";
 
 const auth = (res: Response) => res.locals.auth as AuthContext;
 

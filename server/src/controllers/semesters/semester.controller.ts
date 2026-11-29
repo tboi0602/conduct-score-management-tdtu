@@ -12,10 +12,11 @@ import {
 } from "@utils/crudValidation";
 import { parsePagination } from "@utils/pagination";
 import { ApiError } from "@utils/ApiError";
+import { t } from "../../i18n";
 
 function parseYear(value: unknown): number {
   const year = integerInput(value, "year");
-  if (year < 2000 || year > 2100) throw new ApiError(400, "year must be between 2000 and 2100");
+  if (year < 2000 || year > 2100) throw new ApiError(400, t("semester.yearRange"));
   return year;
 }
 
@@ -32,7 +33,7 @@ function parseInput(req: Request): semesters.SemesterInput {
 export async function list(req: Request, res: Response) {
   const year = optionalQuery(req.query.year, (value) => integerQuery(value, "year"));
   if (year !== undefined && (year < 2000 || year > 2100)) {
-    throw new ApiError(400, "year must be between 2000 and 2100");
+    throw new ApiError(400, t("semester.yearRange"));
   }
   const result = await semesters.listSemesters(parsePagination(req.query, { maxOffset: 10000 }), {
     year,

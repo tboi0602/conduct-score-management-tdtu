@@ -8,6 +8,7 @@ import {
 
 import { prisma } from "@config/prisma";
 import { ApiError } from "@utils/ApiError";
+import { t } from "../../../i18n";
 import { createPaginationMeta, type PaginationParams } from "@utils/pagination";
 export type RegistrationView = "UPCOMING" | "ATTENDED" | "ABSENT" | "CANCELLED";
 export type RegistrationFilter = EventRegistrationStatus | "ATTENDED" | "ABSENT";
@@ -67,7 +68,7 @@ export async function studentForUser(userId: string) {
     where: { userId },
     select: { id: true },
   });
-  if (!student) throw new ApiError(409, "Student profile is required");
+  if (!student) throw new ApiError(409, t("events.studentProfileRequired"));
   return student;
 }
 
@@ -229,7 +230,7 @@ export async function getPublicEvent(userId: string, eventId: string) {
       },
     },
   });
-  if (!event) throw new ApiError(404, "Event not found");
+  if (!event) throw new ApiError(404, t("events.notFound"));
   const { registrations, attendanceRecords, ...details } = event;
   return {
     ...decorateEvent(details),

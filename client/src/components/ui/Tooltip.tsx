@@ -12,7 +12,7 @@ export function Tooltip({
 }: {
   label: string;
   children: ReactNode;
-  side?: "top" | "right" | "left";
+  side?: "top" | "right" | "left" | "bottom";
   className?: string;
 }) {
   const [dismissed, setDismissed] = useState(false);
@@ -28,7 +28,9 @@ export function Tooltip({
         ? { left: rect.right + 12, top: rect.top + rect.height / 2 }
         : side === "left"
           ? { left: rect.left - 8, top: rect.top + rect.height / 2 }
-          : { left: rect.left + rect.width / 2, top: rect.top - 8 },
+          : side === "bottom"
+            ? { left: rect.left + rect.width / 2, top: rect.bottom + 36 }
+            : { left: rect.left + rect.width / 2, top: rect.top - 8 },
     );
   }, [side]);
 

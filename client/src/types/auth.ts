@@ -5,5 +5,6 @@ export type AuthUser = {
   email: string;
   name: string;
   isStudent?: boolean;
+  language?: "vi" | "en";
   role: AppRole;
 };
