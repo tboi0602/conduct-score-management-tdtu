@@ -33,15 +33,6 @@ export function useUserColumns({
 }: UseUserColumnsOptions & { limit: number }) {
   const columnDefs = useMemo<ColumnDef<AdminUser>[]>(
     () => [
-      {
-        key: "ordinal",
-        title: "#",
-        width: 56,
-        align: "center",
-        render: (_user, index) => (
-          <span className="tabular-nums text-[#66758a]">{(page - 1) * limit + index + 1}</span>
-        ),
-      },
       ...(mode !== "STAFF"
         ? [
             {

@@ -29,7 +29,9 @@ import { IconButton } from "@/components/ui/IconButton";
 import { SheetTable } from "@/components/ui/SheetTable";
 import { SheetToolbar } from "@/components/ui/SheetToolbar";
 import { useEventsColumns } from "@/hooks/events/useEventsColumns";
-import { Modal } from "@/components/ui/Modal";
+import { useEventOptions, useEventOrganizerOptions } from "@/hooks/events/useEventOptions";
+import { useUrlQueryState } from "@/hooks/shared/useUrlQueryState";
+import { OpsDetailDrawer } from "@/components/ui/OpsDetailDrawer";
 import { EventCardGallery } from "@/components/ui/EventCardGallery";
 import { useAdminTranslations } from "@/hooks/layout/useAdminTranslations";
 import { useAdminAccess } from "@/hooks/auth/useAdminAccess";
@@ -42,13 +44,19 @@ import {
   organizerLabel,
   semesterLabel,
 } from "@/lib/event-form";
-import type { ManagedEvent } from "@/types/events";
+import type { EventDeliveryMode, EventLifecycleStatus, ManagedEvent } from "@/types/events";
 
 export function EventsManagement() {
   const state = useEventManagement();
   const { can } = useAdminAccess();
   const { t, locale } = useAdminTranslations();
   const [viewing, setViewing] = useState<ManagedEvent | null>(null);
+  const [drawerStack, setDrawerStack] = useState<Array<"form" | "detail">>([]);
+  const pushDrawer = (drawer: "form" | "detail") =>
+    setDrawerStack((prev) => [...prev.filter((d) => d !== drawer), drawer]);
+  const popDrawer = (drawer: "form" | "detail") =>
+    setDrawerStack((prev) => prev.filter((d) => d !== drawer));
+  const topDrawer = drawerStack[drawerStack.length - 1] ?? null;
   const canDelete = can("event.delete");
   const selection = usePageSelection(canDelete ? state.items.map((item) => item.id) : []);
   const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
@@ -73,57 +81,161 @@ export function EventsManagement() {
       // The shared mutation reports a localized error and keeps the dialog open.
     }
   };
+  const [searchQuery, setSearchQuery] = useUrlQueryState("search", "");
+  const [status, setStatus] = useUrlQueryState("status", "");
+  const [deliveryMode, setDeliveryMode] = useUrlQueryState("deliveryMode", "");
+  const [criteriaId, setCriteriaId] = useUrlQueryState("criteriaId", "");
+  const [semesterId, setSemesterId] = useUrlQueryState("semesterId", "");
+  const [organizerId, setOrganizerId] = useUrlQueryState("organizerId", "");
+
+  const criteriaQuery = useEventOptions("criteria");
+  const semesterQuery = useEventOptions("semesters");
+  const organizerQuery = useEventOrganizerOptions(null, () => undefined);
+
+  const criteriaOptions = (criteriaQuery.data?.data ?? []).map((c) => ({
+    value: c.id,
+    label: "title" in c ? c.title : c.id,
+  }));
+  const semesterOptions = (semesterQuery.data?.data ?? []).map((s) => ({
+    value: s.id,
+    label: "year" in s ? semesterLabel(s, t) : s.id,
+  }));
+  const organizerOptions = organizerQuery.items.map((o) => ({
+    value: o.id,
+    label: organizerLabel(o),
+  }));
+
+  const applyFilterPatch = (patch: Partial<Record<"status" | "deliveryMode" | "criteriaId" | "semesterId" | "organizerId", string>>) => {
+    const next = { status, deliveryMode, criteriaId, semesterId, organizerId, ...patch };
+    state.applyFilters({
+      ...state.filters,
+      status: (next.status || undefined) as EventLifecycleStatus | undefined,
+      deliveryMode: (next.deliveryMode || undefined) as EventDeliveryMode | undefined,
+      criteriaId: next.criteriaId || undefined,
+      semesterId: next.semesterId || undefined,
+      organizerId: next.organizerId || undefined,
+    });
+  };
+
   const { allColumns, visibleColumns, hiddenKeys, toggleColumn } = useEventsColumns({
-    onView: (event) => loadDetail(event, setViewing),
-    onEdit: (event) => loadDetail(event, state.openEdit),
+    status,
+    onStatusChange: (value) => {
+      setStatus(value);
+      applyFilterPatch({ status: value });
+    },
+    deliveryMode,
+    onDeliveryModeChange: (value) => {
+      setDeliveryMode(value);
+      applyFilterPatch({ deliveryMode: value });
+    },
+    criteriaId,
+    criteriaOptions,
+    onCriteriaChange: (value) => {
+      setCriteriaId(value);
+      applyFilterPatch({ criteriaId: value });
+    },
+    semesterId,
+    semesterOptions,
+    onSemesterChange: (value) => {
+      setSemesterId(value);
+      applyFilterPatch({ semesterId: value });
+    },
+    organizerId,
+    organizerOptions,
+    onOrganizerChange: (value) => {
+      setOrganizerId(value);
+      applyFilterPatch({ organizerId: value });
+    },
+    onEdit: (event) => {
+      pushDrawer("form");
+      void loadDetail(event, state.openEdit);
+    },
     onDelete: (event) => state.openDelete(event),
   });
   return (
-    <div className="flex h-full w-full flex-col overflow-hidden">
-      <BulkActionBar count={selection.selectedIds.length} onClear={selection.clear}>
-        <Button type="button" variant="danger" onClick={() => setBulkDeleteOpen(true)}>
-          <Trash2 size={16} /> {t.deleteSelected}
-        </Button>
-      </BulkActionBar>
-      {state.requestError ? (
-        <div className="p-4">
-          <ManagementError
-            error={state.requestError}
-            fallback={t.loadError}
-            retry={() => void state.reload()}
-          />
-        </div>
-      ) : null}
-      <div className="min-h-0 flex-1">
-        <SheetTable
-          columns={visibleColumns}
-          data={state.items}
-          rowKey={(event) => event.id}
-          isLoading={state.isLoading || state.isFetching}
+    <div className="flex h-full w-full overflow-hidden">
+      <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
+        <BulkActionBar
+          count={selection.selectedIds.length}
+          onClear={selection.clear}
+          hasActiveFilters={Boolean(status || deliveryMode || criteriaId || semesterId || organizerId)}
+        >
+          <Button type="button" variant="danger" onClick={() => setBulkDeleteOpen(true)}>
+            <Trash2 size={16} /> {t.deleteSelected}
+          </Button>
+        </BulkActionBar>
+        <div className="min-h-0 flex-1">
+          <SheetTable
+            columns={visibleColumns}
+            data={state.items}
+            rowKey={(event) => event.id}
+            isLoading={state.isLoading || state.isFetching}
+            error={state.requestError ? managementError(state.requestError, t, t.loadError) : null}
+            onRetry={() => void state.reload()}
           pagination={state.pagination}
           onPageChange={state.setPage}
-          onRowClick={(event) => loadDetail(event, setViewing)}
+          onRowClick={(event) => {
+            pushDrawer("detail");
+            void loadDetail(event, setViewing);
+          }}
           emptyTitle={t.noData}
           emptyDescription={t.tryFilter}
           toolbar={
             <SheetToolbar
-              search={state.searchTerm}
-              onSearchChange={state.setSearchTerm}
+              search={searchQuery || state.searchTerm}
+              onSearchChange={(value) => {
+                setSearchQuery(value);
+                state.setSearchTerm(value);
+              }}
               searchPlaceholder={t.eventSearch}
               columns={allColumns}
               hiddenColumnKeys={hiddenKeys}
               onToggleColumn={toggleColumn}
+              activeFilters={[
+                ...(status
+                  ? [{ key: "status", label: `${t.status}: ${t[status as "UPCOMING" | "ONGOING" | "COMPLETED"]}` }]
+                  : []),
+                ...(deliveryMode
+                  ? [{ key: "deliveryMode", label: `${t.deliveryMode}: ${t[deliveryMode as "OFFLINE" | "ONLINE"]}` }]
+                  : []),
+                ...(criteriaId
+                  ? [{ key: "criteriaId", label: `${t.criterion}: ${criteriaOptions.find((o) => o.value === criteriaId)?.label ?? criteriaId}` }]
+                  : []),
+                ...(semesterId
+                  ? [{ key: "semesterId", label: `${t.semester}: ${semesterOptions.find((o) => o.value === semesterId)?.label ?? semesterId}` }]
+                  : []),
+                ...(organizerId
+                  ? [{ key: "organizerId", label: `${t.organizer}: ${organizerOptions.find((o) => o.value === organizerId)?.label ?? organizerId}` }]
+                  : []),
+              ]}
+              onClearFilters={() => {
+                setSearchQuery("");
+                setStatus("");
+                setDeliveryMode("");
+                setCriteriaId("");
+                setSemesterId("");
+                setOrganizerId("");
+                state.clearFilters();
+              }}
               actions={
                 <div className="flex items-center gap-2">
                   <IconButton
                     label={t.refreshData}
+                    tooltipSide="bottom"
                     onClick={() => void state.reload()}
                     disabled={state.isFetching}
                   >
                     <RotateCw size={16} />
                   </IconButton>
                   {can("event.create") ? (
-                    <Button type="button" size="sm" onClick={state.openCreate}>
+                    <Button
+                      type="button"
+                      size="sm"
+                      onClick={() => {
+                        pushDrawer("form");
+                        state.openCreate();
+                      }}
+                    >
                       <Plus size={16} />
                       {t.addEvent}
                     </Button>
@@ -145,10 +257,14 @@ export function EventsManagement() {
               : undefined
           }
         />
+        </div>
       </div>
-      <Modal
-        open={state.isModalOpen}
-        onClose={state.closeModal}
+      <OpsDetailDrawer
+        open={state.isModalOpen && topDrawer === "form"}
+        onClose={() => {
+          popDrawer("form");
+          state.closeModal();
+        }}
         title={state.editing ? t.editEvent : t.addEvent}
       >
         <EventForm
@@ -157,10 +273,19 @@ export function EventsManagement() {
           saving={state.isSaving}
           error={state.actionError}
           onSubmit={state.submit}
-          onCancel={state.closeModal}
+          onCancel={() => {
+            popDrawer("form");
+            state.closeModal();
+          }}
         />
-      </Modal>
-      <EventDetails event={viewing} onClose={() => setViewing(null)} />
+      </OpsDetailDrawer>
+      <EventDetails
+        event={topDrawer === "detail" ? viewing : null}
+        onClose={() => {
+          popDrawer("detail");
+          setViewing(null);
+        }}
+      />
       <ConfirmDialog
         open={Boolean(state.deleting)}
         onClose={state.closeDelete}

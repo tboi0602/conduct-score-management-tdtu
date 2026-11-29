@@ -29,7 +29,12 @@ export function CustomSelect({
   ariaLabel?: string;
 }) {
   const [open, setOpen] = useState(false);
-  const [menuPos, setMenuPos] = useState<{ top: number; left: number; width: number } | null>(null);
+  const [menuPos, setMenuPos] = useState<{
+    top?: number;
+    bottom?: number;
+    left: number;
+    width: number;
+  } | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const dropdownRef = useRef<HTMLDivElement>(null);
   const selected = options.find((option) => option.value === value);
@@ -39,7 +44,13 @@ export function CustomSelect({
     const updatePosition = () => {
       const rect = containerRef.current?.getBoundingClientRect();
       if (rect) {
-        setMenuPos({ top: rect.bottom + 4, left: rect.left, width: rect.width });
+        const spaceBelow = window.innerHeight - rect.bottom;
+        const openAbove = spaceBelow < 260 && rect.top > spaceBelow;
+        setMenuPos(
+          openAbove
+            ? { bottom: window.innerHeight - rect.top + 4, left: rect.left, width: rect.width }
+            : { top: rect.bottom + 4, left: rect.left, width: rect.width },
+        );
       }
     };
     updatePosition();
@@ -93,6 +104,7 @@ export function CustomSelect({
               style={{
                 position: "fixed",
                 top: menuPos.top,
+                bottom: menuPos.bottom,
                 left: menuPos.left,
                 width: menuPos.width,
                 zIndex: 9999,

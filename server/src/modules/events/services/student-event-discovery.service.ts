@@ -44,7 +44,6 @@ export const publicEventSelect = {
   capacity: true,
   registeredCount: true,
   points: true,
-  type: true,
   checkInMode: true,
   attendanceRadiusMeters: true,
   organizer: {
@@ -121,7 +120,6 @@ export async function listPublicEvents(
     name: filters.search ? { contains: filters.search, mode: "insensitive" } : undefined,
     criteriaId: filters.criteriaId,
     organizerId: filters.organizerId,
-    type: filters.type,
     deliveryMode: filters.deliveryMode,
     checkInMode: filters.checkInMode,
     timeStart: { gte: filters.startsFrom, lte: filters.startsTo },

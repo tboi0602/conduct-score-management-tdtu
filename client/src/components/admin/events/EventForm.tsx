@@ -6,6 +6,7 @@ import { CustomSelect } from "@/components/ui/CustomSelect";
 import { X } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { DateTime24hInput } from "@/components/ui/DateTime24hInput";
 import { Input } from "@/components/ui/Input";
 import { EventOrganizerSelect } from "@/components/admin/events/EventOrganizerSelect";
 import { RichTextEditor } from "@/components/admin/events/RichTextEditor";
@@ -93,7 +94,6 @@ export function EventForm({
             name="name"
             required
             maxLength={255}
-            autoFocus
             defaultValue={event?.name ?? ""}
           />
           {deliveryMode === "OFFLINE" ? (
@@ -140,7 +140,7 @@ export function EventForm({
               </div>
             </div>
           )}
-          <div className="space-y-2 text-sm font-semibold text-[#263b58]">
+          <div className="space-y-1.5 text-sm font-semibold text-[#263b58]">
             <p>{t.detailDescription}</p>
             <input type="hidden" name="description" value={description} />
             <RichTextEditor value={description} onChange={setDescription} disabled={saving} />
@@ -203,29 +203,31 @@ export function EventForm({
               <input key={idx} type="hidden" name="images" value={url} />
             ))}
             {images.length > 0 ? (
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                {images.map((url, idx) => (
-                  <div
-                    key={idx}
-                    className="group relative aspect-[4/3] overflow-hidden rounded-xl border border-[#d8e2ed] bg-white"
-                  >
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={url}
-                      alt={`Gallery ${idx + 1}`}
-                      className="h-full w-full object-cover"
-                    />
-                    <Button
-                      type="button"
-                      variant="danger"
-                      size="sm"
-                      onClick={() => setImages((prev) => prev.filter((_, i) => i !== idx))}
-                      className="absolute right-1.5 top-1.5 h-6 w-6 rounded-full p-0 opacity-0 transition group-hover:opacity-100"
+              <div className="max-h-56 overflow-y-auto pr-1">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  {images.map((url, idx) => (
+                    <div
+                      key={idx}
+                      className="group relative aspect-[4/3] overflow-hidden rounded-xl border border-[#d8e2ed] bg-white"
                     >
-                      <X size={12} />
-                    </Button>
-                  </div>
-                ))}
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={url}
+                        alt={`Gallery ${idx + 1}`}
+                        className="h-full w-full object-cover"
+                      />
+                      <Button
+                        type="button"
+                        variant="danger"
+                        size="sm"
+                        onClick={() => setImages((prev) => prev.filter((_, i) => i !== idx))}
+                        className="absolute right-1.5 top-1.5 h-6 w-6 rounded-full p-0 opacity-0 transition group-hover:opacity-100"
+                      >
+                        <X size={12} />
+                      </Button>
+                    </div>
+                  ))}
+                </div>
               </div>
             ) : (
               <p className="text-xs font-normal text-[#718096]">
@@ -234,7 +236,7 @@ export function EventForm({
             )}
           </div>
           <div className="grid gap-5 sm:grid-cols-2">
-            <div className="space-y-2 text-sm font-semibold text-[#263b58]">
+            <div className="space-y-1.5 text-sm font-semibold text-[#263b58]">
               <p>{t.criterion}</p>
               <EventReferenceSelect
                 name="criteriaId"
@@ -245,7 +247,7 @@ export function EventForm({
                 disabled={saving}
               />
             </div>
-            <div className="space-y-2 text-sm font-semibold text-[#263b58]">
+            <div className="space-y-1.5 text-sm font-semibold text-[#263b58]">
               <p>{t.deliveryMode}</p>
               <CustomSelect
                 name="deliveryMode"
@@ -266,7 +268,7 @@ export function EventForm({
                 }))}
               />
             </div>
-            <div className="space-y-2 text-sm font-semibold text-[#263b58]">
+            <div className="space-y-1.5 text-sm font-semibold text-[#263b58]">
               <p>{t.semester}</p>
               <EventReferenceSelect
                 name="semesterId"
@@ -277,37 +279,31 @@ export function EventForm({
                 disabled={saving}
               />
             </div>
-            <Input
+          </div>
+          <div className="grid gap-5 sm:grid-cols-2">
+            <DateTime24hInput
               label={t.timeStart}
               name="timeStart"
-              type="datetime-local"
-              step={1}
               required
               defaultValue={localDateTime(event?.timeStart)}
             />
-            <Input
+            <DateTime24hInput
               label={t.timeEnd}
               name="timeEnd"
-              type="datetime-local"
-              step={1}
               required
               defaultValue={localDateTime(event?.timeEnd)}
             />
             {deliveryMode === "OFFLINE" ? (
               <>
-                <Input
+                <DateTime24hInput
                   label={t.registrationStart}
                   name="registrationStart"
-                  type="datetime-local"
-                  step={1}
                   required
                   defaultValue={localDateTime(event?.registrationStart)}
                 />
-                <Input
+                <DateTime24hInput
                   label={t.registrationEnd}
                   name="registrationEnd"
-                  type="datetime-local"
-                  step={1}
                   required
                   defaultValue={localDateTime(event?.registrationEnd)}
                 />
@@ -316,7 +312,7 @@ export function EventForm({
           </div>
           <p className="text-xs leading-5 text-[#66758a]">{t.localTimeHint}</p>
           <div className="grid gap-5 sm:grid-cols-2">
-            <div className="space-y-2 text-sm font-semibold text-[#263b58]">
+            <div className="space-y-1.5 text-sm font-semibold text-[#263b58]">
               <p>{t.eventFaculty}</p>
               <CustomSelect
                 value={selectedFacultyId}
@@ -333,7 +329,7 @@ export function EventForm({
                 }))}
               />
             </div>
-            <div className="space-y-2 text-sm font-semibold text-[#263b58]">
+            <div className="space-y-1.5 text-sm font-semibold text-[#263b58]">
               <p>{t.organizer}</p>
               <EventOrganizerSelect
                 selected={organizer}
@@ -346,7 +342,7 @@ export function EventForm({
           </div>
           <div className="grid gap-5 sm:grid-cols-2">
             {deliveryMode === "OFFLINE" ? (
-              <div className="space-y-2 text-sm font-semibold text-[#263b58]">
+              <div className="space-y-1.5 text-sm font-semibold text-[#263b58]">
                 <p>{t.checkInMode}</p>
                 <CustomSelect
                   name="checkInMode"

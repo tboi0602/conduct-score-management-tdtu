@@ -1,14 +1,9 @@
 "use client";
 
-import { Skeleton } from "boneyard-js/react";
-import { Button } from "@/components/ui/Button";
-import { CustomSelect } from "@/components/ui/CustomSelect";
-import { Input } from "@/components/ui/Input";
-import { useAdminTranslations } from "@/hooks/layout/useAdminTranslations";
+import { SearchableCombobox } from "@/components/ui/SearchableCombobox";
 import { useEventOptions, type EventReference } from "@/hooks/events/useEventOptions";
+import { useAdminTranslations } from "@/hooks/layout/useAdminTranslations";
 import { semesterLabel } from "@/lib/event-form";
-import { ManagementError } from "@/components/admin/ManagementFeedback";
-import { inputClass } from "@/components/admin/management-styles";
 
 export function EventReferenceSelect({
   kind,
@@ -17,7 +12,6 @@ export function EventReferenceSelect({
   placeholder,
   name,
   disabled = false,
-  showSearch = true,
 }: {
   kind: "criteria" | "semesters";
   selected: EventReference | null;
@@ -32,103 +26,32 @@ export function EventReferenceSelect({
   const records = query.data?.data ?? [];
   const options =
     selected && !records.some((item) => item.id === selected.id) ? [selected, ...records] : records;
-  const pagination = query.data?.pagination;
+  const toOption = (item: EventReference) => ({
+    value: item.id,
+    label: "title" in item ? item.title : semesterLabel(item, t),
+  });
+
   return (
-    <div className="space-y-2">
-      <CustomSelect
-        name={name}
-        value={selected?.id ?? ""}
-        ariaLabel={kind === "criteria" ? t.criterion : t.semester}
-        onChange={(id) => onChange(options.find((item) => item.id === id) ?? null)}
-        options={options.map((item) => ({
-          value: item.id,
-          label: "title" in item ? item.title : semesterLabel(item, t),
-        }))}
+    <div>
+      {name ? <input type="hidden" name={name} value={selected?.id ?? ""} /> : null}
+      <SearchableCombobox
+        selected={selected ? toOption(selected) : null}
+        search={query.search}
+        onSearchChange={query.setSearch}
+        onSelect={(opt) => onChange(options.find((item) => item.id === opt?.value) ?? null)}
+        options={options.map(toOption)}
         placeholder={placeholder}
-        disabled={disabled || query.isFetching || Boolean(query.error) || query.invalidYear}
+        ariaLabel={kind === "criteria" ? t.criterion : t.semester}
+        clearLabel={t.clearFilter}
+        loadingLabel={t.loading}
+        emptyMessage={
+          query.search ? t.noOptions : kind === "criteria" ? t.noCriteriaOptions : t.noSemesters
+        }
+        minimumCharactersMessage=""
+        minimumSearchLength={0}
+        loading={query.isFetching}
+        disabled={disabled}
       />
-      {showSearch ? (
-        <Input
-          aria-label={kind === "criteria" ? t.optionSearch : t.yearSearch}
-          type={kind === "semesters" ? "number" : "search"}
-          min={kind === "semesters" ? 0 : undefined}
-          max={kind === "semesters" ? 2147483647 : undefined}
-          maxLength={100}
-          value={query.search}
-          onChange={(event) => query.setSearch(event.target.value)}
-          disabled={disabled}
-          placeholder={kind === "criteria" ? t.optionSearch : t.yearSearch}
-          className="text-xs"
-        />
-      ) : null}
-      {showSearch &&
-      kind === "criteria" &&
-      query.search.trim().length > 0 &&
-      query.search.trim().length < 3 ? (
-        <p className="text-xs font-normal text-[#66758a]">{t.searchHint}</p>
-      ) : null}
-      {query.invalidYear ? (
-        <p role="alert" className="text-xs text-[#b72e3f]">
-          {t.invalidFields}
-        </p>
-      ) : null}
-      {query.isFetching ? (
-        <Skeleton
-          loading
-          name="event-reference"
-          initialBones={{
-            name: "event-reference",
-            viewportWidth: 300,
-            width: 300,
-            height: 16,
-            bones: [[0, 2, 70, 10, 4]],
-          }}
-        >
-          <div />
-        </Skeleton>
-      ) : null}
-      {query.error ? (
-        <ManagementError
-          error={query.error}
-          fallback={t.loadError}
-          retry={() => void query.refetch()}
-        />
-      ) : null}
-      {!query.isFetching && !query.error && !query.invalidYear && records.length === 0 ? (
-        <p className="text-xs font-normal text-[#66758a]">
-          {query.search ? t.noOptions : kind === "criteria" ? t.noCriteriaOptions : t.noSemesters}
-        </p>
-      ) : null}
-      {pagination && pagination.totalPages > 1 ? (
-        <div className="flex items-center justify-between gap-2 text-xs font-normal text-[#66758a]">
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            disabled={disabled || query.isFetching || !pagination.hasPreviousPage}
-            onClick={() => query.setPage((page) => page - 1)}
-          >
-            {t.previous}
-          </Button>
-          <span>
-            {t.page} {pagination.page}/{pagination.totalPages}
-          </span>
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            disabled={
-              disabled ||
-              query.isFetching ||
-              !pagination.hasNextPage ||
-              pagination.page * 20 > 10000
-            }
-            onClick={() => query.setPage((page) => page + 1)}
-          >
-            {t.next}
-          </Button>
-        </div>
-      ) : null}
     </div>
   );
 }
