@@ -9,11 +9,13 @@ export function useUrlQueryState(key: string, defaultValue = "") {
     return params.get(key) ?? defaultValue;
   });
 
+  // Re-sync after every render: router.push to the same page with a new query (e.g. from the
+  // global search) keeps this component mounted, so reading the URL only on mount is not enough.
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const current = params.get(key) ?? defaultValue;
-    if (current !== value) setValue(current);
-  }, [key, defaultValue]);
+    setValue((previous) => (previous === current ? previous : current));
+  });
 
   const update = useCallback(
     (next: string) => {

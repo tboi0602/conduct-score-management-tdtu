@@ -4,7 +4,7 @@ import { useMemo } from "react";
 import { Ban, Pencil } from "lucide-react";
 
 import { IconButton } from "@/components/ui/IconButton";
-import { useColumns, type ColumnDef } from "@/hooks/ui/useColumns";
+import { useColumns, type ColumnDef, type ColumnFilterConfig } from "@/hooks/ui/useColumns";
 import type { AdminUser } from "@/types/admin";
 
 interface UseUserColumnsOptions {
@@ -12,6 +12,9 @@ interface UseUserColumnsOptions {
   page: number;
   currentUserId?: string;
   t: Record<string, string>;
+  facultyFilter?: ColumnFilterConfig;
+  majorFilter?: ColumnFilterConfig;
+  classFilter?: ColumnFilterConfig;
   onEdit: (user: AdminUser) => void;
   onDelete: (user: AdminUser) => void;
 }
@@ -22,6 +25,9 @@ export function useUserColumns({
   limit,
   currentUserId,
   t,
+  facultyFilter,
+  majorFilter,
+  classFilter,
   onEdit,
   onDelete,
 }: UseUserColumnsOptions & { limit: number }) {
@@ -66,6 +72,7 @@ export function useUserColumns({
         key: "faculty",
         title: t.faculty,
         width: 220,
+        filter: facultyFilter,
         render: (user) => (
           <span className="text-[#52647d]">
             {user.student?.class?.major?.faculty?.name ?? user.primaryFaculty?.name ?? "—"}
@@ -78,6 +85,7 @@ export function useUserColumns({
               key: "major",
               title: t.major,
               width: 200,
+              filter: majorFilter,
               render: (user: AdminUser) => (
                 <span className="text-[#52647d]">{user.student?.class?.major?.name ?? "—"}</span>
               ),
@@ -86,6 +94,7 @@ export function useUserColumns({
               key: "class",
               title: t.class,
               width: 180,
+              filter: classFilter,
               render: (user: AdminUser) => (
                 <span className="text-[#263b58]">{user.student?.class?.name ?? "—"}</span>
               ),

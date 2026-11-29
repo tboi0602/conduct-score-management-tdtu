@@ -1,11 +1,12 @@
 "use client";
 
-import { useCallback, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 
 import { adminService } from "@/services/admin";
 import type { Permission } from "@/types/admin";
 import { usePaginatedData } from "@/hooks/shared/usePaginatedData";
+import { useUrlQueryState } from "@/hooks/shared/useUrlQueryState";
 import {
   prependCachedEntity,
   removeCachedEntity,
@@ -29,6 +30,22 @@ export function usePermissionsManagement(search = "") {
   const [isModalOpen, setModalOpen] = useState(false);
   const [deleting, setDeleting] = useState<Permission | null>(null);
 
+  const openEditFromParam = useCallback(
+    (item: Permission) => {
+      setEditing(item);
+      clearError();
+      setModalOpen(true);
+    },
+    [clearError],
+  );
+  const [openId, setOpenId] = useUrlQueryState("open");
+  useEffect(() => {
+    if (!openId || editing?.id === openId) return;
+    const found = list.items.find((item) => item.id === openId);
+    if (found) openEditFromParam(found);
+  }, [editing?.id, list.items, openEditFromParam, openId]);
+  const setOpenParam = (id: string | null) => setOpenId(id ?? "");
+
   const submit = useCallback(
     async (event: FormEvent<HTMLFormElement>) => {
       event.preventDefault();
@@ -44,6 +61,7 @@ export function usePermissionsManagement(search = "") {
           updateCachedEntity(queryClient, queryKeys.permissions.all, response.data);
           setModalOpen(false);
           setEditing(null);
+          setOpenParam(null);
         },
       });
     },
@@ -58,17 +76,18 @@ export function usePermissionsManagement(search = "") {
     setEditing(null);
     clearError();
     setModalOpen(true);
+    setOpenParam(null);
   };
   const openEdit = (item: Permission) => {
-    setEditing(item);
-    clearError();
-    setModalOpen(true);
+    openEditFromParam(item);
+    setOpenParam(item.id);
   };
   const closeModal = () => {
     if (!isSaving) {
       setModalOpen(false);
       setEditing(null);
       clearError();
+      setOpenParam(null);
     }
   };
   return {

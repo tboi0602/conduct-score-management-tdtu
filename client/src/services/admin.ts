@@ -32,6 +32,7 @@ export const adminService = {
       headers: jsonHeaders,
       body: JSON.stringify(payload),
     }),
+  getUser: (id: string) => authHttp<{ ok: true; data: AdminUser }>(`/api/v1/users/${id}`),
   updateUser: (id: string, payload: UserPayload) =>
     authHttp<{ ok: true; data: AdminUser }>(`/api/v1/users/${id}`, {
       method: "PUT",

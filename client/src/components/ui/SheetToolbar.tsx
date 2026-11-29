@@ -1,12 +1,14 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { ChevronLeft, ChevronRight, Columns3, Search, X } from "lucide-react";
-import { Button } from "@/components/ui/Button";
+import { type ReactNode } from "react";
+import { ChevronLeft, ChevronRight, Search, X } from "lucide-react";
 import { IconButton } from "@/components/ui/IconButton";
 import { Input } from "@/components/ui/Input";
+import { SheetToolbarActiveFilters } from "@/components/ui/sheet-toolbar/SheetToolbarActiveFilters";
+import { SheetToolbarColumnMenu } from "@/components/ui/sheet-toolbar/SheetToolbarColumnMenu";
 import { useAdminTranslations } from "@/hooks/layout/useAdminTranslations";
 import type { ColumnDef } from "@/hooks/ui/useColumns";
+import { useHorizontalScrollButtons } from "@/hooks/ui/useHorizontalScrollButtons";
 
 export interface SheetToolbarProps<T> {
   search?: string;
@@ -34,30 +36,8 @@ export function SheetToolbar<T>({
   onToggleColumn,
 }: SheetToolbarProps<T>) {
   const { t } = useAdminTranslations();
-  const [colMenuOpen, setColMenuOpen] = useState(false);
-  const scrollRef = useRef<HTMLDivElement>(null);
-  const [canScrollLeft, setCanScrollLeft] = useState(false);
-  const [canScrollRight, setCanScrollRight] = useState(false);
-
-  const updateScrollButtons = useCallback(() => {
-    const el = scrollRef.current;
-    if (!el) return;
-    setCanScrollLeft(el.scrollLeft > 2);
-    setCanScrollRight(el.scrollLeft + el.clientWidth < el.scrollWidth - 2);
-  }, []);
-
-  useEffect(() => {
-    updateScrollButtons();
-    const el = scrollRef.current;
-    if (!el) return;
-    const observer = new ResizeObserver(updateScrollButtons);
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, [filters, search, updateScrollButtons]);
-
-  const scrollByAmount = (amount: number) => {
-    scrollRef.current?.scrollBy({ left: amount, behavior: "smooth" });
-  };
+  const { scrollRef, canScrollLeft, canScrollRight, updateScrollButtons, scrollByAmount } =
+    useHorizontalScrollButtons(filters, search);
 
   const trimmedSearch = search?.trim() ?? "";
   const hasActiveFilters = Boolean(trimmedSearch || activeFilters.length > 0);
@@ -119,62 +99,20 @@ export function SheetToolbar<T>({
         </div>
         <div className="flex shrink-0 items-center gap-2">
           {columns && onToggleColumn ? (
-            <div className="relative">
-              <button
-                type="button"
-                onClick={() => setColMenuOpen((prev) => !prev)}
-                className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[#cdd9e7] bg-white px-2.5 text-xs font-semibold text-[#263b58] hover:bg-[#f0f6fd]"
-              >
-                <Columns3 size={14} />
-              </button>
-              {colMenuOpen ? (
-                <div className="absolute right-0 top-9 z-50 w-52 rounded-xl border border-[#dce4ef] bg-white p-2 shadow-lg">
-                  {columns.map((col) => (
-                    <label
-                      key={col.key}
-                      className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-xs text-[#263b58] hover:bg-[#f3f6fa]"
-                    >
-                      <input
-                        type="checkbox"
-                        checked={!hiddenColumnKeys.includes(col.key)}
-                        onChange={() => onToggleColumn(col.key)}
-                        className="accent-[#154a9b]"
-                      />
-                      <span className="truncate">{col.title}</span>
-                    </label>
-                  ))}
-                </div>
-              ) : null}
-            </div>
+            <SheetToolbarColumnMenu
+              columns={columns}
+              hiddenColumnKeys={hiddenColumnKeys}
+              onToggleColumn={onToggleColumn}
+            />
           ) : null}
           {actions}
         </div>
         {hasActiveFilters ? (
-          <div className="mt-2 flex flex-wrap items-center gap-2 rounded-lg border border-[#bfd0e8] bg-[#f8fbff] px-3 py-1.5 text-xs text-[#263b58]">
-            <span className="font-medium text-[#52647d]">{t.filteringBy}</span>
-            {trimmedSearch ? (
-              <span className="rounded-full bg-[#edf4fc] px-2 py-0.5 font-semibold text-[#154a9b]">
-                &ldquo;{trimmedSearch}&rdquo;
-              </span>
-            ) : null}
-            {activeFilters.map((filter) => (
-              <span
-                key={filter.key}
-                className="rounded-full bg-[#edf4fc] px-2 py-0.5 font-semibold text-[#154a9b]"
-              >
-                {filter.label}
-              </span>
-            ))}
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={handleClear}
-              className="!h-6 !rounded-full !px-2 text-xs text-[#b72e3f] hover:bg-[#fff1f2]"
-            >
-              {t.clearFilters}
-            </Button>
-          </div>
+          <SheetToolbarActiveFilters
+            search={trimmedSearch}
+            activeFilters={activeFilters}
+            onClear={handleClear}
+          />
         ) : null}
       </div>
     </div>

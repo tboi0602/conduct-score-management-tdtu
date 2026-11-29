@@ -1,10 +1,14 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
-import { ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight } from "lucide-react";
+import { type ReactNode } from "react";
+import { ArrowDown, ArrowUp, ArrowUpDown } from "lucide-react";
 import { EmptyTable, TableSkeleton } from "@/components/admin/TableState";
+import { SheetTableFilterButton } from "@/components/ui/sheet-table/SheetTableFilterButton";
+import { SheetTablePagination } from "@/components/ui/sheet-table/SheetTablePagination";
 import { useAdminTranslations } from "@/hooks/layout/useAdminTranslations";
 import type { ColumnAlign, ColumnDef, HeaderWeight } from "@/hooks/ui/useColumns";
+import { useSheetTableSelection } from "@/hooks/ui/useSheetTableSelection";
+import { useSheetTableZoom } from "@/hooks/ui/useSheetTableZoom";
 import type { PaginationMeta } from "@/types/admin";
 
 const ALIGN_CLASS: Record<ColumnAlign, string> = {
@@ -54,84 +58,8 @@ export function SheetTable<T>({
   toolbar,
 }: SheetTableProps<T>) {
   const { t } = useAdminTranslations();
-  const [selection, setSelection] = useState<{
-    start: { r: number; c: number };
-    end: { r: number; c: number };
-  } | null>(null);
-  const draggingRef = useRef(false);
-  const tableRef = useRef<HTMLTableElement>(null);
-  const scrollRef = useRef<HTMLDivElement>(null);
-  const hoveredRef = useRef(false);
-  const [zoom, setZoom] = useState(1);
-
-  useEffect(() => {
-    const el = scrollRef.current;
-    if (!el) return;
-    const onWheel = (e: WheelEvent) => {
-      if (!e.ctrlKey && !e.metaKey) return;
-      e.preventDefault();
-      setZoom((prev) => {
-        const next = Math.round((prev + (e.deltaY < 0 ? 0.1 : -0.1)) * 10) / 10;
-        return Math.min(1.6, Math.max(0.7, next));
-      });
-    };
-    const onKeyDown = (e: KeyboardEvent) => {
-      if ((!e.ctrlKey && !e.metaKey) || !hoveredRef.current) return;
-      if (e.key === "+" || e.key === "=" || e.code === "NumpadAdd") {
-        e.preventDefault();
-        setZoom((prev) => Math.min(1.6, Math.round((prev + 0.1) * 10) / 10));
-      } else if (e.key === "-" || e.code === "NumpadSubtract") {
-        e.preventDefault();
-        setZoom((prev) => Math.max(0.7, Math.round((prev - 0.1) * 10) / 10));
-      } else if (e.key === "0" || e.code === "Numpad0") {
-        e.preventDefault();
-        setZoom(1);
-      }
-    };
-    el.addEventListener("wheel", onWheel, { passive: false });
-    window.addEventListener("keydown", onKeyDown);
-    return () => {
-      el.removeEventListener("wheel", onWheel);
-      window.removeEventListener("keydown", onKeyDown);
-    };
-  }, []);
-
-  useEffect(() => {
-    const onMouseUp = () => {
-      draggingRef.current = false;
-    };
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (
-        (e.ctrlKey || e.metaKey) &&
-        e.key.toLowerCase() === "c" &&
-        selection &&
-        tableRef.current
-      ) {
-        const minR = Math.min(selection.start.r, selection.end.r);
-        const maxR = Math.max(selection.start.r, selection.end.r);
-        const minC = Math.min(selection.start.c, selection.end.c);
-        const maxC = Math.max(selection.start.c, selection.end.c);
-        const lines: string[] = [];
-        for (let r = minR; r <= maxR; r += 1) {
-          const cells: string[] = [];
-          for (let c = minC; c <= maxC; c += 1) {
-            const el = tableRef.current.querySelector<HTMLTableCellElement>(
-              `td[data-r="${r}"][data-c="${c}"]`,
-            );
-            cells.push((el?.innerText ?? "").trim());
-          }
-          lines.push(cells.join("\t"));
-        }
-        void navigator.clipboard?.writeText(lines.join("\n"));
-      }
-    };
-    window.addEventListener("mouseup", onMouseUp);
-    window.addEventListener("keydown", onKeyDown);
-    return () => {
-      window.removeEventListener("mouseup", onMouseUp);
-      window.removeEventListener("keydown", onKeyDown);
-    };
-  }, [selection]);
+  const { selection, setSelection, draggingRef, tableRef } = useSheetTableSelection();
+  const { zoom, scrollRef, hoveredRef } = useSheetTableZoom();
 
   return (
     <div className="flex h-full w-full flex-col bg-white">
@@ -151,7 +79,7 @@ export function SheetTable<T>({
           style={{ zoom }}
           className="w-full select-none border-collapse text-left text-[13px]"
         >
-          <thead className="sticky top-0 z-30 bg-[#f7f9fc] text-[11px] uppercase tracking-[.06em] text-[#52647d] shadow-[inset_0_-1px_0_#d8e2ee]">
+          <thead className="sticky top-0 z-[5] bg-[#f7f9fc] text-[11px] uppercase tracking-[.06em] text-[#52647d] shadow-[inset_0_-1px_0_#d8e2ee]">
             <tr>
               {columns.map((col) => {
                 const align = ALIGN_CLASS[col.align ?? "left"];
@@ -159,36 +87,49 @@ export function SheetTable<T>({
                 const isSorted = sortBy === col.key;
                 const stickyCls =
                   col.sticky === "left"
-                    ? "sticky left-0 z-40 bg-[#f7f9fc]"
+                    ? "sticky left-0 z-[1] bg-[#f7f9fc]"
                     : col.sticky === "right"
-                      ? "sticky right-0 z-40 bg-[#f7f9fc]"
+                      ? "sticky right-0 z-10 bg-[#f7f9fc]"
                       : "";
                 return (
                   <th
                     key={col.key}
                     style={{ width: col.width, minWidth: col.minWidth }}
-                    className={`whitespace-nowrap border-r border-[#e2e8f0] px-2.5 py-1.5 last:border-r-0 ${align} ${weight} ${stickyCls}`}
+                    className={`group whitespace-nowrap border-r border-[#e2e8f0] px-2.5 py-1.5 last:border-r-0 ${align} ${weight} ${stickyCls}`}
                   >
-                    {col.sortable && onSort ? (
-                      <button
-                        type="button"
-                        onClick={() => onSort(col.key)}
-                        className="inline-flex items-center gap-1 hover:text-[#154a9b]"
-                      >
-                        {col.title}
-                        {isSorted ? (
-                          sortOrder === "asc" ? (
-                            <ArrowUp size={12} />
+                    <div
+                      className={`inline-flex items-center gap-1 ${
+                        align === "text-center"
+                          ? "justify-center"
+                          : align === "text-right"
+                            ? "justify-end"
+                            : ""
+                      }`}
+                    >
+                      {col.sortable && onSort ? (
+                        <button
+                          type="button"
+                          onClick={() => onSort(col.key)}
+                          className="inline-flex items-center gap-1 hover:text-[#154a9b]"
+                        >
+                          {col.title}
+                          {isSorted ? (
+                            sortOrder === "asc" ? (
+                              <ArrowUp size={12} />
+                            ) : (
+                              <ArrowDown size={12} />
+                            )
                           ) : (
-                            <ArrowDown size={12} />
-                          )
-                        ) : (
-                          <ArrowUpDown size={12} className="opacity-40" />
-                        )}
-                      </button>
-                    ) : (
-                      col.title
-                    )}
+                            <ArrowUpDown size={12} className="opacity-40" />
+                          )}
+                        </button>
+                      ) : (
+                        <span>{col.title}</span>
+                      )}
+                      {col.filter ? (
+                        <SheetTableFilterButton filter={col.filter} clearLabel={t.clearFilter} />
+                      ) : null}
+                    </div>
                   </th>
                 );
               })}
@@ -216,9 +157,9 @@ export function SheetTable<T>({
                     const align = ALIGN_CLASS[col.align ?? "left"];
                     const stickyCls =
                       col.sticky === "left"
-                        ? "sticky left-0 z-10 bg-[#f7f9fc]"
+                        ? "sticky left-0 z-[1] bg-[#f7f9fc]"
                         : col.sticky === "right"
-                          ? "sticky right-0 z-10 bg-white"
+                          ? "sticky right-0 z-[1] bg-white"
                           : "";
                     return (
                       <td
@@ -266,30 +207,7 @@ export function SheetTable<T>({
         {error ? <p className="p-4 text-sm text-[#b72e3f]">{error}</p> : null}
       </div>
       {pagination && onPageChange ? (
-        <div className="flex h-8 shrink-0 items-center justify-between border-t border-[#e2e8f0] bg-[#f7f9fc] px-3 text-[11px] text-[#66758a]">
-          <span>
-            {pagination.total} {t.records} · {t.page} {pagination.page}/
-            {Math.max(1, pagination.totalPages)}
-          </span>
-          <div className="flex items-center gap-1">
-            <button
-              type="button"
-              disabled={pagination.page <= 1}
-              onClick={() => onPageChange(pagination.page - 1)}
-              className="grid h-6 w-6 place-items-center rounded border border-[#d5dfeb] bg-white text-[#263b58] transition hover:bg-[#edf4fc] disabled:opacity-40"
-            >
-              <ChevronLeft size={13} />
-            </button>
-            <button
-              type="button"
-              disabled={pagination.page >= Math.max(1, pagination.totalPages)}
-              onClick={() => onPageChange(pagination.page + 1)}
-              className="grid h-6 w-6 place-items-center rounded border border-[#d5dfeb] bg-white text-[#263b58] transition hover:bg-[#edf4fc] disabled:opacity-40"
-            >
-              <ChevronRight size={13} />
-            </button>
-          </div>
-        </div>
+        <SheetTablePagination pagination={pagination} onPageChange={onPageChange} />
       ) : null}
     </div>
   );

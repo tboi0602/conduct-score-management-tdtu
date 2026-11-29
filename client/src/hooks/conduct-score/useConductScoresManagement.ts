@@ -9,7 +9,7 @@ import { useDebounce } from "@/hooks/shared/useDebounce";
 import { queryKeys } from "@/lib/query-keys";
 import { adminService } from "@/services/admin";
 import { conductScoreService } from "@/services/conduct-scores";
-import { eventService, semesterService } from "@/services/events";
+import { semesterService } from "@/services/events";
 import type { ConductScoreFilters } from "@/types/conduct-score";
 import { conductScoreMessages } from "@/i18n";
 
@@ -106,95 +106,4 @@ export function useConductScoresManagement() {
     toggleStudents,
     bulkFinalize,
   };
-}
-
-function useConductScoreMutation<TVariables>(
-  studentId: string,
-  semesterId: string,
-  mutationFn: (variables: TVariables) => Promise<unknown>,
-) {
-  const client = useQueryClient();
-  const { locale } = useLanguage();
-  const mutationMessage = conductScoreMessages[locale];
-  const { showToast } = useToast();
-  return useMutation({
-    mutationFn,
-    onSuccess: async () => {
-      showToast(mutationMessage.updateSuccess);
-      await Promise.all([
-        client.invalidateQueries({
-          queryKey: queryKeys.conductScores.detail(studentId, semesterId),
-        }),
-        client.invalidateQueries({ queryKey: queryKeys.conductScores.all }),
-        client.invalidateQueries({ queryKey: ["admin", "dashboard"] }),
-      ]);
-    },
-    onError: () => showToast(mutationMessage.updateError, "error"),
-  });
-}
-
-export function useConductScoreDetail(studentId: string, semesterId: string) {
-  const query = useQuery({
-    queryKey: queryKeys.conductScores.detail(studentId, semesterId),
-    queryFn: () =>
-      conductScoreService.detail(studentId, semesterId).then((response) => response.data),
-    enabled: Boolean(studentId && semesterId),
-    staleTime: 30_000,
-  });
-  const adjust = useConductScoreMutation(
-    studentId,
-    semesterId,
-    (payload: { criteriaId: string; points: number; reason: string; result: string }) =>
-      conductScoreService.adjust(studentId, { ...payload, semesterId }),
-  );
-  const finalize = useConductScoreMutation(studentId, semesterId, () =>
-    conductScoreService.finalize(studentId, semesterId),
-  );
-  const reopen = useConductScoreMutation(studentId, semesterId, (reason: string) =>
-    conductScoreService.reopen(studentId, semesterId, reason),
-  );
-  const criteria = useQuery({
-    queryKey: queryKeys.eventOptions.criteriaPage(1),
-    queryFn: () => eventService.criteria(1),
-    staleTime: 10 * 60_000,
-  });
-  return { query, adjust, finalize, reopen, criteria };
-}
-
-export function useMyConductScore(semesterId: string) {
-  return useQuery({
-    queryKey: queryKeys.conductScores.mine(semesterId),
-    queryFn: () => conductScoreService.mine(semesterId).then((response) => response.data),
-    enabled: Boolean(semesterId),
-    staleTime: 30_000,
-    refetchInterval: 30_000,
-  });
-}
-
-const localDate = () => {
-  const date = new Date();
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  const day = String(date.getDate()).padStart(2, "0");
-  return `${year}-${month}-${day}`;
-};
-
-export function useMyConductScores() {
-  const [semesterId, setSemesterId] = useState("");
-  const semesters = useQuery({
-    queryKey: queryKeys.semesters.list({}),
-    queryFn: () => semesterService.list(1, 100),
-    staleTime: 10 * 60_000,
-  });
-  useEffect(() => {
-    if (semesterId || !semesters.data?.data.length) return;
-    const today = localDate();
-    const activeSemester = semesters.data.data.find(
-      (semester) =>
-        semester.startDate.slice(0, 10) <= today && today <= semester.endDate.slice(0, 10),
-    );
-    setSemesterId((activeSemester ?? semesters.data.data[0]).id);
-  }, [semesterId, semesters.data]);
-  const score = useMyConductScore(semesterId);
-  return { semesterId, setSemesterId, semesters, score };
 }
