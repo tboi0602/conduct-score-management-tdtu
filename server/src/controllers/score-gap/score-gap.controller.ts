@@ -2,6 +2,7 @@ import type { Request, Response } from "express";
 
 import {
   parseGapFilters,
+  parseKpiTargets,
   parseScopeFilters,
   parseSort,
   parseSummaryTarget,
@@ -9,11 +10,13 @@ import {
 import type { AuthContext } from "@middleware/auth.middleware";
 import {
   buildScoreGapWorkbook,
+  getFacultyKpi,
   getScoreGapDemand,
   getScoreGapGroups,
   getScoreGapSummary,
   listScoreGaps,
 } from "@modules/score-gap";
+import { uuidInput } from "@utils/crudValidation";
 import { parsePagination } from "@utils/pagination";
 
 const auth = (res: Response) => (res.locals.auth as AuthContext).sub;
@@ -44,6 +47,17 @@ export async function demand(req: Request, res: Response) {
 
 export async function groups(req: Request, res: Response) {
   res.json({ ok: true, data: await getScoreGapGroups(auth(res), parseGapFilters(req.query)) });
+}
+
+export async function facultyKpi(req: Request, res: Response) {
+  res.json({
+    ok: true,
+    data: await getFacultyKpi(
+      auth(res),
+      uuidInput(req.query.semesterId, "semesterId"),
+      parseKpiTargets(req.query),
+    ),
+  });
 }
 
 export async function exportReport(req: Request, res: Response) {

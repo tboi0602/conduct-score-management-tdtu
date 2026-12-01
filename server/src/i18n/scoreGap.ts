@@ -3,6 +3,7 @@ export const scoreGapMessages = {
     invalidWithin: "Khoảng cách điểm phải là số nguyên từ 0 đến {{max}}",
     exportTooLarge:
       "Báo cáo vượt quá {{max}} dòng. Vui lòng thu hẹp bộ lọc (khoa, ngành, lớp) rồi xuất lại",
+    invalidPercent: "Tỉ lệ phần trăm phải là số nguyên từ 0 đến 100",
     groupsTooLarge:
       "Phạm vi vượt quá {{max}} sinh viên. Vui lòng thu hẹp bộ lọc (khoa, ngành, lớp) rồi thử lại",
     exportSummarySheet: "Tổng hợp",
@@ -36,6 +37,7 @@ export const scoreGapMessages = {
     invalidWithin: "The point distance must be an integer from 0 to {{max}}",
     exportTooLarge:
       "The report exceeds {{max}} rows. Narrow the filters (faculty, major, class) and export again",
+    invalidPercent: "The percentage must be an integer from 0 to 100",
     groupsTooLarge:
       "The scope exceeds {{max}} students. Narrow the filters (faculty, major, class) and try again",
     exportSummarySheet: "Summary",
