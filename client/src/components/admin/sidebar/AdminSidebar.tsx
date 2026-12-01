@@ -118,7 +118,7 @@ export function AdminSidebar({
             width={612}
             height={338}
             priority
-            className={`h-auto object-contain transition-all ${collapsed ? "w-20" : "w-48"}`}
+            className={`h-auto object-contain transition-all ${collapsed ? "w-20" : "w-36"}`}
           />
         </Link>
         {!collapsed ? <LanguageSwitcher /> : null}
