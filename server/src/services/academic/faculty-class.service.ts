@@ -19,7 +19,7 @@ async function classAccess(userId: string) {
 export async function listFacultyClasses(
   userId: string,
   params: PaginationParams,
-  filters: { search?: string; majorId?: string },
+  filters: { search?: string; facultyId?: string; majorId?: string },
 ) {
   const access = await classAccess(userId);
   const where: Prisma.ClassWhereInput = {
@@ -32,6 +32,7 @@ export async function listFacultyClasses(
         }
       : {}),
     ...(filters.majorId ? { majorId: filters.majorId } : {}),
+    ...(filters.facultyId ? { AND: { major: { is: { facultyId: filters.facultyId } } } } : {}),
     ...(!access.manageAnyUnit ? { major: { is: { facultyId: access.facultyId! } } } : {}),
   };
   const [total, items] = await prisma.$transaction([

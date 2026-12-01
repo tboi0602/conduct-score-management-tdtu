@@ -69,7 +69,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
         </div>
       ) : null}
       <main className="flex h-dvh min-w-0 flex-col overflow-hidden pt-16 lg:col-start-2 lg:pt-0">
-        <div className="min-h-0 w-full flex-1 overflow-hidden">{children}</div>
+        <div className="relative min-h-0 w-full flex-1 overflow-hidden">{children}</div>
       </main>
     </div>
   );
