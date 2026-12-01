@@ -2,6 +2,7 @@ import type { Request, Response } from "express";
 
 import {
   parseGapFilters,
+  parseKpiTargetsBody,
   parseScopeFilters,
   parseSort,
   parseSummaryTarget,
@@ -9,11 +10,16 @@ import {
 import type { AuthContext } from "@middleware/auth.middleware";
 import {
   buildScoreGapWorkbook,
+  getFacultyKpi,
+  getKpiTargetsConfig,
   getScoreGapDemand,
   getScoreGapGroups,
   getScoreGapSummary,
   listScoreGaps,
+  resetFacultyKpiTargets,
+  setKpiTargets,
 } from "@modules/score-gap";
+import { uuidInput } from "@utils/crudValidation";
 import { parsePagination } from "@utils/pagination";
 
 const auth = (res: Response) => (res.locals.auth as AuthContext).sub;
@@ -44,6 +50,28 @@ export async function demand(req: Request, res: Response) {
 
 export async function groups(req: Request, res: Response) {
   res.json({ ok: true, data: await getScoreGapGroups(auth(res), parseGapFilters(req.query)) });
+}
+
+export async function facultyKpi(req: Request, res: Response) {
+  res.json({
+    ok: true,
+    data: await getFacultyKpi(auth(res), uuidInput(req.query.semesterId, "semesterId")),
+  });
+}
+
+export async function kpiTargets(_req: Request, res: Response) {
+  res.json({ ok: true, data: await getKpiTargetsConfig(auth(res)) });
+}
+
+export async function updateKpiTargets(req: Request, res: Response) {
+  const { facultyId, targets } = parseKpiTargetsBody(req.body);
+  await setKpiTargets(auth(res), facultyId, targets);
+  res.json({ ok: true, data: await getKpiTargetsConfig(auth(res)) });
+}
+
+export async function resetKpiTargets(req: Request, res: Response) {
+  await resetFacultyKpiTargets(auth(res), uuidInput(req.params.facultyId, "facultyId"));
+  res.json({ ok: true, data: await getKpiTargetsConfig(auth(res)) });
 }
 
 export async function exportReport(req: Request, res: Response) {
