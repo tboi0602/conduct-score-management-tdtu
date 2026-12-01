@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { X } from "lucide-react";
+import { Maximize2, Minimize2, X } from "lucide-react";
+import { Tooltip } from "@/components/ui/Tooltip";
+import { useAdminTranslations } from "@/hooks/layout/useAdminTranslations";
 
 export type DrawerMode = "view" | "create" | "edit";
 
@@ -18,6 +20,10 @@ export interface OpsDetailDrawerProps {
   children: ReactNode;
 }
 
+const TRANSITION_MS = 260;
+
+type DrawerContent = Pick<OpsDetailDrawerProps, "title" | "subtitle" | "footer" | "children">;
+
 export function OpsDetailDrawer({
   open,
   onClose,
@@ -29,8 +35,18 @@ export function OpsDetailDrawer({
   footer,
   children,
 }: OpsDetailDrawerProps) {
+  const { t } = useAdminTranslations();
   const [width, setWidth] = useState(defaultWidth);
+  const [expanded, setExpanded] = useState(false);
+  const [dragging, setDragging] = useState(false);
+  const [rendered, setRendered] = useState(open);
+  const [shown, setShown] = useState(false);
   const draggingRef = useRef(false);
+  const lastContent = useRef<DrawerContent>({ title, subtitle, footer, children });
+
+  // Keep the last open content so the panel still shows it while sliding out.
+  if (open) lastContent.current = { title, subtitle, footer, children };
+  const content = open ? { title, subtitle, footer, children } : lastContent.current;
 
   useEffect(() => {
     try {
@@ -45,6 +61,20 @@ export function OpsDetailDrawer({
       // Ignore storage errors.
     }
   }, [storageKey, minWidth]);
+
+  useEffect(() => {
+    if (open) {
+      setRendered(true);
+      const frame = window.requestAnimationFrame(() =>
+        window.requestAnimationFrame(() => setShown(true)),
+      );
+      return () => window.cancelAnimationFrame(frame);
+    }
+    setShown(false);
+    setExpanded(false);
+    const timer = window.setTimeout(() => setRendered(false), TRANSITION_MS);
+    return () => window.clearTimeout(timer);
+  }, [open]);
 
   useEffect(() => {
     if (!open) return;
@@ -65,6 +95,7 @@ export function OpsDetailDrawer({
     const onMouseUp = () => {
       if (!draggingRef.current) return;
       draggingRef.current = false;
+      setDragging(false);
       document.body.style.cursor = "";
       document.body.style.userSelect = "";
       try {
@@ -81,42 +112,72 @@ export function OpsDetailDrawer({
     };
   }, [minWidth, storageKey, width]);
 
-  if (!open) return null;
+  if (!rendered) return null;
+
+  const targetWidth = expanded ? "100%" : `min(${width}px, 55vw)`;
 
   return (
     <aside
-      style={{ width }}
-      className="relative flex h-full max-w-[55vw] shrink-0 animate-[opsSlideInRight_220ms_ease-out] flex-col border-l border-[#dce4ef] bg-white"
+      aria-hidden={!open}
+      style={{
+        width: shown ? targetWidth : 0,
+        transitionDuration: dragging ? "0ms" : `${TRANSITION_MS}ms`,
+      }}
+      className="relative h-full shrink-0 overflow-hidden border-l border-[#dce4ef] bg-white transition-[width] ease-[cubic-bezier(.22,1,.36,1)]"
     >
       <div
-        onMouseDown={() => {
-          draggingRef.current = true;
-          document.body.style.cursor = "col-resize";
-          document.body.style.userSelect = "none";
-        }}
-        className="group absolute bottom-0 left-0 top-0 flex w-2 cursor-col-resize items-center justify-center transition-colors hover:bg-[#154a9b]/10"
+        style={{ minWidth: expanded ? undefined : `min(${width}px, 55vw)` }}
+        className="relative flex h-full w-full flex-col"
       >
-        <span className="h-16 w-1 rounded-full bg-[#154273]/70 transition group-hover:bg-[#154273]" />
+        {expanded ? null : (
+          <div
+            onMouseDown={() => {
+              draggingRef.current = true;
+              setDragging(true);
+              document.body.style.cursor = "col-resize";
+              document.body.style.userSelect = "none";
+            }}
+            className="group absolute bottom-0 left-0 top-0 z-10 flex w-2 cursor-col-resize items-center justify-center transition-colors hover:bg-[#154a9b]/10"
+          >
+            <span className="h-16 w-1 rounded-full bg-[#154273]/70 transition group-hover:bg-[#154273]" />
+          </div>
+        )}
+        <header className="flex items-start justify-between gap-3 border-b border-[#e2e8f0] px-5 py-3.5">
+          <div className="min-w-0">
+            <h2 className="truncate text-base font-bold text-[#102a50]">{content.title}</h2>
+            {content.subtitle ? (
+              <p className="mt-0.5 truncate text-xs text-[#68788d]">{content.subtitle}</p>
+            ) : null}
+          </div>
+          <div className="flex shrink-0 items-center gap-1">
+            <Tooltip label={expanded ? t.collapsePanel : t.expandPanel} side="bottom">
+              <button
+                type="button"
+                aria-label={expanded ? t.collapsePanel : t.expandPanel}
+                aria-pressed={expanded}
+                onClick={() => setExpanded((current) => !current)}
+                className="rounded-lg p-1.5 text-[#68788d] transition hover:bg-[#f3f6fa] hover:text-[#102a50]"
+              >
+                {expanded ? <Minimize2 size={18} /> : <Maximize2 size={18} />}
+              </button>
+            </Tooltip>
+            <button
+              type="button"
+              aria-label={t.close}
+              onClick={onClose}
+              className="rounded-lg p-1.5 text-[#68788d] transition hover:bg-[#f3f6fa] hover:text-[#102a50]"
+            >
+              <X size={18} />
+            </button>
+          </div>
+        </header>
+        <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">{content.children}</div>
+        {content.footer ? (
+          <footer className="flex items-center justify-end gap-2 border-t border-[#e2e8f0] bg-[#f7f9fc] px-5 py-3">
+            {content.footer}
+          </footer>
+        ) : null}
       </div>
-      <header className="flex items-start justify-between gap-3 border-b border-[#e2e8f0] px-5 py-3.5">
-        <div className="min-w-0">
-          <h2 className="truncate text-base font-bold text-[#102a50]">{title}</h2>
-          {subtitle ? <p className="mt-0.5 truncate text-xs text-[#68788d]">{subtitle}</p> : null}
-        </div>
-        <button
-          type="button"
-          onClick={onClose}
-          className="rounded-lg p-1.5 text-[#68788d] transition hover:bg-[#f3f6fa] hover:text-[#102a50]"
-        >
-          <X size={18} />
-        </button>
-      </header>
-      <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">{children}</div>
-      {footer ? (
-        <footer className="flex items-center justify-end gap-2 border-t border-[#e2e8f0] bg-[#f7f9fc] px-5 py-3">
-          {footer}
-        </footer>
-      ) : null}
     </aside>
   );
 }

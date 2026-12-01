@@ -35,10 +35,10 @@ export function DateTime24hInput({
   const combined = date ? `${date}T${hour}:${minute}` : "";
 
   return (
-    <div className="space-y-1.5 text-sm font-semibold text-[#263b58]">
+    <div className="min-w-0 space-y-1.5 text-sm font-semibold text-[#263b58]">
       <span>{label}</span>
       <input type="hidden" name={name} value={combined} />
-      <div className="grid grid-cols-[1fr_72px_72px] gap-1.5">
+      <div className="grid grid-cols-[minmax(0,1fr)_72px_72px] gap-1.5">
         <Input
           type="date"
           required={required}

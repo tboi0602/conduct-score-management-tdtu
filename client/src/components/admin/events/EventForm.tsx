@@ -3,8 +3,9 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { CustomSelect } from "@/components/ui/CustomSelect";
-import { X } from "lucide-react";
+import { Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
+import { IconButton } from "@/components/ui/IconButton";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { DateTime24hInput } from "@/components/ui/DateTime24hInput";
 import { Input } from "@/components/ui/Input";
@@ -146,7 +147,7 @@ export function EventForm({
             <input type="hidden" name="description" value={description} />
             <RichTextEditor value={description} onChange={setDescription} disabled={saving} />
           </div>
-          <div className="space-y-3 rounded-2xl border border-[#d9e2ed] bg-[#f8fafc] p-4 text-sm font-semibold text-[#263b58]">
+          <div className="space-y-3 rounded-lg border border-[#d9e2ed] bg-[#f8fafc] p-4 text-sm font-semibold text-[#263b58]">
             <div className="flex items-center justify-between">
               <p>Hình ảnh sự kiện (Gallery)</p>
               <label className="cursor-pointer rounded-xl bg-[#edf4fc] px-3 py-1.5 text-xs font-bold text-[#154a9b] transition hover:bg-[#dce9f8]">
@@ -206,28 +207,29 @@ export function EventForm({
               <input key={idx} type="hidden" name="images" value={url} />
             ))}
             {images.length > 0 ? (
-              <div className="max-h-56 overflow-y-auto pr-1">
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="max-h-96 overflow-y-auto pr-1">
+                <div className="flex flex-wrap gap-3">
                   {images.map((url, idx) => (
                     <div
                       key={idx}
-                      className="group relative aspect-[4/3] overflow-hidden rounded-xl border border-[#d8e2ed] bg-white"
+                      className="group relative max-w-full shrink-0 overflow-hidden rounded-xl border border-[#d8e2ed] bg-white"
                     >
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img
                         src={url}
                         alt={`Gallery ${idx + 1}`}
-                        className="h-full w-full object-cover"
+                        className="block h-40 w-auto max-w-full object-contain"
                       />
-                      <Button
-                        type="button"
-                        variant="danger"
-                        size="sm"
-                        onClick={() => setImages((prev) => prev.filter((_, i) => i !== idx))}
-                        className="absolute right-1.5 top-1.5 h-6 w-6 rounded-full p-0 opacity-0 transition group-hover:opacity-100"
-                      >
-                        <X size={12} />
-                      </Button>
+                      <div className="absolute right-1.5 top-1.5 opacity-0 transition focus-within:opacity-100 group-hover:opacity-100">
+                        <IconButton
+                          label={t.delete}
+                          tone="danger"
+                          onClick={() => setImages((prev) => prev.filter((_, i) => i !== idx))}
+                          className="!h-7 !w-7"
+                        >
+                          <Trash2 size={13} />
+                        </IconButton>
+                      </div>
                     </div>
                   ))}
                 </div>
@@ -283,7 +285,7 @@ export function EventForm({
               />
             </div>
           </div>
-          <div className="grid gap-5 sm:grid-cols-2">
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,19rem),1fr))] gap-5">
             <DateTime24hInput
               label={t.timeStart}
               name="timeStart"
