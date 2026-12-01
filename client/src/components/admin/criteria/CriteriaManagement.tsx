@@ -1,143 +1,181 @@
 "use client";
 
 import { Pencil, Plus, RotateCw, Trash2 } from "lucide-react";
-import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
-import { ManagementTable } from "@/components/admin/ManagementTable";
-import { ManagementNotice } from "@/components/admin/ManagementFeedback";
-import { primaryButton } from "@/components/admin/management-styles";
-import { CriteriaForm } from "@/components/admin/criteria/CriteriaForm";
 import { CriteriaFilters } from "@/components/admin/criteria/CriteriaFilters";
+import { CriteriaForm } from "@/components/admin/criteria/CriteriaForm";
+import { Button } from "@/components/ui/Button";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { IconButton } from "@/components/ui/IconButton";
-import { Modal } from "@/components/ui/Modal";
-import { useAdminTranslations } from "@/hooks/layout/useAdminTranslations";
+import { SheetTable } from "@/components/ui/SheetTable";
+import { SheetToolbar } from "@/components/ui/SheetToolbar";
 import { useAdminAccess } from "@/hooks/auth/useAdminAccess";
 import { useCriteriaManagement } from "@/hooks/criteria/useCriteriaManagement";
+import { useColumns, type ColumnDef } from "@/hooks/ui/useColumns";
 import { criteriaTitleMessages } from "@/i18n";
-import { formatDate, managementError } from "@/lib/event-form";
+import { formatDate } from "@/lib/event-form";
+import type { Criteria } from "@/types/events";
 
 export function CriteriaManagement() {
   const state = useCriteriaManagement();
+  const { t, locale } = state;
   const { can } = useAdminAccess();
-  const { t, locale } = useAdminTranslations();
-  return (
-    <section>
-      <AdminPageHeader
-        eyebrow={t.activitiesEyebrow}
-        title={t.criteriaTitle}
-        description={t.criteriaDescription}
-        action={
-          <div className="flex items-center gap-3">
+  const canEdit = can("criteria.update");
+  const canDelete = can("criteria.delete");
+  const titleFor = (criterion: Criteria) =>
+    criteriaTitleMessages[criterion.id as keyof typeof criteriaTitleMessages]?.[locale] ??
+    criterion.title;
+  const definitions: ColumnDef<Criteria>[] = [
+    {
+      key: "title",
+      title: t.criteriaName,
+      minWidth: 230,
+      render: (criterion) => (
+        <span className="block max-w-96 whitespace-normal break-words font-semibold text-[#102a50]">
+          {titleFor(criterion)}
+        </span>
+      ),
+    },
+    {
+      key: "maxPoints",
+      title: t.maxPoints,
+      width: 125,
+      align: "center",
+      render: (criterion) => criterion.maxPoints,
+    },
+    {
+      key: "defaultPoints",
+      title: t.defaultPoints,
+      width: 125,
+      align: "center",
+      render: (criterion) => criterion.defaultPoints,
+    },
+    {
+      key: "createdAt",
+      title: t.createdAt,
+      width: 156,
+      render: (criterion) => formatDate(criterion.createdAt, locale),
+    },
+    {
+      key: "updatedAt",
+      title: t.updatedAt,
+      width: 156,
+      render: (criterion) => formatDate(criterion.updatedAt, locale),
+    },
+  ];
+  if (canEdit || canDelete) {
+    definitions.push({
+      key: "actions",
+      title: t.actions,
+      width: 100,
+      align: "right",
+      sticky: "right",
+      render: (criterion) => (
+        <div className="flex justify-end gap-1">
+          {canEdit ? (
             <IconButton
-              label={t.refreshData}
-              onClick={() => void state.reload()}
-              disabled={state.isFetching}
+              label={t.edit}
+              tone="brand"
+              onClick={(event) => {
+                event.stopPropagation();
+                state.openEdit(criterion);
+              }}
             >
-              <RotateCw size={17} />
+              <Pencil size={14} />
             </IconButton>
-            {can("criteria.create") ? (
-              <button type="button" onClick={state.openCreate} className={primaryButton}>
-                <Plus size={17} />
-                {t.addCriteria}
-              </button>
-            ) : null}
-          </div>
-        }
-      />
-      <ManagementNotice notice={state.notice} />
-      <CriteriaFilters
-        searchTerm={state.searchTerm}
-        onSearch={state.setSearchTerm}
-        onApply={state.applyFilters}
-        onClear={state.clearFilters}
-      />
-      <ManagementTable
-        headers={[
-          t.criteriaName,
-          t.maxPoints,
-          t.defaultPoints,
-          t.createdAt,
-          t.updatedAt,
-          t.actions,
-        ]}
-        loading={state.isLoading}
-        fetching={state.isFetching}
-        error={state.requestError}
-        count={state.items.length}
-        pagination={state.pagination}
-        onPageChange={state.setPage}
-        retry={() => void state.reload()}
-      >
-        {state.items.map((criterion) => (
-          <tr key={criterion.id} className="transition-colors hover:bg-[#f9fbfd]">
-            <td className="max-w-[320px] break-words px-5 py-4 font-semibold text-[#102a50]">
-              {criteriaTitleMessages[criterion.id as keyof typeof criteriaTitleMessages]?.[
-                locale
-              ] ?? criterion.title}
-            </td>
-            <td className="px-5 py-4 font-semibold tabular-nums text-[#154a9b]">
-              {criterion.maxPoints}
-            </td>
-            <td className="px-5 py-4 font-semibold tabular-nums text-[#52647d]">
-              {criterion.defaultPoints}
-            </td>
-            <td className="whitespace-nowrap px-5 py-4 text-[#52647d]">
-              {formatDate(criterion.createdAt, locale)}
-            </td>
-            <td className="whitespace-nowrap px-5 py-4 text-[#52647d]">
-              {formatDate(criterion.updatedAt, locale)}
-            </td>
-            <td className="px-5 py-4">
-              <div className="flex justify-end gap-2">
-                {can("criteria.update") ? (
-                  <IconButton label={t.edit} tone="brand" onClick={() => state.openEdit(criterion)}>
-                    <Pencil size={16} />
-                  </IconButton>
-                ) : null}
-                {can("criteria.delete") ? (
-                  <IconButton
-                    label={t.delete}
-                    tone="danger"
-                    onClick={() => state.openDelete(criterion)}
-                  >
-                    <Trash2 size={16} />
-                  </IconButton>
-                ) : null}
-              </div>
-            </td>
-          </tr>
-        ))}
-      </ManagementTable>
-      <Modal
-        open={state.isModalOpen}
-        onClose={state.closeModal}
-        title={state.editing ? t.editCriteria : t.addCriteria}
-        size="md"
-      >
-        <CriteriaForm
-          key={state.editing?.id ?? "new"}
-          criterion={state.editing}
-          saving={state.isSaving}
-          error={state.actionError}
-          onSubmit={state.submit}
-          onCancel={state.closeModal}
+          ) : null}
+          {canDelete ? (
+            <IconButton
+              label={t.delete}
+              tone="danger"
+              onClick={(event) => {
+                event.stopPropagation();
+                state.openDelete(criterion);
+              }}
+            >
+              <Trash2 size={14} />
+            </IconButton>
+          ) : null}
+        </div>
+      ),
+    });
+  }
+  const { visibleColumns, allColumns, hiddenKeys, toggleColumn } = useColumns(
+    definitions,
+    "sheet.columns.criteria",
+  );
+  const { minPoints, maxPoints } = state.filters;
+  const activeFilters = [
+    ...(minPoints ? [{ key: "minPoints", label: `${t.minPoints} ${minPoints}` }] : []),
+    ...(maxPoints ? [{ key: "maxPoints", label: `${t.maxPointsFilter} ${maxPoints}` }] : []),
+  ];
+
+  return (
+    <section
+      aria-label={t.criteriaTitle}
+      className="absolute inset-0 flex min-h-0 min-w-0 overflow-hidden"
+    >
+      <div className="min-h-0 min-w-0 flex-1 overflow-hidden">
+        <SheetTable
+          columns={visibleColumns}
+          data={state.items}
+          rowKey={(criterion) => criterion.id}
+          isLoading={state.isLoading}
+          error={state.listError}
+          onRetry={() => void state.reload()}
+          pagination={state.pagination}
+          onPageChange={state.setPage}
+          toolbar={
+            <>
+              <SheetToolbar
+                search={state.searchTerm}
+                onSearchChange={state.setSearchTerm}
+                searchPlaceholder={t.criteriaSearch}
+                filters={<CriteriaFilters state={state} />}
+                activeFilters={activeFilters}
+                onClearFilters={state.clearFilters}
+                columns={allColumns}
+                hiddenColumnKeys={hiddenKeys}
+                onToggleColumn={toggleColumn}
+                actions={
+                  <>
+                    <IconButton
+                      label={t.refreshData}
+                      onClick={() => void state.reload()}
+                      disabled={state.isFetching}
+                    >
+                      <RotateCw size={14} />
+                    </IconButton>
+                    {can("criteria.create") ? (
+                      <Button size="sm" onClick={state.openCreate}>
+                        <Plus size={14} />
+                        {t.addCriteria}
+                      </Button>
+                    ) : null}
+                  </>
+                }
+              />
+              {state.searchTerm.trim().length > 0 && state.searchTerm.trim().length < 3 ? (
+                <p className="bg-[#f7f9fc] px-3 pb-2 text-xs text-[#66758a]">{t.searchHint}</p>
+              ) : null}
+              {state.invalidRange ? (
+                <p role="alert" className="bg-[#fff1f2] px-3 py-2 text-xs text-[#b72e3f]">
+                  {t.invalidRange}
+                </p>
+              ) : null}
+            </>
+          }
         />
-      </Modal>
+      </div>
+      <CriteriaForm state={state} />
       <ConfirmDialog
         open={Boolean(state.deleting)}
         onClose={state.closeDelete}
-        onConfirm={state.confirmDelete}
+        onConfirm={() => void state.confirmDelete()}
         title={t.confirmDeleteCriteria}
-        subject={
-          state.deleting
-            ? (criteriaTitleMessages[state.deleting.id as keyof typeof criteriaTitleMessages]?.[
-                locale
-              ] ?? state.deleting.title)
-            : ""
-        }
+        subject={state.deleting ? titleFor(state.deleting) : ""}
         description={t.criteriaDeleteWarning}
         pending={state.isDeleting}
-        error={state.actionError ? managementError(state.actionError, t, t.deleteError) : null}
+        error={state.deleting ? state.actionError : null}
       />
     </section>
   );

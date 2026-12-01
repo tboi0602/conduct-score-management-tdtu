@@ -150,6 +150,7 @@ const vi = {
   sessionExpired: "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.",
   invalidFields: "Vui lòng kiểm tra các trường bắt buộc, định dạng và độ dài.",
   invalidPoints: "Điểm phải là số nguyên không âm.",
+  defaultPointsExceedMax: "Điểm mặc định không được vượt quá điểm tối đa.",
   invalidTime: "Thời gian kết thúc phải sau thời gian bắt đầu.",
   invalidRegistrationTime: "Thời gian đóng đăng ký phải sau thời gian mở đăng ký.",
   invalidGoogleFormUrl:
@@ -333,6 +334,7 @@ const en = {
   sessionExpired: "Your session has expired. Please sign in again.",
   invalidFields: "Check required fields, formats, and lengths.",
   invalidPoints: "Points must be non-negative integers.",
+  defaultPointsExceedMax: "Default points must not exceed maximum points.",
   invalidTime: "The end time must be after the start time.",
   invalidRegistrationTime: "Registration must close after it opens.",
   invalidGoogleFormUrl:
