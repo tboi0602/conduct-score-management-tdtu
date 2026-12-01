@@ -2,89 +2,88 @@
 
 import { useState, type FormEvent } from "react";
 import { CustomSelect } from "@/components/ui/CustomSelect";
-import { ManagementError } from "@/components/admin/ManagementFeedback";
-import { inputClass, primaryButton, secondaryButton } from "@/components/admin/management-styles";
+import { Input } from "@/components/ui/Input";
 import { useAdminTranslations } from "@/hooks/layout/useAdminTranslations";
-import type { Semester, SemesterType } from "@/types/events";
+import { SEMESTER_TYPES } from "@/hooks/semesters/useSemesterManagement";
+import type { Semester } from "@/types/events";
 
 export function SemesterForm({
+  id,
   semester,
   saving,
   error,
   onSubmit,
-  onCancel,
 }: {
+  id: string;
   semester: Semester | null;
   saving: boolean;
-  error: unknown;
+  error: string | null;
   onSubmit: (event: FormEvent<HTMLFormElement>) => void;
-  onCancel: () => void;
 }) {
   const { t } = useAdminTranslations();
-  const [type, setType] = useState<SemesterType>(semester?.type ?? "HK1");
+  const [type, setType] = useState<string>(semester?.type ?? "HK1");
   return (
-    <form onSubmit={onSubmit} className="space-y-5">
-      <fieldset disabled={saving} className="space-y-5">
-        <label className="block text-sm font-semibold text-[#263b58]">
-          {t.year}
-          <input
-            name="year"
-            type="number"
-            min={2000}
-            max={2100}
-            step={1}
-            required
-            autoFocus
-            defaultValue={semester?.year ?? new Date().getFullYear()}
-            className={inputClass}
-          />
-        </label>
-        <div className="space-y-2 text-sm font-semibold text-[#263b58]">
+    <form
+      id={id}
+      onSubmit={(event) => {
+        if (!type) {
+          event.preventDefault();
+          return;
+        }
+        onSubmit(event);
+      }}
+      className="space-y-4"
+    >
+      <fieldset disabled={saving} className="space-y-4">
+        <Input
+          label={t.year}
+          name="year"
+          type="number"
+          min={2000}
+          max={2100}
+          step={1}
+          required
+          defaultValue={semester?.year ?? new Date().getFullYear()}
+        />
+        <div className="space-y-1.5 text-sm font-semibold text-[#263b58]">
           <p>{t.semesterType}</p>
           <CustomSelect
             name="type"
             value={type}
-            onChange={(value) => setType(value as SemesterType)}
+            onChange={setType}
             placeholder={t.selectSemesterType}
             ariaLabel={t.semesterType}
-            options={(["HK1", "HK2", "HK3"] as const).map((value) => ({
-              value,
-              label: t[value],
-            }))}
+            options={SEMESTER_TYPES.map((value) => ({ value, label: t[value] }))}
+            disabled={saving}
           />
+          {!type ? (
+            <p role="alert" className="text-xs text-[#b72e3f]">
+              {t.selectSemesterType}
+            </p>
+          ) : null}
         </div>
         <div className="grid gap-4 sm:grid-cols-2">
-          <label className="text-sm font-semibold text-[#263b58]">
-            {t.startDate}
-            <input
-              name="startDate"
-              type="date"
-              required
-              defaultValue={semester?.startDate?.slice(0, 10) ?? ""}
-              className={inputClass}
-            />
-          </label>
-          <label className="text-sm font-semibold text-[#263b58]">
-            {t.endDate}
-            <input
-              name="endDate"
-              type="date"
-              required
-              defaultValue={semester?.endDate?.slice(0, 10) ?? ""}
-              className={inputClass}
-            />
-          </label>
+          <Input
+            label={t.startDate}
+            name="startDate"
+            type="date"
+            required
+            defaultValue={semester?.startDate?.slice(0, 10) ?? ""}
+          />
+          <Input
+            label={t.endDate}
+            name="endDate"
+            type="date"
+            required
+            defaultValue={semester?.endDate?.slice(0, 10) ?? ""}
+          />
         </div>
       </fieldset>
-      <ManagementError error={error} fallback={t.saveError} />
-      <div className="flex justify-end gap-3 border-t border-[#e6ebf2] pt-5">
-        <button type="button" onClick={onCancel} disabled={saving} className={secondaryButton}>
-          {t.cancel}
-        </button>
-        <button type="submit" disabled={saving} className={primaryButton}>
-          {saving ? t.saving : t.save}
-        </button>
-      </div>
+      {error ? (
+        <p role="alert" className="rounded-lg bg-[#fff1f2] px-3 py-2 text-sm text-[#b72e3f]">
+          {error}
+        </p>
+      ) : null}
     </form>
   );
 }

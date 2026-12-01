@@ -1,198 +1,233 @@
 "use client";
 
 import { Pencil, Plus, RotateCw, Trash2 } from "lucide-react";
-import { useState } from "react";
-import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
 import { BulkActionBar } from "@/components/admin/BulkActionBar";
-import { ManagementNotice } from "@/components/admin/ManagementFeedback";
-import { ManagementTable } from "@/components/admin/ManagementTable";
-import { SelectionCheckbox } from "@/components/admin/SelectionCheckbox";
-import { primaryButton } from "@/components/admin/management-styles";
 import { SemesterFilters } from "@/components/admin/semesters/SemesterFilters";
 import { SemesterForm } from "@/components/admin/semesters/SemesterForm";
+import { Button } from "@/components/ui/Button";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { IconButton } from "@/components/ui/IconButton";
-import { Modal } from "@/components/ui/Modal";
-import { useAdminAccess } from "@/hooks/auth/useAdminAccess";
-import { useAdminTranslations } from "@/hooks/layout/useAdminTranslations";
+import { OpsDetailDrawer } from "@/components/ui/OpsDetailDrawer";
+import { SheetTable } from "@/components/ui/SheetTable";
+import { SheetToolbar } from "@/components/ui/SheetToolbar";
 import { useSemesterManagement } from "@/hooks/semesters/useSemesterManagement";
-import { usePageSelection } from "@/hooks/shared/usePageSelection";
-import { formatDate, managementError } from "@/lib/event-form";
+import { useColumns, type ColumnDef } from "@/hooks/ui/useColumns";
+import { formatDate } from "@/lib/event-form";
+import type { Semester } from "@/types/events";
+
+const formId = "semester-form";
 
 export function SemestersManagement() {
   const state = useSemesterManagement();
-  const { can } = useAdminAccess();
-  const { t, locale } = useAdminTranslations();
-  const canDelete = can("semester.delete");
-  const selection = usePageSelection(canDelete ? state.items.map((item) => item.id) : []);
-  const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
-  const confirmBulkDelete = async () => {
-    try {
-      const itemCount = state.items.length;
-      const response = await state.bulkDelete.mutateAsync(selection.selectedIds);
-      if (
-        response.data.succeededIds.length >= itemCount &&
-        !state.pagination.hasNextPage &&
-        state.page > 1
-      ) {
-        state.setPage(state.page - 1);
-      }
-      selection.clear();
-      setBulkDeleteOpen(false);
-    } catch {
-      // The shared mutation reports a localized error and keeps the dialog open.
-    }
-  };
-  return (
-    <section>
-      <AdminPageHeader
-        eyebrow={t.activitiesEyebrow}
-        title={t.semesterTitle}
-        description={t.semesterDescription}
-        action={
-          <div className="flex items-center gap-3">
+  const { t, locale, selection } = state;
+  const semesterLabel = (semester: Semester) => `${t[semester.type]} · ${semester.year}`;
+  const definitions: ColumnDef<Semester>[] = [
+    { key: "year", title: t.year, width: 100, render: (semester) => semester.year },
+    {
+      key: "type",
+      title: t.semesterType,
+      width: 135,
+      render: (semester) => t[semester.type],
+    },
+    ...(["startDate", "endDate"] as const).map((key) => ({
+      key,
+      title: t[key],
+      width: 150,
+      render: (semester: Semester) => semester[key].slice(0, 10),
+    })),
+    {
+      key: "linkedData",
+      title: t.linkedData,
+      minWidth: 220,
+      render: (semester) => (
+        <>
+          {semester._count?.events ?? 0} {t.events.toLowerCase()} ·{" "}
+          {semester._count?.conductScores ?? 0} {t.trainingPointRecords}
+        </>
+      ),
+    },
+    {
+      key: "createdAt",
+      title: t.createdAt,
+      width: 160,
+      render: (semester) => (semester.createdAt ? formatDate(semester.createdAt, locale) : "—"),
+    },
+  ];
+
+  if (state.canEdit || state.canDelete) {
+    definitions.push({
+      key: "actions",
+      title: t.actions,
+      width: 96,
+      align: "right",
+      sticky: "right",
+      render: (semester) => (
+        <div className="flex justify-end gap-1">
+          {state.canEdit ? (
             <IconButton
-              label={t.refreshData}
-              onClick={() => void state.reload()}
-              disabled={state.isFetching}
+              label={t.edit}
+              tone="brand"
+              onClick={(event) => {
+                event.stopPropagation();
+                state.openEdit(semester);
+              }}
             >
-              <RotateCw size={17} />
+              <Pencil size={14} />
             </IconButton>
-            {can("semester.create") ? (
-              <button type="button" onClick={state.openCreate} className={primaryButton}>
-                <Plus size={17} /> {t.addSemester}
-              </button>
-            ) : null}
-          </div>
-        }
-      />
-      <ManagementNotice notice={state.notice} />
-      <SemesterFilters onApply={state.applyFilters} onClear={state.clearFilters} />
-      <BulkActionBar count={selection.selectedIds.length} onClear={selection.clear}>
-        <button
-          type="button"
-          onClick={() => setBulkDeleteOpen(true)}
-          className="inline-flex items-center gap-2 rounded-xl bg-[#bd3343] px-4 py-2 text-sm font-bold text-white hover:bg-[#a72a38]"
-        >
-          <Trash2 size={16} /> {t.deleteSelected}
-        </button>
-      </BulkActionBar>
-      <ManagementTable
-        headers={[
-          t.year,
-          t.semesterType,
-          t.startDate,
-          t.endDate,
-          t.linkedData,
-          t.createdAt,
-          t.actions,
-        ]}
-        leadingHeader={
-          canDelete ? (
-            <SelectionCheckbox
-              checked={selection.allSelected}
-              indeterminate={selection.someSelected}
-              onChange={selection.toggleAll}
-              label={t.selectAllPage}
-            />
-          ) : undefined
-        }
-        leadingCell={
-          canDelete
-            ? (index) => {
-                const semester = state.items[index];
-                return (
-                  <td key="selection" className="w-12 px-3 py-4 text-center">
-                    <SelectionCheckbox
-                      checked={selection.selectedSet.has(semester.id)}
-                      onChange={() => selection.toggle(semester.id)}
-                      label={`${t.selectRow}: ${t[semester.type]} ${semester.year}`}
-                    />
-                  </td>
-                );
-              }
-            : undefined
-        }
-        loading={state.isLoading}
-        fetching={state.isFetching}
-        error={state.requestError}
-        count={state.items.length}
-        pagination={state.pagination}
-        onPageChange={state.setPage}
-        retry={() => void state.reload()}
-      >
-        {state.items.map((semester) => (
-          <tr key={semester.id} className="transition-colors hover:bg-[#f9fbfd]">
-            <td className="px-5 py-4 font-semibold text-[#102a50]">{semester.year}</td>
-            <td className="px-5 py-4 font-semibold text-[#154a9b]">{t[semester.type]}</td>
-            <td className="whitespace-nowrap px-5 py-4 text-[#52647d]">
-              {semester.startDate.slice(0, 10)}
-            </td>
-            <td className="whitespace-nowrap px-5 py-4 text-[#52647d]">
-              {semester.endDate.slice(0, 10)}
-            </td>
-            <td className="px-5 py-4 text-[#52647d]">
-              {semester._count?.events ?? 0} {t.events.toLowerCase()} ·{" "}
-              {semester._count?.conductScores ?? 0} {t.trainingPointRecords}
-            </td>
-            <td className="whitespace-nowrap px-5 py-4 text-[#52647d]">
-              {semester.createdAt ? formatDate(semester.createdAt, locale) : "—"}
-            </td>
-            <td className="px-5 py-4">
-              <div className="flex justify-end gap-2">
-                {can("semester.update") ? (
-                  <IconButton label={t.edit} tone="brand" onClick={() => state.openEdit(semester)}>
-                    <Pencil size={16} />
-                  </IconButton>
-                ) : null}
-                {can("semester.delete") ? (
-                  <IconButton
-                    label={t.delete}
-                    tone="danger"
-                    onClick={() => state.openDelete(semester)}
+          ) : null}
+          {state.canDelete ? (
+            <IconButton
+              label={t.delete}
+              tone="danger"
+              onClick={(event) => {
+                event.stopPropagation();
+                state.openDelete(semester);
+              }}
+            >
+              <Trash2 size={14} />
+            </IconButton>
+          ) : null}
+        </div>
+      ),
+    });
+  }
+  const { visibleColumns, allColumns, hiddenKeys, toggleColumn } = useColumns(
+    definitions,
+    "sheet.columns.semesters",
+  );
+
+  const { year, type } = state.filters;
+  const activeFilters = [
+    ...(year ? [{ key: "year", label: `${t.year} ${year}` }] : []),
+    ...(type ? [{ key: "type", label: t[type] }] : []),
+  ];
+
+  return (
+    <section
+      aria-label={t.semesterTitle}
+      className="relative flex h-full w-full min-w-0 overflow-hidden"
+    >
+      <div className="min-h-0 min-w-0 flex-1 overflow-hidden">
+        <SheetTable
+          columns={visibleColumns}
+          data={state.items}
+          rowKey={(semester) => semester.id}
+          isLoading={state.isLoading || state.isFetching}
+          error={state.listError}
+          onRetry={() => void state.reload()}
+          pagination={state.pagination}
+          onPageChange={state.setPage}
+          rowSelection={
+            state.canDelete
+              ? {
+                  selectedIds: selection.selectedSet,
+                  isAllSelected: selection.allSelected,
+                  onToggleRow: (id) => {
+                    if (!state.isFetching) selection.toggle(id);
+                  },
+                  onToggleAll: () => {
+                    if (!state.isFetching) selection.toggleAll();
+                  },
+                  selectAllLabel: t.selectAllPage,
+                  selectRowLabel: (id) => {
+                    const semester = state.items.find((item) => item.id === id);
+                    return semester ? `${t.selectRow} · ${semesterLabel(semester)}` : t.selectRow;
+                  },
+                }
+              : undefined
+          }
+          toolbar={
+            <>
+              <SheetToolbar
+                activeFilters={activeFilters}
+                onClearFilters={state.clearFilters}
+                columns={allColumns}
+                hiddenColumnKeys={hiddenKeys}
+                onToggleColumn={toggleColumn}
+                actions={
+                  <>
+                    <IconButton
+                      label={t.refreshData}
+                      onClick={() => void state.reload()}
+                      disabled={state.isFetching}
+                    >
+                      <RotateCw size={14} />
+                    </IconButton>
+                    {state.canCreate ? (
+                      <Button size="sm" onClick={state.openCreate}>
+                        <Plus size={14} />
+                        {t.addSemester}
+                      </Button>
+                    ) : null}
+                  </>
+                }
+              />
+              <SemesterFilters state={state} />
+              {state.canDelete ? (
+                <BulkActionBar count={selection.selectedIds.length} onClear={selection.clear}>
+                  <Button
+                    size="sm"
+                    variant="danger"
+                    onClick={state.openBulkDelete}
+                    disabled={state.isFetching}
                   >
-                    <Trash2 size={16} />
-                  </IconButton>
-                ) : null}
-              </div>
-            </td>
-          </tr>
-        ))}
-      </ManagementTable>
-      <Modal
+                    <Trash2 size={14} />
+                    {t.deleteSelected}
+                  </Button>
+                </BulkActionBar>
+              ) : null}
+            </>
+          }
+        />
+      </div>
+      <OpsDetailDrawer
         open={state.isModalOpen}
         onClose={state.closeModal}
         title={state.editing ? t.editSemester : t.addSemester}
-        size="md"
+        storageKey="ops.drawer.width.semesters"
+        fullWidthOnMobile
+        footer={
+          <>
+            <Button variant="secondary" disabled={state.isSaving} onClick={state.closeModal}>
+              {t.cancel}
+            </Button>
+            <Button type="submit" form={formId} loading={state.isSaving}>
+              {t.save}
+            </Button>
+          </>
+        }
       >
-        <SemesterForm
-          key={state.editing?.id ?? "new"}
-          semester={state.editing}
-          saving={state.isSaving}
-          error={state.actionError}
-          onSubmit={state.submit}
-          onCancel={state.closeModal}
-        />
-      </Modal>
+        {state.isModalOpen ? (
+          <SemesterForm
+            key={state.editing?.id ?? "new"}
+            id={formId}
+            semester={state.editing}
+            saving={state.isSaving}
+            error={state.actionError}
+            onSubmit={state.submit}
+          />
+        ) : null}
+      </OpsDetailDrawer>
       <ConfirmDialog
         open={Boolean(state.deleting)}
         onClose={state.closeDelete}
-        onConfirm={state.confirmDelete}
+        onConfirm={() => void state.confirmDelete()}
         title={t.confirmDeleteSemester}
-        subject={state.deleting ? `${t[state.deleting.type]} - ${state.deleting.year}` : ""}
+        subject={state.deleting ? semesterLabel(state.deleting) : ""}
         description={t.semesterDeleteWarning}
         pending={state.isDeleting}
-        error={state.actionError ? managementError(state.actionError, t, t.deleteError) : null}
+        error={state.deleting ? state.actionError : null}
       />
       <ConfirmDialog
-        open={bulkDeleteOpen}
-        onClose={() => setBulkDeleteOpen(false)}
-        onConfirm={() => void confirmBulkDelete()}
+        open={state.bulkIds.length > 0}
+        onClose={state.closeBulkDelete}
+        onConfirm={() => void state.confirmBulkDelete()}
         title={t.confirmDeleteSelected}
-        subject={t.selectedCount.replace("{count}", String(selection.selectedIds.length))}
+        subject={t.selectedCount.replace("{count}", String(state.bulkIds.length))}
         description={t.confirmDeleteSelectedDescription}
-        pending={state.bulkDelete.isPending}
+        pending={state.bulkPending}
         confirmLabel={t.deleteSelected}
+        error={state.bulkError}
       />
     </section>
   );
