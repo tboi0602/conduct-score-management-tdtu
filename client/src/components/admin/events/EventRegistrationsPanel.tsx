@@ -35,6 +35,7 @@ function PanelContent({ event, onClose }: { event: ManagedEvent; onClose: () => 
   const quota = `${event.registeredCount}${
     event.capacity === null ? ` · ${t.unlimited}` : `/${event.capacity}`
   }`;
+  const eventEnded = new Date(event.timeEnd).getTime() < Date.now();
   const overCapacity = event.capacity !== null && event.registeredCount > event.capacity;
   const error = state.registrations.error
     ? extractServerErrorMessage(state.registrations.error, t.loadError)
@@ -79,37 +80,36 @@ function PanelContent({ event, onClose }: { event: ManagedEvent; onClose: () => 
                       onChange={state.updateStatus}
                       ariaLabel={t.registrationStatus}
                       placeholder={t.allRegistrationStatuses}
-                      options={[
-                        { value: "", label: t.allRegistrationStatuses },
-                        ...STATUSES.map((value) => ({ value, label: t[value] })),
-                      ]}
+                      options={[...STATUSES.map((value) => ({ value, label: t[value] }))]}
                     />
                   </div>
                 }
                 actions={
-                  <div className="w-72">
-                    <SearchableCombobox
-                      selected={null}
-                      search={state.studentTerm}
-                      onSearchChange={state.setStudentTerm}
-                      onSelect={(option) => {
-                        if (option) void state.add(option.value);
-                      }}
-                      options={(state.students.data?.data ?? []).map((student) => ({
-                        value: student.id,
-                        label: `${student.studentCode} · ${student.user.name}`,
-                      }))}
-                      placeholder={t.selectStudent}
-                      ariaLabel={t.selectStudent}
-                      clearLabel={t.clearFilter}
-                      retryLabel={t.retry}
-                      loadingLabel={t.loading}
-                      emptyMessage={t.noOptions}
-                      minimumCharactersMessage={t.registrationSearch}
-                      loading={state.students.isFetching || state.isMutating}
-                      disabled={state.isMutating}
-                    />
-                  </div>
+                  eventEnded ? null : (
+                    <div className="w-72">
+                      <SearchableCombobox
+                        selected={null}
+                        search={state.studentTerm}
+                        onSearchChange={state.setStudentTerm}
+                        onSelect={(option) => {
+                          if (option) void state.add(option.value);
+                        }}
+                        options={(state.students.data?.data ?? []).map((student) => ({
+                          value: student.id,
+                          label: `${student.studentCode} · ${student.user.name}`,
+                        }))}
+                        placeholder={t.selectStudent}
+                        ariaLabel={t.selectStudent}
+                        clearLabel={t.clearFilter}
+                        retryLabel={t.retry}
+                        loadingLabel={t.loading}
+                        emptyMessage={t.noOptions}
+                        minimumCharactersMessage={t.registrationSearch}
+                        loading={state.students.isFetching || state.isMutating}
+                        disabled={state.isMutating}
+                      />
+                    </div>
+                  )
                 }
               />
             }

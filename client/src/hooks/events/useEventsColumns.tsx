@@ -3,6 +3,7 @@
 import { useMemo } from "react";
 import { Pencil, Trash2 } from "lucide-react";
 import { IconButton } from "@/components/ui/IconButton";
+import { StatusTag } from "@/components/ui/StatusTag";
 import { useAdminAccess } from "@/hooks/auth/useAdminAccess";
 import { useAdminTranslations } from "@/hooks/layout/useAdminTranslations";
 import { useColumns, type ColumnDef } from "@/hooks/ui/useColumns";
@@ -78,13 +79,9 @@ export function useEventsColumns({
         const now = Date.now();
         const start = new Date(event.timeStart).getTime();
         const end = new Date(event.timeEnd).getTime();
-        if (now < start) {
-          return <span className="text-xs font-bold text-amber-700">{t.UPCOMING}</span>;
-        }
-        if (now <= end) {
-          return <span className="text-xs font-bold text-[#154a9b]">{t.ONGOING}</span>;
-        }
-        return <span className="text-xs font-bold text-emerald-700">{t.COMPLETED}</span>;
+        if (now < start) return <StatusTag tone="warning">{t.UPCOMING}</StatusTag>;
+        if (now <= end) return <StatusTag tone="info">{t.ONGOING}</StatusTag>;
+        return <StatusTag tone="success">{t.COMPLETED}</StatusTag>;
       },
     },
     {
