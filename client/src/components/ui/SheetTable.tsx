@@ -5,7 +5,6 @@ import { AlertTriangle, ArrowDown, ArrowUp, ArrowUpDown } from "lucide-react";
 import { SelectionCheckbox } from "@/components/admin/SelectionCheckbox";
 import { EmptyTable, TableSkeleton } from "@/components/admin/TableState";
 import { Button } from "@/components/ui/Button";
-import { SheetTableFilterButton } from "@/components/ui/sheet-table/SheetTableFilterButton";
 import { SheetTablePagination } from "@/components/ui/sheet-table/SheetTablePagination";
 import { useAdminTranslations } from "@/hooks/layout/useAdminTranslations";
 import type { ColumnAlign, ColumnDef, HeaderWeight } from "@/hooks/ui/useColumns";
@@ -87,17 +86,17 @@ export function SheetTable<T>({
         onMouseLeave={() => {
           hoveredRef.current = false;
         }}
-        className="min-h-0 flex-1 overflow-auto border-t border-[#e2e8f0]"
+        className="min-h-0 flex-1 overflow-auto border-t border-slate-200/80"
       >
         <table
           ref={tableRef}
           style={{ zoom }}
-          className="w-full select-none border-collapse text-left text-[13px]"
+          className="w-full select-none border-separate border-spacing-0 text-left text-[13px]"
         >
-          <thead className="sticky top-0 z-[5] bg-[#f7f9fc] text-[11px] uppercase tracking-[.06em] text-[#52647d] shadow-[inset_0_-1px_0_#d8e2ee]">
+          <thead className="sticky top-0 z-[5] bg-white text-[12px] text-slate-700 shadow-[0_1px_0_0_#cbd5e1]">
             <tr>
               {rowSelection ? (
-                <th className="w-10 border-r border-[#e2e8f0] px-2.5 py-1.5 text-center">
+                <th className="w-10 px-3 py-3 text-center">
                   <SelectionCheckbox
                     checked={rowSelection.isAllSelected}
                     indeterminate={
@@ -108,7 +107,7 @@ export function SheetTable<T>({
                   />
                 </th>
               ) : null}
-              <th className="w-12 border-r border-[#e2e8f0] px-2.5 py-1.5 text-center font-bold">
+              <th className="w-12 px-3 py-3 text-center font-bold text-slate-700">
                 #
               </th>
               {columns.map((col) => {
@@ -117,15 +116,15 @@ export function SheetTable<T>({
                 const isSorted = sortBy === col.key;
                 const stickyCls =
                   col.sticky === "left"
-                    ? "md:sticky md:left-0 md:z-[1] md:bg-[#f7f9fc] md:shadow-[inset_-1px_0_0_#e2e8f0,inset_0_-1px_0_#d8e2ee]"
+                    ? "md:sticky md:left-0 md:z-[1] md:bg-white md:shadow-[3px_0_5px_-4px_rgba(15,23,42,0.12)]"
                     : col.sticky === "right"
-                      ? "sticky right-0 z-10 bg-[#f7f9fc] shadow-[inset_1px_0_0_#e2e8f0,inset_0_-1px_0_#d8e2ee]"
+                      ? "sticky right-0 z-10 bg-white shadow-[-3px_0_5px_-4px_rgba(15,23,42,0.12)]"
                       : "";
                 return (
                   <th
                     key={col.key}
                     style={{ width: col.width, minWidth: col.minWidth }}
-                    className={`group whitespace-nowrap border-r border-[#e2e8f0] px-2.5 py-1.5 last:border-r-0 ${align} ${weight} ${stickyCls}`}
+                    className={`group whitespace-nowrap px-3 py-3 ${align} ${weight} ${stickyCls}`}
                   >
                     <div
                       className={`inline-flex items-center gap-1 ${
@@ -140,7 +139,7 @@ export function SheetTable<T>({
                         <button
                           type="button"
                           onClick={() => onSort(col.key)}
-                          className="inline-flex items-center gap-1 hover:text-[#154a9b]"
+                          className="inline-flex items-center gap-1 hover:text-slate-900"
                         >
                           {col.title}
                           {isSorted ? (
@@ -156,9 +155,6 @@ export function SheetTable<T>({
                       ) : (
                         <span>{col.title}</span>
                       )}
-                      {col.filter ? (
-                        <SheetTableFilterButton filter={col.filter} clearLabel={t.clearFilter} />
-                      ) : null}
                     </div>
                   </th>
                 );
@@ -168,18 +164,18 @@ export function SheetTable<T>({
           {isLoading ? (
             <TableSkeleton columns={columns.length + 1 + (rowSelection ? 1 : 0)} />
           ) : (
-            <tbody className="divide-y divide-[#e2e8f0]">
+            <tbody>
               {data.map((row, index) => {
                 const id = rowKey(row);
                 return (
                   <tr
                     key={id}
                     onDoubleClick={onRowClick ? () => onRowClick(row) : undefined}
-                    className="border-b border-[#e2e8f0] even:bg-[#f8fafc] transition-colors hover:bg-[#edf4fc]/70"
+                    className="group/row transition-colors hover:bg-slate-50 [&>td]:border-b [&>td]:border-slate-100 hover:[&>td:first-child]:shadow-[inset_3px_0_0_0_#0f766e]"
                   >
                     {rowSelection ? (
                       <td
-                        className="w-10 border-r border-[#e2e8f0] px-2.5 py-1.5 text-center"
+                        className="w-10 px-3 py-2.5 text-center"
                         onClick={(e) => e.stopPropagation()}
                       >
                         <SelectionCheckbox
@@ -191,7 +187,7 @@ export function SheetTable<T>({
                         />
                       </td>
                     ) : null}
-                    <td className="w-12 whitespace-nowrap border-r border-[#e2e8f0] px-2.5 py-1.5 text-center font-mono text-[12px] text-[#66758a]">
+                    <td className="w-12 whitespace-nowrap px-3 py-2.5 text-center text-[12px] tabular-nums text-slate-400">
                       {pagination ? (pagination.page - 1) * pagination.limit + index + 1 : index + 1}
                     </td>
                     {columns.map((col, colIndex) => {
@@ -206,9 +202,9 @@ export function SheetTable<T>({
                       const align = ALIGN_CLASS[col.align ?? "left"];
                       const stickyCls =
                         col.sticky === "left"
-                          ? "md:sticky md:left-0 md:z-[1] md:bg-[#f7f9fc] md:shadow-[inset_-1px_0_0_#e2e8f0,inset_0_-1px_0_#e2e8f0]"
+                          ? "md:sticky md:left-0 md:z-[1] md:bg-white md:group-hover/row:bg-slate-50 md:shadow-[3px_0_5px_-4px_rgba(15,23,42,0.12)]"
                           : col.sticky === "right"
-                            ? "sticky right-0 z-[1] bg-white shadow-[inset_1px_0_0_#e2e8f0,inset_0_-1px_0_#e2e8f0]"
+                            ? "sticky right-0 z-[1] bg-white group-hover/row:bg-slate-50 shadow-[-3px_0_5px_-4px_rgba(15,23,42,0.12)]"
                             : "";
                       return (
                         <td
@@ -230,11 +226,11 @@ export function SheetTable<T>({
                             }
                           }}
                           style={{ width: col.width, minWidth: col.minWidth }}
-                          className={`cursor-cell whitespace-nowrap border-r border-[#e2e8f0] px-2.5 py-1.5 text-[12px] leading-tight last:border-r-0 ${align} ${stickyCls} ${
+                          className={`cursor-cell whitespace-nowrap px-3 py-2.5 text-[13px] leading-snug text-slate-700 ${align} ${stickyCls} ${
                             isAnchor
-                              ? "ring-2 ring-inset ring-[#154273]"
+                              ? "bg-teal-50 ring-2 ring-inset ring-teal-700"
                               : isCellActive
-                                ? "bg-[#dbeafe]/60"
+                                ? "bg-teal-50"
                                 : ""
                           }`}
                         >
