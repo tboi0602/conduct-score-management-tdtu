@@ -17,6 +17,7 @@ export interface OpsDetailDrawerProps {
   defaultWidth?: number;
   minWidth?: number;
   footer?: ReactNode;
+  flush?: boolean;
   children: ReactNode;
 }
 
@@ -33,6 +34,7 @@ export function OpsDetailDrawer({
   defaultWidth = 480,
   minWidth = 360,
   footer,
+  flush = false,
   children,
 }: OpsDetailDrawerProps) {
   const { t } = useAdminTranslations();
@@ -171,7 +173,15 @@ export function OpsDetailDrawer({
             </button>
           </div>
         </header>
-        <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">{content.children}</div>
+        <div
+          className={
+            flush
+              ? "flex min-h-0 flex-1 flex-col overflow-hidden"
+              : "min-h-0 flex-1 overflow-y-auto px-5 py-4"
+          }
+        >
+          {content.children}
+        </div>
         {content.footer ? (
           <footer className="flex items-center justify-end gap-2 border-t border-[#e2e8f0] bg-[#f7f9fc] px-5 py-3">
             {content.footer}

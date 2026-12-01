@@ -13,8 +13,8 @@ export const queryKeys = {
     all: ["admin", "events"] as const,
     list: (filters: EventFilters) => ["admin", "events", "list", filters] as const,
     detail: (id: string) => ["admin", "events", "detail", id] as const,
-    registrations: (id: string, search: string, status: string) =>
-      ["admin", "events", id, "registrations", search, status] as const,
+    registrations: (id: string, search: string, status: string, page: number) =>
+      ["admin", "events", id, "registrations", search, status, page] as const,
     studentOptions: (id: string, search: string) =>
       ["admin", "events", id, "student-options", search] as const,
   },
