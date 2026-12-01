@@ -154,7 +154,7 @@ export function SearchableCombobox({
         <div
           id={listId}
           role="listbox"
-          className="absolute left-0 right-0 top-full z-40 mt-2 max-h-64 overflow-y-auto rounded-2xl border border-[#d8e1ec] bg-white p-1.5 shadow-[0_18px_42px_-18px_rgba(16,42,80,.35)]"
+          className="absolute left-0 right-0 top-full z-40 mt-2 max-h-64 overflow-y-auto rounded-lg border border-[#d8e1ec] bg-white p-1.5 shadow-[0_18px_42px_-18px_rgba(16,42,80,.35)]"
         >
           {searchTooShort ? (
             <p className="px-3 py-2.5 text-sm text-[#66758a]">{minimumCharactersMessage}</p>
@@ -186,7 +186,7 @@ export function SearchableCombobox({
                 onMouseEnter={() => setActiveIndex(index)}
                 onMouseDown={(event) => event.preventDefault()}
                 onClick={() => choose(option)}
-                className={`flex w-full items-center justify-between gap-3 rounded-xl px-3 py-2.5 text-left text-sm transition ${
+                className={`flex w-full items-center justify-between gap-3 rounded-md px-3 py-2.5 text-left text-sm transition ${
                   index === activeIndex || option.value === selected?.value
                     ? "bg-[#eaf2fb] font-semibold text-[#154a9b]"
                     : "text-[#40546f] hover:bg-[#f3f6fa]"

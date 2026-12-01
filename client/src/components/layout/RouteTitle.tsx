@@ -67,9 +67,6 @@ function getRouteTitle(pathname: string, locale: Locale): string {
   const exactTitle = titles[locale][pathname];
   if (exactTitle) return exactTitle;
 
-  if (/^\/admin\/events\/[^/]+\/registrations$/.test(pathname)) {
-    return locale === "vi" ? "Danh sách đăng ký sự kiện | TDTU" : "Event Registrations | TDTU";
-  }
   if (/^\/admin\/attendance\/[^/]+$/.test(pathname)) {
     return locale === "vi" ? "Điểm danh sự kiện | TDTU" : "Event Attendance | TDTU";
   }

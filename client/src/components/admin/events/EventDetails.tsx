@@ -13,9 +13,11 @@ import type { ManagedEvent } from "@/types/events";
 export function EventDetails({
   event,
   onClose,
+  onOpenRegistrations,
 }: {
   event: ManagedEvent | null;
   onClose: () => void;
+  onOpenRegistrations: () => void;
 }) {
   const { t, locale } = useAdminTranslations();
   const { can } = useAdminAccess();
@@ -55,11 +57,7 @@ export function EventDetails({
         showRegistrations || showAttendance ? (
           <div className="flex flex-wrap justify-end gap-2">
             {showRegistrations ? (
-              <Button
-                type="button"
-                variant="secondary"
-                onClick={() => router.push(`/admin/events/${event.id}/registrations`)}
-              >
+              <Button type="button" variant="secondary" onClick={onOpenRegistrations}>
                 <Users size={15} />
                 {t.registrations}
               </Button>
