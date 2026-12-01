@@ -10,6 +10,7 @@ import type { AuthContext } from "@middleware/auth.middleware";
 import {
   buildScoreGapWorkbook,
   getScoreGapDemand,
+  getScoreGapGroups,
   getScoreGapSummary,
   listScoreGaps,
 } from "@modules/score-gap";
@@ -39,6 +40,10 @@ export async function summary(req: Request, res: Response) {
 
 export async function demand(req: Request, res: Response) {
   res.json({ ok: true, data: await getScoreGapDemand(auth(res), parseGapFilters(req.query)) });
+}
+
+export async function groups(req: Request, res: Response) {
+  res.json({ ok: true, data: await getScoreGapGroups(auth(res), parseGapFilters(req.query)) });
 }
 
 export async function exportReport(req: Request, res: Response) {
