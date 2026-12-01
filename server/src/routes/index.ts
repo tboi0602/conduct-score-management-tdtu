@@ -16,6 +16,7 @@ import { appealRoutes } from "@routes/appeal.routes";
 import { notificationRoutes } from "@routes/notification.routes";
 import { warningRoutes } from "@routes/warning.routes";
 import { reportRoutes } from "@routes/report.routes";
+import { scoreGapRoutes } from "@routes/score-gap.routes";
 
 const router = Router();
 router.use("/auth", authRoutes);
@@ -35,5 +36,6 @@ router.use("/appeals", appealRoutes);
 router.use("/notifications", notificationRoutes);
 router.use("/warnings", warningRoutes);
 router.use("/reports", reportRoutes);
+router.use("/score-gaps", scoreGapRoutes);
 
 export { router };

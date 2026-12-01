@@ -13,6 +13,7 @@ import { organizersMessages } from "./organizers";
 import { rbacMessages } from "./rbac";
 import { reportsMessages } from "./reports";
 import { scheduleMessages } from "./schedule";
+import { scoreGapMessages } from "./scoreGap";
 import { semesterMessages } from "./semester";
 import { systemMessages } from "./system";
 import { userMessages } from "./user";
@@ -36,6 +37,7 @@ const dictionaries = {
     rbac: rbacMessages.vi,
     reports: reportsMessages.vi,
     schedule: scheduleMessages.vi,
+    scoreGap: scoreGapMessages.vi,
     semester: semesterMessages.vi,
     user: userMessages.vi,
     utils: utilsMessages.vi,
@@ -55,6 +57,7 @@ const dictionaries = {
     rbac: rbacMessages.en,
     reports: reportsMessages.en,
     schedule: scheduleMessages.en,
+    scoreGap: scoreGapMessages.en,
     semester: semesterMessages.en,
     user: userMessages.en,
     utils: utilsMessages.en,
