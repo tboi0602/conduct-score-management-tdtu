@@ -38,6 +38,7 @@ async function register(eventId: string, studentId: string, actorUserId: string,
             deliveryMode: true,
             capacity: true,
             registeredCount: true,
+            timeEnd: true,
             registrationStart: true,
             registrationEnd: true,
           },
@@ -56,6 +57,9 @@ async function register(eventId: string, studentId: string, actorUserId: string,
         });
         if (!student) throw new ApiError(404, t("events.studentNotFound"));
         const now = new Date();
+        if (now > event.timeEnd) {
+          throw new ApiError(409, t("events.eventCompleted"), "EVENT_COMPLETED");
+        }
         if (!event.registrationStart || !event.registrationEnd) {
           throw new ApiError(409, t("events.registrationWindowNotConfigured"));
         }

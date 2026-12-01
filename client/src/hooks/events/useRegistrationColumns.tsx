@@ -3,10 +3,18 @@
 import { useMemo } from "react";
 import { X } from "lucide-react";
 import { IconButton } from "@/components/ui/IconButton";
+import { StatusTag, type StatusTagTone } from "@/components/ui/StatusTag";
 import { useAdminTranslations } from "@/hooks/layout/useAdminTranslations";
 import type { ColumnDef } from "@/hooks/ui/useColumns";
 import { formatDate } from "@/lib/event-form";
 import type { EventRegistration } from "@/types/events";
+
+const PARTICIPATION_TONE: Record<EventRegistration["participationStatus"], StatusTagTone> = {
+  UPCOMING: "warning",
+  ATTENDED: "success",
+  ABSENT: "danger",
+  CANCELLED: "neutral",
+};
 
 export function useRegistrationColumns({
   onCancel,
@@ -41,7 +49,11 @@ export function useRegistrationColumns({
         key: "participationStatus",
         title: t.registrationStatus,
         width: 130,
-        render: (item) => t[item.participationStatus],
+        render: (item) => (
+          <StatusTag tone={PARTICIPATION_TONE[item.participationStatus]}>
+            {t[item.participationStatus]}
+          </StatusTag>
+        ),
       },
       {
         key: "registeredAt",
