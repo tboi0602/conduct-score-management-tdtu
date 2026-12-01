@@ -58,6 +58,7 @@ export function AcademicManagement({ kind }: { kind: AcademicKind }) {
             <IconButton
               label={text.edit}
               tone="brand"
+              className="!h-7 !w-7 !rounded-lg"
               onClick={(event) => {
                 event.stopPropagation();
                 state.openForm(item);
@@ -70,6 +71,7 @@ export function AcademicManagement({ kind }: { kind: AcademicKind }) {
             <IconButton
               label={text.remove}
               tone="danger"
+              className="!h-7 !w-7 !rounded-lg"
               onClick={(event) => {
                 event.stopPropagation();
                 state.selectDelete(item);
