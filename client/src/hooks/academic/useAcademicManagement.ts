@@ -1,9 +1,10 @@
 "use client";
 
-import { useRef, useState, type FormEvent } from "react";
+import { useCallback, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useLanguage } from "@/components/i18n/LanguageProvider";
 import { useApi, extractServerErrorMessage } from "@/hooks/api/useApi";
+import { useAcademicForm } from "@/hooks/academic/useAcademicForm";
 import { useAcademicOptions } from "@/hooks/academic/useAcademicOptions";
 import { useAdminAccess } from "@/hooks/auth/useAdminAccess";
 import { useAdminTranslations } from "@/hooks/layout/useAdminTranslations";
@@ -13,7 +14,7 @@ import { useUrlQueryState } from "@/hooks/shared/useUrlQueryState";
 import { academicMessages } from "@/i18n";
 import { queryKeys } from "@/lib/query-keys";
 import { adminService } from "@/services/admin";
-import type { AcademicKind, AcademicPayload, AcademicRecord } from "@/types/admin";
+import type { AcademicKind, AcademicRecord } from "@/types/admin";
 
 export function useAcademicManagement(kind: AcademicKind) {
   const { message, locale } = useLanguage();
@@ -29,7 +30,8 @@ export function useAcademicManagement(kind: AcademicKind) {
   const showFacultyFilter = kind !== "faculties" && !classScoped;
 
   const queryClient = useQueryClient();
-  const { execute, isLoading: pending, error: actionError, clearError } = useApi();
+  const { execute, isLoading: deletingPending } = useApi();
+  const [deleteError, setDeleteError] = useState<string | null>(null);
   const busy = useRef(false);
   const [searchTerm, setSearchTerm] = useUrlQueryState("search");
   const [facultyParam, setFacultyParam] = useUrlQueryState("facultyId");
@@ -59,14 +61,7 @@ export function useAcademicManagement(kind: AcademicKind) {
     ? extractServerErrorMessage(list.requestError, t.loadError)
     : null;
 
-  const [editing, setEditing] = useState<AcademicRecord | null>(null);
   const [deleting, setDeleting] = useState<AcademicRecord | null>(null);
-  const [open, setOpen] = useState(false);
-  const [formVersion, setFormVersion] = useState(0);
-  const [formFacultyId, setFormFacultyId] = useState("");
-  const [formMajorId, setFormMajorId] = useState("");
-  const selectedFacultyId = scopedFaculty?.id ?? formFacultyId;
-  const formMajors = faculties.find((faculty) => faculty.id === selectedFacultyId)?.majors ?? [];
 
   function changeFacultyFilter(value: string) {
     setFacultyParam(value);
@@ -79,30 +74,11 @@ export function useAcademicManagement(kind: AcademicKind) {
     setMajorParam("");
   }
 
-  function openForm(item: AcademicRecord | null) {
+  const selectDelete = useCallback((item: AcademicRecord | null) => {
     if (busy.current) return;
-    clearError();
-    setEditing(item);
-    setFormFacultyId(item?.facultyId ?? item?.major?.faculty.id ?? "");
-    setFormMajorId(item?.majorId ?? "");
-    setFormVersion((version) => version + 1);
-    setOpen(true);
-  }
-
-  function closeForm() {
-    if (!busy.current) setOpen(false);
-  }
-
-  function changeFormFaculty(value: string) {
-    setFormFacultyId(value);
-    setFormMajorId("");
-  }
-
-  function selectDelete(item: AcademicRecord | null) {
-    if (busy.current) return;
-    clearError();
+    setDeleteError(null);
     setDeleting(item);
-  }
+  }, []);
 
   function refreshCatalogs() {
     // Names, parent relationships and counts affect other lists, filters and organizing units.
@@ -112,44 +88,25 @@ export function useAcademicManagement(kind: AcademicKind) {
     ]);
   }
 
-  async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (busy.current || (editing ? !canEdit : !canCreate)) return;
-    const form = new FormData(event.currentTarget);
-    const payload: AcademicPayload = {
-      code: String(form.get("code") ?? ""),
-      name: String(form.get("name") ?? ""),
-      ...(kind === "majors" ? { facultyId: selectedFacultyId || undefined } : {}),
-      ...(isClass ? { majorId: formMajorId || undefined } : {}),
-    };
-    busy.current = true;
-    try {
-      await execute(
-        () =>
-          editing
-            ? adminService.updateAcademic(kind, editing.id, payload)
-            : adminService.createAcademic(kind, payload),
-        {
-          successMessage: message.common.academicSaved,
-          fallbackMessage: message.common.academicSaveError,
-          onSuccess: () => {
-            setOpen(false);
-            refreshCatalogs();
-          },
-        },
-      );
-    } finally {
-      busy.current = false;
-    }
-  }
+  const form = useAcademicForm({
+    kind,
+    faculties,
+    scopedFacultyId: scopedFaculty?.id,
+    canCreate: canCreate && (!classScoped || Boolean(scopedFaculty)),
+    canEdit,
+    busy,
+    onSaved: refreshCatalogs,
+  });
 
   async function confirmDelete() {
     if (!deleting || !canDelete || busy.current) return;
+    setDeleteError(null);
     busy.current = true;
     try {
       await execute(() => adminService.deleteAcademic(kind, deleting.id), {
         successMessage: message.common.academicDeleted,
         fallbackMessage: message.common.academicDeleteError,
+        onError: setDeleteError,
         onSuccess: () => {
           if (list.page > 1 && !list.pagination.hasNextPage && list.items.length === 1) {
             list.setPage(list.page - 1);
@@ -182,24 +139,15 @@ export function useAcademicManagement(kind: AcademicKind) {
     filterMajors,
     classScoped,
     scopedFaculty,
-    formFacultyId: selectedFacultyId,
-    formMajorId,
-    setFormMajorId,
-    formMajors,
-    changeFormFaculty,
     optionsError: optionQuery.error
       ? extractServerErrorMessage(optionQuery.error, t.loadError)
       : null,
-    editing,
-    formVersion,
+    form,
     deleting,
+    deletingPending,
+    deleteError,
     selectDelete,
-    open,
-    pending,
-    actionError,
-    submit,
     confirmDelete,
-    openForm,
-    closeForm,
+    searchHint: searchTerm.trim().length < 3 ? t.searchHint : null,
   };
 }

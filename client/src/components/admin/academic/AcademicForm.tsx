@@ -14,24 +14,25 @@ export function AcademicForm({
   kind: AcademicKind;
   state: ReturnType<typeof useAcademicManagement>;
 }) {
-  const { text, editing, open, pending } = state;
+  const { text, form } = state;
+  const { editing, open, pending } = form;
   const label = text[kind];
   const formId = `academic-${kind}-form`;
   const needsFaculty = kind !== "faculties";
   const needsMajor = kind === "classes";
-  const canSave = (!needsFaculty || state.formFacultyId) && (!needsMajor || state.formMajorId);
+  const canSave = (!needsFaculty || form.formFacultyId) && (!needsMajor || form.formMajorId);
 
   return (
     <OpsDetailDrawer
       open={open}
-      onClose={state.closeForm}
+      onClose={form.closeForm}
       title={editing ? label.edit : label.add}
       subtitle={editing?.name}
       storageKey={`ops.drawer.width.academic.${kind}`}
       fullWidthOnMobile
       footer={
         <>
-          <Button variant="secondary" onClick={state.closeForm} disabled={pending}>
+          <Button variant="secondary" onClick={form.closeForm} disabled={pending}>
             {text.cancel}
           </Button>
           <Button type="submit" form={formId} loading={pending} disabled={!canSave}>
@@ -40,7 +41,7 @@ export function AcademicForm({
         </>
       }
     >
-      <form key={state.formVersion} id={formId} onSubmit={state.submit} className="space-y-4">
+      <form key={form.formVersion} id={formId} onSubmit={form.submit} className="space-y-4">
         <Input
           name="code"
           label={text.code}
@@ -66,8 +67,8 @@ export function AcademicForm({
               </p>
             ) : (
               <CustomSelect
-                value={state.formFacultyId}
-                onChange={state.changeFormFaculty}
+                value={form.formFacultyId}
+                onChange={form.changeFormFaculty}
                 options={state.faculties.map((faculty) => ({
                   value: faculty.id,
                   label: `${faculty.code} — ${faculty.name}`,
@@ -84,22 +85,22 @@ export function AcademicForm({
           <div className="space-y-1.5 text-sm font-semibold text-[#263b58]">
             <p>{text.major}</p>
             <CustomSelect
-              value={state.formMajorId}
-              onChange={state.setFormMajorId}
-              options={state.formMajors.map((major) => ({
+              value={form.formMajorId}
+              onChange={form.setFormMajorId}
+              options={form.formMajors.map((major) => ({
                 value: major.id,
                 label: `${major.code} — ${major.name}`,
               }))}
               ariaLabel={text.major}
               placeholder={text.selectMajor}
-              disabled={pending || !state.formFacultyId}
+              disabled={pending || !form.formFacultyId}
               searchable
             />
           </div>
         ) : null}
-        {(needsFaculty && state.optionsError) || state.actionError ? (
+        {(needsFaculty && state.optionsError) || form.actionError ? (
           <p role="alert" className="rounded-lg bg-[#fff1f2] px-3 py-2 text-xs text-[#b72e3f]">
-            {state.actionError ?? state.optionsError}
+            {form.actionError ?? state.optionsError}
           </p>
         ) : null}
       </form>

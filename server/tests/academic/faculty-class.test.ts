@@ -17,7 +17,9 @@ vi.mock("@config/prisma", () => ({
 import { listFacultyClasses } from "@services/academic/faculty-class.service";
 
 const pagination = { page: 1, limit: 10, skip: 0 };
-const classInFaculty = (facultyId: string) => ({ major: { is: { facultyId } } });
+const classInFaculties = (...facultyIds: string[]) => ({
+  major: { is: { AND: facultyIds.map((facultyId) => ({ facultyId })) } },
+});
 
 describe("faculty-class catalog filters", () => {
   beforeEach(() => {
@@ -31,7 +33,7 @@ describe("faculty-class catalog filters", () => {
 
     await listFacultyClasses("user-1", pagination, { facultyId: "faculty-1" });
 
-    const where = { AND: classInFaculty("faculty-1") };
+    const where = classInFaculties("faculty-1");
     expect(mocks.count).toHaveBeenCalledWith({ where });
     expect(mocks.findMany).toHaveBeenCalledWith(expect.objectContaining({ where }));
   });
@@ -45,8 +47,7 @@ describe("faculty-class catalog filters", () => {
     });
 
     const where = {
-      ...classInFaculty("faculty-1"),
-      AND: classInFaculty("faculty-2"),
+      ...classInFaculties("faculty-2", "faculty-1"),
       majorId: "major-2",
     };
     expect(mocks.count).toHaveBeenCalledWith({ where });
