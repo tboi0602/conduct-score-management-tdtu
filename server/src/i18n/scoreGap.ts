@@ -3,6 +3,8 @@ export const scoreGapMessages = {
     invalidWithin: "Khoảng cách điểm phải là số nguyên từ 0 đến {{max}}",
     exportTooLarge:
       "Báo cáo vượt quá {{max}} dòng. Vui lòng thu hẹp bộ lọc (khoa, ngành, lớp) rồi xuất lại",
+    groupsTooLarge:
+      "Phạm vi vượt quá {{max}} sinh viên. Vui lòng thu hẹp bộ lọc (khoa, ngành, lớp) rồi thử lại",
     exportSummarySheet: "Tổng hợp",
     exportNo: "STT",
     exportCriterion: "Tiêu chí",
@@ -34,6 +36,8 @@ export const scoreGapMessages = {
     invalidWithin: "The point distance must be an integer from 0 to {{max}}",
     exportTooLarge:
       "The report exceeds {{max}} rows. Narrow the filters (faculty, major, class) and export again",
+    groupsTooLarge:
+      "The scope exceeds {{max}} students. Narrow the filters (faculty, major, class) and try again",
     exportSummarySheet: "Summary",
     exportNo: "No.",
     exportCriterion: "Criterion",
