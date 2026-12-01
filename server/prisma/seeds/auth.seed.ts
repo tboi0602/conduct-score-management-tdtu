@@ -71,6 +71,7 @@ const conductScorePermissionDescriptions = {
   "conduct-score.finalize": "Chốt điểm rèn luyện trong phạm vi",
   "conduct-score.reopen": "Mở lại điểm rèn luyện đã chốt",
   "conduct-score.export": "Xuất báo cáo điểm rèn luyện còn thiếu trong phạm vi",
+  "faculty-kpi.manage": "Cấu hình chỉ tiêu KPI xếp loại điểm rèn luyện trong phạm vi",
   "conduct-score.read-own": "Xem điểm rèn luyện của bản thân",
 } as const;
 
@@ -143,6 +144,7 @@ const permissionsByRole = {
     "conduct-score.finalize",
     "conduct-score.reopen",
     "conduct-score.export",
+    "faculty-kpi.manage",
   ],
   STUDENT: [
     "auth.login",

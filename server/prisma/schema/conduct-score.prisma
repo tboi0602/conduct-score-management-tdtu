@@ -130,3 +130,27 @@ model ConductScoreStatusHistory {
   @@index([conductScoreId, createdAt, id])
   @@map("conduct_score_status_history")
 }
+
+// Chỉ tiêu KPI xếp loại mặc định toàn trường (đúng một dòng, id = 1).
+model KpiTargetDefault {
+  id                    Int      @id @default(1)
+  maxPoorPercent        Int
+  minFairOrAbovePercent Int
+  updatedAt             DateTime @updatedAt
+
+  @@map("kpi_target_defaults")
+}
+
+// Chỉ tiêu KPI riêng của một khoa, ghi đè chỉ tiêu mặc định.
+model FacultyKpiTarget {
+  id                    String   @id @default(uuid()) @db.Uuid
+  facultyId             String   @unique @db.Uuid
+  maxPoorPercent        Int
+  minFairOrAbovePercent Int
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+
+  faculty Faculty @relation(fields: [facultyId], references: [id], onDelete: Cascade)
+
+  @@map("faculty_kpi_targets")
+}

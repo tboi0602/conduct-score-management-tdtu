@@ -3,16 +3,18 @@ import { Prisma, type Ranking } from "@prisma/client";
 import { prisma } from "@config/prisma";
 import { facultyScope } from "@modules/conduct-score/services/conduct-score-access.service";
 import { RANKING_ORDER } from "@modules/conduct-score/services/conduct-score-calculation.service";
-
-/** School-wide default KPI targets, overridable per request. */
-export const DEFAULT_KPI_TARGETS = { maxPoorPercent: 5, minFairOrAbovePercent: 80 } as const;
-
-export type FacultyKpiTargets = { maxPoorPercent: number; minFairOrAbovePercent: number };
+import {
+  loadKpiTargets,
+  type FacultyKpiTargets,
+} from "@modules/score-gap/services/kpi-targets.service";
 
 export type FacultyKpiRow = {
   facultyId: string;
   facultyCode: string;
   facultyName: string;
+  /** Targets this faculty is measured against (its own override, else the default). */
+  targets: FacultyKpiTargets;
+  isOverride: boolean;
   totalStudents: number;
   /** Students that already have a conduct score for the semester; percentages use this base. */
   ratedStudents: number;
@@ -26,8 +28,11 @@ export type FacultyKpiRow = {
 
 export type FacultyKpi = {
   semesterId: string;
-  targets: FacultyKpiTargets;
-  overall: Omit<FacultyKpiRow, "facultyId" | "facultyCode" | "facultyName">;
+  defaultTargets: FacultyKpiTargets;
+  overall: Omit<
+    FacultyKpiRow,
+    "facultyId" | "facultyCode" | "facultyName" | "targets" | "isOverride"
+  >;
   faculties: FacultyKpiRow[];
 };
 
@@ -66,13 +71,10 @@ export function toKpiMetrics(
   };
 }
 
-/** Ranking distribution per faculty for a semester, compared with the KPI targets. */
-export async function getFacultyKpi(
-  userId: string,
-  semesterId: string,
-  targets: FacultyKpiTargets = DEFAULT_KPI_TARGETS,
-): Promise<FacultyKpi> {
+/** Ranking distribution per faculty for a semester, compared with the configured KPI targets. */
+export async function getFacultyKpi(userId: string, semesterId: string): Promise<FacultyKpi> {
   const scopeFacultyId = await facultyScope(userId);
+  const { defaults, overrides } = await loadKpiTargets();
   const rows = await prisma.$queryRaw<KpiRow[]>(Prisma.sql`
     SELECT
       fac."id" AS "facultyId",
@@ -103,12 +105,18 @@ export async function getFacultyKpi(
     AVERAGE: row.average,
     POOR: row.poor,
   });
-  const faculties = rows.map((row): FacultyKpiRow => ({
-    facultyId: row.facultyId,
-    facultyCode: row.facultyCode,
-    facultyName: row.facultyName,
-    ...toKpiMetrics(row, rankingCounts(row), targets),
-  }));
+  const faculties = rows.map((row): FacultyKpiRow => {
+    const override = overrides.get(row.facultyId);
+    const targets = override ?? defaults;
+    return {
+      facultyId: row.facultyId,
+      facultyCode: row.facultyCode,
+      facultyName: row.facultyName,
+      targets,
+      isOverride: override !== undefined,
+      ...toKpiMetrics(row, rankingCounts(row), targets),
+    };
+  });
   const overallCounts = Object.fromEntries(
     RANKING_ORDER.map((ranking) => [
       ranking,
@@ -117,14 +125,14 @@ export async function getFacultyKpi(
   ) as Record<Ranking, number>;
   return {
     semesterId,
-    targets,
+    defaultTargets: defaults,
     overall: toKpiMetrics(
       {
         totalStudents: rows.reduce((sum, row) => sum + row.totalStudents, 0),
         ratedStudents: rows.reduce((sum, row) => sum + row.ratedStudents, 0),
       },
       overallCounts,
-      targets,
+      defaults,
     ),
     faculties,
   };

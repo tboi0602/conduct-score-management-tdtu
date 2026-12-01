@@ -1,13 +1,14 @@
 import type { Request } from "express";
 import type { Ranking } from "@prisma/client";
 
+import type { ScoreGapFilters, ScoreGapScopeFilters, ScoreGapSort } from "@modules/score-gap";
 import {
-  DEFAULT_KPI_TARGETS,
-  type ScoreGapFilters,
-  type ScoreGapScopeFilters,
-  type ScoreGapSort,
-} from "@modules/score-gap";
-import { enumInput, optionalQuery, searchInput, uuidInput } from "@utils/crudValidation";
+  enumInput,
+  objectInput,
+  optionalQuery,
+  searchInput,
+  uuidInput,
+} from "@utils/crudValidation";
 import { ApiError } from "@utils/ApiError";
 import { t } from "../../i18n";
 
@@ -49,19 +50,24 @@ export function parseGapFilters(query: Request["query"]): ScoreGapFilters {
 }
 
 function parsePercent(value: unknown): number {
-  if (typeof value !== "string" || !/^\d+$/.test(value) || Number(value) > 100) {
+  if (typeof value !== "number" || !Number.isInteger(value) || value < 0 || value > 100) {
     throw new ApiError(400, t("scoreGap.invalidPercent"));
   }
-  return Number(value);
+  return value;
 }
 
-export function parseKpiTargets(query: Request["query"]) {
+/** Body of the KPI targets update: `facultyId` null/absent means the school-wide default. */
+export function parseKpiTargetsBody(body: unknown) {
+  const input = objectInput(body);
   return {
-    maxPoorPercent:
-      optionalQuery(query.maxPoorPercent, parsePercent) ?? DEFAULT_KPI_TARGETS.maxPoorPercent,
-    minFairOrAbovePercent:
-      optionalQuery(query.minFairOrAbovePercent, parsePercent) ??
-      DEFAULT_KPI_TARGETS.minFairOrAbovePercent,
+    facultyId:
+      input.facultyId === undefined || input.facultyId === null
+        ? null
+        : uuidInput(input.facultyId, "facultyId"),
+    targets: {
+      maxPoorPercent: parsePercent(input.maxPoorPercent),
+      minFairOrAbovePercent: parsePercent(input.minFairOrAbovePercent),
+    },
   };
 }
 

@@ -4,6 +4,9 @@ export const scoreGapMessages = {
     exportTooLarge:
       "Báo cáo vượt quá {{max}} dòng. Vui lòng thu hẹp bộ lọc (khoa, ngành, lớp) rồi xuất lại",
     invalidPercent: "Tỉ lệ phần trăm phải là số nguyên từ 0 đến 100",
+    defaultTargetsForbidden: "Chỉ người quản lý toàn trường mới được đổi chỉ tiêu mặc định",
+    facultyOutOfScope: "Bạn chỉ được cấu hình chỉ tiêu cho khoa của mình",
+    facultyNotFound: "Không tìm thấy khoa",
     groupsTooLarge:
       "Phạm vi vượt quá {{max}} sinh viên. Vui lòng thu hẹp bộ lọc (khoa, ngành, lớp) rồi thử lại",
     exportSummarySheet: "Tổng hợp",
@@ -38,6 +41,9 @@ export const scoreGapMessages = {
     exportTooLarge:
       "The report exceeds {{max}} rows. Narrow the filters (faculty, major, class) and export again",
     invalidPercent: "The percentage must be an integer from 0 to 100",
+    defaultTargetsForbidden: "Only users who manage every unit can change the default targets",
+    facultyOutOfScope: "You can only configure targets for your own faculty",
+    facultyNotFound: "Faculty not found",
     groupsTooLarge:
       "The scope exceeds {{max}} students. Narrow the filters (faculty, major, class) and try again",
     exportSummarySheet: "Summary",
