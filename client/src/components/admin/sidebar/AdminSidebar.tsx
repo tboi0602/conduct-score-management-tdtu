@@ -15,6 +15,8 @@ import {
   ListChecks,
   MessageSquareWarning,
   Network,
+  PanelLeftClose,
+  PanelLeftOpen,
   ScanLine,
   School,
   ShieldCheck,
@@ -22,6 +24,8 @@ import {
   Users,
 } from "lucide-react";
 import { GlobalSearch } from "@/components/admin/GlobalSearch";
+import { Button } from "@/components/ui/Button";
+import { Tooltip } from "@/components/ui/Tooltip";
 import { SidebarFooter } from "@/components/admin/sidebar/SidebarFooter";
 import { SidebarGroup } from "@/components/admin/sidebar/SidebarGroup";
 import { SidebarNavItem } from "@/components/admin/sidebar/SidebarNavItem";
@@ -332,8 +336,20 @@ export function AdminSidebar({
         roleLabel={profile?.roles[0]?.displayName || profile?.roles[0]?.code || user.role}
         workspace={workspace}
         signOut={signOut}
-        toggleCollapsed={toggleCollapsed}
       />
+      <div className="absolute right-2 top-1/2 z-30 hidden -translate-y-1/2 translate-x-[85%] lg:block">
+        <Tooltip label={collapsed ? t.expand : t.collapse} side="right">
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={toggleCollapsed}
+            aria-label={collapsed ? t.expand : t.collapse}
+            className="!h-7 !w-7 !rounded-md !p-0 shadow-md"
+          >
+            {collapsed ? <PanelLeftOpen size={15} /> : <PanelLeftClose size={15} />}
+          </Button>
+        </Tooltip>
+      </div>
     </aside>
   );
 }

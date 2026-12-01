@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeftRight, LogOut, PanelLeftClose, PanelLeftOpen } from "lucide-react";
+import { ArrowLeftRight, LogOut } from "lucide-react";
 import { Tooltip } from "@/components/ui/Tooltip";
 import { useAdminTranslations } from "@/hooks/layout/useAdminTranslations";
 import type { useWorkspaceSwitch } from "@/hooks/auth/useWorkspaceSwitch";
@@ -11,14 +11,12 @@ export function SidebarFooter({
   roleLabel,
   workspace,
   signOut,
-  toggleCollapsed,
 }: {
   collapsed: boolean;
   userName: string;
   roleLabel: string;
   workspace: ReturnType<typeof useWorkspaceSwitch>;
   signOut: () => void;
-  toggleCollapsed: () => void;
 }) {
   const { t } = useAdminTranslations();
   return (
@@ -62,16 +60,6 @@ export function SidebarFooter({
                 <LogOut size={17} />
               </button>
             </Tooltip>
-            <Tooltip label={t.expand} side="right" className="hidden w-full lg:block">
-              <button
-                type="button"
-                onClick={toggleCollapsed}
-                aria-label={t.expand}
-                className="mt-2 grid h-9 w-full place-items-center rounded-lg text-[#fcfcfd] transition hover:bg-[#edf4fc] hover:text-[#154a9b]"
-              >
-                <PanelLeftOpen size={17} />
-              </button>
-            </Tooltip>
           </>
         ) : (
           <>
@@ -93,15 +81,6 @@ export function SidebarFooter({
             >
               <LogOut size={15} />
               {t.logout}
-            </button>
-            <button
-              type="button"
-              onClick={toggleCollapsed}
-              aria-label={t.collapse}
-              className="mt-2 hidden w-full items-center justify-center gap-2 rounded-lg border border-[#d9e2ed]/30 bg-white/10 px-3 py-2 text-xs font-bold text-white/60 transition hover:border-[#d9e2ed]/40 hover:text-white active:scale-[.98] lg:flex"
-            >
-              <PanelLeftClose size={15} />
-              {t.collapse}
             </button>
           </>
         )}

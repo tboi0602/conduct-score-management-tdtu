@@ -2,6 +2,7 @@
 
 import { type ReactNode } from "react";
 import { ChevronLeft, ChevronRight, Search, X } from "lucide-react";
+import { CustomSelect } from "@/components/ui/CustomSelect";
 import { IconButton } from "@/components/ui/IconButton";
 import { Input } from "@/components/ui/Input";
 import { SheetToolbarActiveFilters } from "@/components/ui/sheet-toolbar/SheetToolbarActiveFilters";
@@ -71,7 +72,7 @@ export function SheetToolbar<T>({
                   onChange={(e) => onSearchChange(e.target.value)}
                   placeholder={searchPlaceholder}
                   prefixIcon={<Search size={14} />}
-                  className="h-8 text-xs"
+                  className="!h-9 text-sm"
                 />
                 {search ? (
                   <button
@@ -84,6 +85,19 @@ export function SheetToolbar<T>({
                 ) : null}
               </div>
             ) : null}
+            {columns?.map((col) =>
+              col.filter ? (
+                <CustomSelect
+                  key={col.key}
+                  value={col.filter.value}
+                  onChange={col.filter.onChange}
+                  options={col.filter.options}
+                  placeholder={col.title}
+                  searchable
+                  className="w-44 shrink-0 [&>button]:h-9 [&>button]:rounded-lg [&>button]:text-sm"
+                />
+              ) : null,
+            )}
             {filters}
           </div>
           {canScrollRight ? (

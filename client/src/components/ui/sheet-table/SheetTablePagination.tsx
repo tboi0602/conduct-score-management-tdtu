@@ -13,7 +13,7 @@ export function SheetTablePagination({
 }) {
   const { t } = useAdminTranslations();
   return (
-    <div className="flex h-8 shrink-0 items-center justify-between border-t border-[#e2e8f0] bg-[#f7f9fc] px-3 text-[11px] text-[#66758a]">
+    <div className="flex h-11 shrink-0 items-center justify-between border-t border-slate-200/80 bg-white px-4 text-xs text-slate-500">
       <span>
         {pagination.total} {t.records} · {t.page} {pagination.page}/
         {Math.max(1, pagination.totalPages)}
@@ -23,7 +23,7 @@ export function SheetTablePagination({
           type="button"
           disabled={pagination.page <= 1}
           onClick={() => onPageChange(pagination.page - 1)}
-          className="grid h-6 w-6 place-items-center rounded border border-[#d5dfeb] bg-white text-[#263b58] transition hover:bg-[#edf4fc] disabled:opacity-40"
+          className="grid h-7 w-7 place-items-center rounded-full text-slate-600 transition hover:bg-teal-50 hover:text-teal-800 disabled:opacity-30 disabled:hover:bg-transparent"
         >
           <ChevronLeft size={13} />
         </button>
@@ -31,7 +31,7 @@ export function SheetTablePagination({
           type="button"
           disabled={pagination.page >= Math.max(1, pagination.totalPages)}
           onClick={() => onPageChange(pagination.page + 1)}
-          className="grid h-6 w-6 place-items-center rounded border border-[#d5dfeb] bg-white text-[#263b58] transition hover:bg-[#edf4fc] disabled:opacity-40"
+          className="grid h-7 w-7 place-items-center rounded-full text-slate-600 transition hover:bg-teal-50 hover:text-teal-800 disabled:opacity-30 disabled:hover:bg-transparent"
         >
           <ChevronRight size={13} />
         </button>

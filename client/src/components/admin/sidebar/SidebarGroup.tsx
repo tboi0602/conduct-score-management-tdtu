@@ -59,7 +59,7 @@ export function SidebarGroup({
       <div
         className={`grid overflow-hidden transition-[grid-template-rows,opacity] duration-300 ${open ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"}`}
       >
-        <div className="ml-5 min-h-0 space-y-1 border-l border-white/25 pl-2.5 pt-1">
+        <div className="ml-5 min-h-0 space-y-1 pl-2.5 pt-1">
           {children}
         </div>
       </div>

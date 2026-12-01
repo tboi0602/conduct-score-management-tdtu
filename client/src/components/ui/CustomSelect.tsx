@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, ChevronDown } from "lucide-react";
+import { Check, ChevronDown, Search } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
@@ -18,6 +18,7 @@ export function CustomSelect({
   disabled = false,
   className = "",
   ariaLabel,
+  searchable = false,
 }: {
   value: string;
   onChange: (value: string) => void;
@@ -27,8 +28,10 @@ export function CustomSelect({
   disabled?: boolean;
   className?: string;
   ariaLabel?: string;
+  searchable?: boolean;
 }) {
   const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState("");
   const [menuPos, setMenuPos] = useState<{
     top?: number;
     bottom?: number;
@@ -38,6 +41,14 @@ export function CustomSelect({
   const containerRef = useRef<HTMLDivElement>(null);
   const dropdownRef = useRef<HTMLDivElement>(null);
   const selected = options.find((option) => option.value === value);
+  const keyword = query.trim().toLowerCase();
+  const visibleOptions = keyword
+    ? options.filter((option) => option.label.toLowerCase().includes(keyword))
+    : options;
+
+  useEffect(() => {
+    if (!open) setQuery("");
+  }, [open]);
 
   useEffect(() => {
     if (!open) return;
@@ -111,6 +122,28 @@ export function CustomSelect({
               }}
               className="max-h-64 overflow-y-auto rounded-md border border-[#d8e1ec] bg-white p-1 shadow-[0_18px_42px_-18px_rgba(16,42,80,.35)]"
             >
+              {searchable ? (
+                <div className="relative mb-1">
+                  <Search
+                    size={14}
+                    className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-[#8997aa]"
+                  />
+                  <input
+                    autoFocus
+                    value={query}
+                    onChange={(event) => setQuery(event.target.value)}
+                    onKeyDown={(event) => {
+                      if (event.key === "Escape") {
+                        event.stopPropagation();
+                        setOpen(false);
+                      }
+                    }}
+                    placeholder={placeholder}
+                    aria-label={placeholder}
+                    className="h-8 w-full rounded-md border border-[#d8e1ec] bg-white pl-8 pr-2 text-xs text-[#263b58] outline-none ring-0 focus:border-[#cdd9e7] focus:outline-none focus:ring-0 focus-visible:outline-none focus-visible:ring-0 !shadow-none"
+                  />
+                </div>
+              ) : null}
               <button
                 type="button"
                 role="option"
@@ -124,7 +157,7 @@ export function CustomSelect({
                 <span>{placeholder}</span>
                 {!value ? <Check size={15} className="text-[#154a9b]" /> : null}
               </button>
-              {options.map((option) => (
+              {visibleOptions.map((option) => (
                 <button
                   key={option.value}
                   type="button"
