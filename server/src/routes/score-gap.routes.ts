@@ -8,5 +8,11 @@ const router = Router();
 router.use(authenticate);
 router.get("/", requirePermission("conduct-score.read"), asyncHandler(controller.list));
 router.get("/summary", requirePermission("conduct-score.read"), asyncHandler(controller.summary));
+router.get("/demand", requirePermission("conduct-score.read"), asyncHandler(controller.demand));
+router.get(
+  "/export",
+  requirePermission("conduct-score.export"),
+  asyncHandler(controller.exportReport),
+);
 
 export { router as scoreGapRoutes };

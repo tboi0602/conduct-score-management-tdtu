@@ -7,10 +7,17 @@ import {
   parseSummaryTarget,
 } from "@controllers/score-gap/score-gap.parsers";
 import type { AuthContext } from "@middleware/auth.middleware";
-import { getScoreGapSummary, listScoreGaps } from "@modules/score-gap";
+import {
+  buildScoreGapWorkbook,
+  getScoreGapDemand,
+  getScoreGapSummary,
+  listScoreGaps,
+} from "@modules/score-gap";
 import { parsePagination } from "@utils/pagination";
 
 const auth = (res: Response) => (res.locals.auth as AuthContext).sub;
+
+const XLSX_CONTENT_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 
 export async function list(req: Request, res: Response) {
   const result = await listScoreGaps(
@@ -28,4 +35,16 @@ export async function summary(req: Request, res: Response) {
     ok: true,
     data: await getScoreGapSummary(auth(res), parseScopeFilters(req.query), target, within),
   });
+}
+
+export async function demand(req: Request, res: Response) {
+  res.json({ ok: true, data: await getScoreGapDemand(auth(res), parseGapFilters(req.query)) });
+}
+
+export async function exportReport(req: Request, res: Response) {
+  const workbook = await buildScoreGapWorkbook(auth(res), parseGapFilters(req.query));
+  res.setHeader("Content-Type", XLSX_CONTENT_TYPE);
+  res.setHeader("Content-Disposition", 'attachment; filename="score-gap-report.xlsx"');
+  await workbook.xlsx.write(res);
+  res.end();
 }
