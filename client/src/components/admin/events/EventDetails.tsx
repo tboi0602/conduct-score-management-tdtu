@@ -65,10 +65,7 @@ export function EventDetails({
               </Button>
             ) : null}
             {showAttendance ? (
-              <Button
-                type="button"
-                onClick={() => router.push(`/admin/attendance/${event.id}`)}
-              >
+              <Button type="button" onClick={() => router.push(`/admin/attendance/${event.id}`)}>
                 <ScanLine size={15} />
                 {t.attendance}
               </Button>
@@ -168,7 +165,9 @@ export function EventDetails({
         return (
           <div className="mt-6 border-t border-[#e6ebf2] pt-5 space-y-4">
             <p className="text-xs font-semibold text-[#66758a]">{t.detailDescription}</p>
-            {allImages.length > 0 ? <FacebookImageGallery images={allImages} /> : null}
+            {allImages.length > 0 ? (
+              <FacebookImageGallery images={allImages} layout="fixed" />
+            ) : null}
             {cleanedHtml.trim() ? (
               <div
                 className="event-rich-content"

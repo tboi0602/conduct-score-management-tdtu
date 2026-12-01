@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   Award,
@@ -81,6 +81,26 @@ export function EventsManagement() {
       // The shared mutation reports a localized error and keeps the dialog open.
     }
   };
+  const [eventParam, setEventParam] = useUrlQueryState("event", "");
+  useEffect(() => {
+    if (!eventParam || viewing?.id === eventParam) return;
+    let cancelled = false;
+    pushDrawer("detail");
+    state
+      .loadDetail(eventParam)
+      .then((detail) => {
+        if (!cancelled) setViewing(detail);
+      })
+      .catch(() => {
+        if (cancelled) return;
+        popDrawer("detail");
+        setEventParam("");
+      });
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [eventParam]);
   const [searchQuery, setSearchQuery] = useUrlQueryState("search", "");
   const [status, setStatus] = useUrlQueryState("status", "");
   const [deliveryMode, setDeliveryMode] = useUrlQueryState("deliveryMode", "");
@@ -180,8 +200,7 @@ export function EventsManagement() {
           pagination={state.pagination}
           onPageChange={state.setPage}
           onRowClick={(event) => {
-            pushDrawer("detail");
-            void loadDetail(event, setViewing);
+            setEventParam(event.id);
           }}
           emptyTitle={t.noData}
           emptyDescription={t.tryFilter}
@@ -289,6 +308,7 @@ export function EventsManagement() {
         onClose={() => {
           popDrawer("detail");
           setViewing(null);
+          setEventParam("");
         }}
       />
       <ConfirmDialog

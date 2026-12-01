@@ -24,12 +24,19 @@ interface FacebookImageGalleryProps {
   images: string[];
 }
 
-export function FacebookImageGallery({ images }: { images: string[] }) {
+export function FacebookImageGallery({
+  images,
+  layout = "facebook",
+}: {
+  images: string[];
+  layout?: "facebook" | "fixed";
+}) {
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
 
   if (!images || images.length === 0) return null;
 
   const count = images.length;
+  const facebook = layout === "facebook";
   const openModal = (idx: number) => setLightboxIndex(idx);
   const closeModal = () => setLightboxIndex(null);
 
@@ -50,7 +57,7 @@ export function FacebookImageGallery({ images }: { images: string[] }) {
   return (
     <div className="w-full">
       {/* 1 Image: Full width, responsive height, max height */}
-      {count === 1 && (
+      {facebook && count === 1 && (
         <div
           onClick={() => openModal(0)}
           className="group relative cursor-pointer overflow-hidden rounded-2xl border border-[#d8e2ed] bg-slate-100"
@@ -66,7 +73,7 @@ export function FacebookImageGallery({ images }: { images: string[] }) {
       )}
 
       {/* 2 Images: Side-by-side grid */}
-      {count === 2 && (
+      {facebook && count === 2 && (
         <div className="grid grid-cols-2 gap-2">
           {images.map((src, idx) => (
             <div
@@ -87,7 +94,7 @@ export function FacebookImageGallery({ images }: { images: string[] }) {
       )}
 
       {/* 3 Images: 1 large on left, 2 stacked on right */}
-      {count === 3 && (
+      {facebook && count === 3 && (
         <div className="grid grid-cols-3 gap-2">
           <div
             onClick={() => openModal(0)}
@@ -122,7 +129,7 @@ export function FacebookImageGallery({ images }: { images: string[] }) {
       )}
 
       {/* 4 Images: 2x2 Grid */}
-      {count === 4 && (
+      {facebook && count === 4 && (
         <div className="grid grid-cols-2 gap-2">
           {images.map((src, idx) => (
             <div
@@ -143,7 +150,7 @@ export function FacebookImageGallery({ images }: { images: string[] }) {
       )}
 
       {/* 5+ Images: Facebook layout (first 3 + 4th with +N overlay) */}
-      {count >= 5 && (
+      {facebook && count >= 5 && (
         <div className="grid grid-cols-2 gap-2">
           {images.slice(0, 3).map((src, idx) => (
             <div
@@ -175,6 +182,29 @@ export function FacebookImageGallery({ images }: { images: string[] }) {
               <span className="text-2xl md:text-3xl">+{count - 3}</span>
             </div>
           </div>
+        </div>
+      )}
+
+      {/* Fixed layout: constant height, width follows aspect ratio and never exceeds the container */}
+      {!facebook && (
+        <div className="flex flex-wrap gap-2">
+          {images.map((src, idx) => (
+            <button
+              key={idx}
+              type="button"
+              onClick={() => openModal(idx)}
+              aria-label={`Event image ${idx + 1}`}
+              className="group max-w-full shrink-0 cursor-pointer overflow-hidden rounded-lg border border-[#d8e2ed] bg-slate-100"
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={src}
+                alt={`Event image ${idx + 1}`}
+                loading="lazy"
+                className="block h-40 w-auto max-w-full object-contain transition duration-300 group-hover:scale-[1.02]"
+              />
+            </button>
+          ))}
         </div>
       )}
 
