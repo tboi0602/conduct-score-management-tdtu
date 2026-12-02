@@ -6,7 +6,7 @@ export default function AcademicPage({ params }: { params: { kind: string } }) {
   if (!(["faculties", "majors", "classes"] as string[]).includes(params.kind)) notFound();
   return (
     <AdminResourceAccess permission="academic.read">
-      <AcademicManagement kind={params.kind as AcademicKind} />
+      <AcademicManagement key={params.kind} kind={params.kind as AcademicKind} />
     </AdminResourceAccess>
   );
 }
