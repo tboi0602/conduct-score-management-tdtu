@@ -1,0 +1,42 @@
+name: Zalo PR notify
+
+on:
+  pull_request:
+    types: [opened, reopened, ready_for_review, closed]
+
+permissions: {}
+
+jobs:
+  notify:
+    # PR từ fork không đọc được secret nên bỏ qua.
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Send Zalo message
+        env:
+          TOKEN: ${{ secrets.ZALO_BOT_TOKEN }}
+          CHAT_IDS: ${{ secrets.ZALO_CHAT_ID }}
+          STATUS: ${{ github.event.pull_request.merged && 'merged' || github.event.action }}
+          NUMBER: ${{ github.event.pull_request.number }}
+          TITLE: ${{ github.event.pull_request.title }}
+          AUTHOR: ${{ github.event.pull_request.user.login }}
+          HEAD: ${{ github.event.pull_request.head.ref }}
+          BASE: ${{ github.event.pull_request.base.ref }}
+          URL: ${{ github.event.pull_request.html_url }}
+        run: |
+          case "$STATUS" in
+            opened) LABEL="mới mở" ;;
+            reopened) LABEL="mở lại" ;;
+            ready_for_review) LABEL="sẵn sàng review" ;;
+            merged) LABEL="đã merge" ;;
+            *) LABEL="đã đóng" ;;
+          esac
+          TEXT=$(printf 'PR #%s %s\n%s\nTác giả: %s\n%s -> %s\n%s' \
+            "$NUMBER" "$LABEL" "$TITLE" "$AUTHOR" "$HEAD" "$BASE" "$URL")
+          for id in $CHAT_IDS; do
+            jq -n --arg c "$id" --arg t "$TEXT" '{chat_id: $c, text: $t[0:2000]}' |
+              curl -sS --max-time 30 -X POST "https://bot-api.zaloplatforms.com/bot$TOKEN/sendMessage" \
+                -H 'Content-Type: application/json' -d @- |
+              jq -e '.ok' >/dev/null
+          done
