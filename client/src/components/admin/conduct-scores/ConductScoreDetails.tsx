@@ -16,6 +16,10 @@ import { useLanguage } from "@/components/i18n/LanguageProvider";
 import { ConductScoreReport } from "@/components/conduct-scores/ConductScoreReport";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { CustomSelect } from "@/components/ui/CustomSelect";
+import { Button } from "@/components/ui/Button";
+import { Input } from "@/components/ui/Input";
+import { Textarea } from "@/components/ui/Textarea";
+import { extractServerErrorMessage } from "@/hooks/api/useApi";
 import { Modal } from "@/components/ui/Modal";
 import { PageLoadingSkeleton } from "@/components/ui/PageLoadingSkeleton";
 import { useConductScoreDetail } from "@/hooks/conduct-score/useConductScoreDetail";
@@ -30,10 +34,15 @@ export function ConductScoreDetails({
 }) {
   const { locale } = useLanguage();
   const t = conductScoreMessages[locale];
-  const { query, adjust, finalize, reopen, criteria } = useConductScoreDetail(
-    studentId,
-    semesterId,
-  );
+  const {
+    query,
+    adjust,
+    finalize,
+    reopen,
+    criteria,
+    semesterId: selectedSemesterId,
+    semesters,
+  } = useConductScoreDetail(studentId, semesterId);
   const [criteriaId, setCriteriaId] = useState("");
   const [points, setPoints] = useState("");
   const [result, setResult] = useState("");
@@ -41,6 +50,27 @@ export function ConductScoreDetails({
   const [reopenReason, setReopenReason] = useState("");
   const [adjustmentOpen, setAdjustmentOpen] = useState(false);
   const [confirming, setConfirming] = useState<"finalize" | "reopen" | null>(null);
+  if (!selectedSemesterId && !semesters.isPending) {
+    return (
+      <section className="space-y-4">
+        <Link
+          href="/admin/conduct-scores"
+          className="inline-flex items-center gap-2 text-sm font-semibold text-[#154a9b]"
+        >
+          <ArrowLeft size={16} />
+          {t.back}
+        </Link>
+        <p
+          role="status"
+          className="rounded-xl border border-[#d7e1ed] bg-white p-5 text-sm text-[#52647d]"
+        >
+          {semesters.error
+            ? extractServerErrorMessage(semesters.error, t.loadError)
+            : t.selectSemester}
+        </p>
+      </section>
+    );
+  }
   if (query.isPending) return <PageLoadingSkeleton />;
   if (!query.data) return <p className="rounded-2xl bg-red-50 p-4 text-red-700">{t.loadError}</p>;
   const { score } = query.data;
@@ -136,17 +166,18 @@ export function ConductScoreDetails({
 
           <div className="flex flex-col gap-2.5 sm:flex-row md:justify-end">
             {!isFinal ? (
-              <button
+              <Button
                 type="button"
                 onClick={() => setAdjustmentOpen(true)}
                 className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#154a9b] px-4 text-sm font-bold text-white shadow-[0_12px_26px_-15px_rgba(21,74,155,.75)] transition duration-200 hover:-translate-y-0.5 hover:bg-[#103f85] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#154a9b]/15 active:translate-y-0 active:scale-[.98]"
               >
                 <Plus size={17} />
                 {t.adjustment}
-              </button>
+              </Button>
             ) : null}
             {score ? (
-              <button
+              <Button
+                variant="secondary"
                 type="button"
                 disabled={isFinal && reopenReason.trim().length < 5}
                 onClick={() => setConfirming(isFinal ? "reopen" : "finalize")}
@@ -154,7 +185,7 @@ export function ConductScoreDetails({
               >
                 {isFinal ? <RotateCcw size={16} /> : <LockKeyhole size={16} />}
                 {isFinal ? t.reopen : t.finalize}
-              </button>
+              </Button>
             ) : null}
           </div>
         </div>
@@ -166,7 +197,7 @@ export function ConductScoreDetails({
                 <MessageSquareText size={17} className="text-[#154a9b]" />
                 {t.reopenReason}
               </span>
-              <textarea
+              <Textarea
                 value={reopenReason}
                 onChange={(event) => setReopenReason(event.target.value)}
                 minLength={5}
@@ -212,7 +243,7 @@ export function ConductScoreDetails({
           </label>
           <label className="block text-sm font-semibold text-[#40546f]">
             {t.result}
-            <input
+            <Input
               required
               maxLength={100}
               value={result}
@@ -223,7 +254,7 @@ export function ConductScoreDetails({
           </label>
           <label className="block text-sm font-semibold text-[#40546f]">
             {t.points}
-            <input
+            <Input
               required
               type="number"
               min={-100}
@@ -236,7 +267,7 @@ export function ConductScoreDetails({
           </label>
           <label className="block text-sm font-semibold text-[#40546f]">
             {t.reason}
-            <textarea
+            <Textarea
               required
               maxLength={500}
               value={adjustmentReason}
@@ -245,21 +276,22 @@ export function ConductScoreDetails({
             />
           </label>
           <div className="flex flex-col-reverse gap-3 border-t border-[#e6ebf2] pt-5 sm:flex-row sm:justify-end">
-            <button
+            <Button
+              variant="secondary"
               type="button"
               disabled={adjust.isPending}
               onClick={closeAdjustment}
               className="rounded-xl border border-[#cdd9e7] px-4 py-2.5 text-sm font-bold text-[#52647d] transition hover:bg-[#f5f7fb] disabled:opacity-50"
             >
               {t.cancel}
-            </button>
-            <button
+            </Button>
+            <Button
               type="submit"
               disabled={adjust.isPending || !adjustmentValid}
               className="rounded-xl bg-[#154a9b] px-4 py-2.5 text-sm font-bold text-white transition hover:bg-[#103f85] disabled:cursor-not-allowed disabled:opacity-50"
             >
               {adjust.isPending ? t.saving : t.save}
-            </button>
+            </Button>
           </div>
         </form>
       </Modal>

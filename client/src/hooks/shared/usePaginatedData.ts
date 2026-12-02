@@ -18,7 +18,7 @@ export function usePaginatedData<T>(
   baseQueryKey: readonly unknown[],
   fetcher: (page: number, limit: number) => Promise<PaginatedResponse<T>>,
   limit = 50,
-  options: { refetchOnMount?: boolean; staleTime?: number } = {},
+  options: { refetchOnMount?: boolean; staleTime?: number; enabled?: boolean } = {},
 ) {
   const queryClient = useQueryClient();
   const [page, setPageState] = useState(() => {
@@ -37,13 +37,19 @@ export function usePaginatedData<T>(
     }
   }, []);
   const baseKeyString = JSON.stringify(baseQueryKey);
-  const prevBaseKeyRef = useRef(baseKeyString);
+  const prevBaseKeyRef = useRef(options.enabled === false ? null : baseKeyString);
   useEffect(() => {
+    if (options.enabled === false) return;
+    // Preserve the URL page when reference data enables a query for the first time.
+    if (prevBaseKeyRef.current === null) {
+      prevBaseKeyRef.current = baseKeyString;
+      return;
+    }
     if (prevBaseKeyRef.current !== baseKeyString) {
       prevBaseKeyRef.current = baseKeyString;
       if (page !== 1) setPage(1);
     }
-  }, [baseKeyString, page, setPage]);
+  }, [baseKeyString, options.enabled, page, setPage]);
 
   const query = useQuery({
     queryKey: [...baseQueryKey, page, limit],

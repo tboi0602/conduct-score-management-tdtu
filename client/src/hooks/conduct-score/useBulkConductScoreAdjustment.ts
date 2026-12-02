@@ -1,14 +1,16 @@
 "use client";
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useMemo, useState, type ChangeEvent } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMemo, useState, type ChangeEvent, type FormEvent } from "react";
 
 import { useLanguage } from "@/components/i18n/LanguageProvider";
 import { useToast } from "@/components/ui/ToastProvider";
+import { useApi } from "@/hooks/api/useApi";
 import { conductScoreMessages } from "@/i18n/conduct-score-messages";
 import { queryKeys } from "@/lib/query-keys";
 import { conductScoreService } from "@/services/conduct-scores";
 import { eventService } from "@/services/events";
+import type { BulkConductScoreAdjustmentResult } from "@/types/conduct-score";
 
 type InputMode = "MANUAL" | "EXCEL";
 
@@ -31,6 +33,11 @@ export function useBulkConductScoreAdjustment(semesterId: string) {
   const { showToast } = useToast();
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
+  const [activeSemesterId, setActiveSemesterId] = useState(semesterId);
+  const [response, setResponse] = useState<BulkConductScoreAdjustmentResult | null>(null);
+  const [isImporting, setIsImporting] = useState(false);
+  const { execute, isLoading: isSaving, error: actionError, clearError } = useApi();
+  const busy = isSaving || isImporting;
   const [criteriaId, setCriteriaId] = useState("");
   const [reason, setReason] = useState("");
   const [result, setResult] = useState("");
@@ -41,7 +48,8 @@ export function useBulkConductScoreAdjustment(semesterId: string) {
   const [fileError, setFileError] = useState("");
 
   const criteria = useQuery({
-    queryKey: [...queryKeys.conductScores.all, "criteria-options"],
+    queryKey: queryKeys.conductScores.criteria,
+    enabled: open,
     queryFn: () => eventService.criteria(1, undefined, 100),
     staleTime: 10 * 60_000,
   });
@@ -49,32 +57,50 @@ export function useBulkConductScoreAdjustment(semesterId: string) {
   const manualCodes = useMemo(() => uniqueCodes(manualInput.split(/\r?\n/)), [manualInput]);
   const studentCodes = inputMode === "MANUAL" ? manualCodes : importedCodes;
 
-  const mutation = useMutation({
-    mutationFn: () =>
-      conductScoreService
-        .bulkAdjust({
+  const valid =
+    Boolean(activeSemesterId && selectedCriterion) &&
+    reason.trim().length >= 5 &&
+    reason.trim().length <= 500 &&
+    result.trim().length > 0 &&
+    result.trim().length <= 100 &&
+    studentCodes.length > 0 &&
+    studentCodes.length <= 5_000;
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!valid || busy) return;
+    void execute(
+      () =>
+        conductScoreService.bulkAdjust({
           operationId: crypto.randomUUID(),
-          semesterId,
+          semesterId: activeSemesterId,
           criteriaId,
           reason: reason.trim(),
           result: result.trim(),
           studentCodes,
-        })
-        .then((response) => response.data),
-    onSuccess: async (response) => {
-      showToast(messages.bulkAdjustmentSuccess.replace("{count}", String(response.applied)));
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: queryKeys.conductScores.all }),
-        queryClient.invalidateQueries({ queryKey: ["admin", "dashboard"] }),
-      ]);
-    },
-    onError: () => showToast(messages.bulkAdjustmentError, "error"),
-  });
+        }),
+      {
+        fallbackMessage: messages.bulkAdjustmentError,
+        onSuccess: async ({ data }) => {
+          setResponse(data);
+          showToast(messages.bulkAdjustmentSuccess.replace("{count}", String(data.applied)));
+          await Promise.all([
+            queryClient.invalidateQueries({ queryKey: queryKeys.conductScores.all }),
+            queryClient.invalidateQueries({ queryKey: queryKeys.dashboardAll }),
+          ]);
+        },
+      },
+    );
+  }
 
   const importExcel = async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     event.target.value = "";
-    if (!file) return;
+    if (!file || busy) return;
+    setIsImporting(true);
+    setImportedCodes([]);
+    setResponse(null);
+    clearError();
     setFileError("");
     setFileName(file.name);
     try {
@@ -90,18 +116,27 @@ export function useBulkConductScoreAdjustment(semesterId: string) {
     } catch {
       setImportedCodes([]);
       setFileError(messages.invalidExcelFile);
+    } finally {
+      setIsImporting(false);
     }
   };
 
   const close = () => {
-    if (mutation.isPending) return;
+    if (busy) return;
     setOpen(false);
-    mutation.reset();
+    clearError();
   };
 
   return {
     open,
-    setOpen,
+    activeSemesterId,
+    openForm: () => {
+      if (!semesterId || busy) return;
+      setActiveSemesterId(semesterId);
+      setResponse(null);
+      clearError();
+      setOpen(true);
+    },
     close,
     criteria,
     criteriaId,
@@ -120,12 +155,11 @@ export function useBulkConductScoreAdjustment(semesterId: string) {
     fileError,
     importExcel,
     studentCodes,
-    mutation,
-    valid:
-      Boolean(semesterId && criteriaId) &&
-      reason.trim().length >= 5 &&
-      Boolean(result.trim()) &&
-      studentCodes.length > 0 &&
-      studentCodes.length <= 5_000,
+    response,
+    busy,
+    isSaving,
+    actionError,
+    submit,
+    valid,
   };
 }

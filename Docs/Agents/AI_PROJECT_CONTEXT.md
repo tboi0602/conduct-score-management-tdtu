@@ -61,6 +61,9 @@ data, Redis refresh sessions, RabbitMQ infrastructure, and the Admin client are 
 - Locale is stored under localStorage key `locale` and must survive reloads.
 - TanStack Query is the server-state cache. Do not duplicate API state into unrelated local state.
 - Boneyard skeletons are preferred for page/data loading; action-level progress may stay compact.
+- Admin conduct-score lists and detail links without an explicit semester select the semester
+  containing today's Vietnam calendar date, including both boundary dates. Otherwise they select
+  the most recently ended semester. An explicit `semesterId` takes precedence.
 - Admin event and criteria management lives at `/admin/events` and `/admin/criteria`.
   These screens reuse shared tables, modals, selects and bilingual labels, and gate actions
   with permissions from `/auth/me`. Event forms use paginated criterion/semester lookups.
