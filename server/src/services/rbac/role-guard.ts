@@ -25,6 +25,8 @@ export async function getActorPermissions(actorId: string): Promise<Set<string>>
   return perms;
 }
 
+const ASSIGN_ROLE_PERMISSION = "user.assign-role";
+
 export type AssignRolesContext = {
   /** Roles the target already holds; keeping them is not an escalation. */
   currentRoleIds?: string[];
@@ -33,8 +35,9 @@ export type AssignRolesContext = {
 /**
  * Validates that every role exists and that the actor may grant it:
  * - an actor holding `*` may assign any role;
- * - otherwise each newly added role must not contain `*` and its permissions must be a subset
- *   of the actor's permissions.
+ * - nobody else may add a role containing `*`;
+ * - an actor holding `user.assign-role` may assign any other role;
+ * - otherwise a newly added role's permissions must be a subset of the actor's permissions.
  */
 export async function assertAssignableRoles(
   actorId: string,
@@ -62,6 +65,7 @@ export async function assertAssignableRoles(
     if (hasWildcard) {
       throw new ApiError(403, "Cannot assign a role with wildcard (*) permission");
     }
+    if (actorPerms.has(ASSIGN_ROLE_PERMISSION)) continue;
     const exceeds = role.rolePermissions.some(
       ({ permission }) => !actorPerms.has(permission.permission),
     );
@@ -103,9 +107,12 @@ export async function listAssignableRolesForActor(actorId: string) {
     orderBy: [{ code: "asc" }, { id: "asc" }],
   });
   if (actorPerms.has("*")) return roles;
+  const canAssignAnyRole = actorPerms.has(ASSIGN_ROLE_PERMISSION);
   return roles.filter((role) =>
     role.rolePermissions.every(
-      ({ permission }) => permission.permission !== "*" && actorPerms.has(permission.permission),
+      ({ permission }) =>
+        permission.permission !== "*" &&
+        (canAssignAnyRole || actorPerms.has(permission.permission)),
     ),
   );
 }
