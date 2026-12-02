@@ -1,121 +1,153 @@
 "use client";
-import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+
+import { useCallback, useRef, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { useLanguage } from "@/components/i18n/LanguageProvider";
+import { useApi, extractServerErrorMessage } from "@/hooks/api/useApi";
+import { useAcademicForm } from "@/hooks/academic/useAcademicForm";
+import { useAcademicOptions } from "@/hooks/academic/useAcademicOptions";
+import { useAdminAccess } from "@/hooks/auth/useAdminAccess";
+import { useAdminTranslations } from "@/hooks/layout/useAdminTranslations";
 import { useDebounce } from "@/hooks/shared/useDebounce";
 import { usePaginatedData } from "@/hooks/shared/usePaginatedData";
+import { useUrlQueryState } from "@/hooks/shared/useUrlQueryState";
+import { academicMessages } from "@/i18n";
 import { queryKeys } from "@/lib/query-keys";
 import { adminService } from "@/services/admin";
-import type { AcademicKind, AcademicPayload, AcademicRecord } from "@/types/admin";
-import { useLanguage } from "@/components/i18n/LanguageProvider";
-import { useToast } from "@/components/ui/ToastProvider";
+import type { AcademicKind, AcademicRecord } from "@/types/admin";
 
 export function useAcademicManagement(kind: AcademicKind) {
-  const { message } = useLanguage();
-  const locale = message.common;
-  const { showToast } = useToast();
+  const { message, locale } = useLanguage();
+  const { t } = useAdminTranslations();
+  const { can, profile } = useAdminAccess();
+  const text = academicMessages[locale];
+  const isClass = kind === "classes";
+  const canCreate = can(isClass ? "academic.class.create" : "academic.create");
+  const canEdit = can(isClass ? "academic.class.update" : "academic.update");
+  const canDelete = can("academic.delete");
+  const classScoped = isClass && !can("event.manage-any-unit");
+  const scopedFaculty = classScoped ? profile?.effectiveFaculty : undefined;
+  const showFacultyFilter = kind !== "faculties" && !classScoped;
+
   const queryClient = useQueryClient();
-  const [searchTerm, setSearchTerm] = useState("");
-  const search = useDebounce(searchTerm.trim(), 500);
-  const [facultyId, setFacultyId] = useState("");
-  const [majorId, setMajorId] = useState("");
-  const fetcher = useCallback(
-    (page: number, limit: number) =>
+  const { execute, isLoading: deletingPending } = useApi();
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const busy = useRef(false);
+  const [searchTerm, setSearchTerm] = useUrlQueryState("search");
+  const [facultyParam, setFacultyParam] = useUrlQueryState("facultyId");
+  const [majorParam, setMajorParam] = useUrlQueryState("majorId");
+  const debouncedSearch = useDebounce(searchTerm.trim(), 500);
+  const search = debouncedSearch.length >= 3 ? debouncedSearch : undefined;
+  const facultyId = showFacultyFilter ? facultyParam : "";
+  const majorId = isClass ? majorParam : "";
+  const optionQuery = useAcademicOptions();
+  const faculties = optionQuery.data?.data ?? [];
+  const filterFacultyId = scopedFaculty?.id ?? facultyId;
+  const filterMajors = filterFacultyId
+    ? (faculties.find((faculty) => faculty.id === filterFacultyId)?.majors ?? [])
+    : classScoped
+      ? []
+      : faculties.flatMap((faculty) => faculty.majors);
+  const list = usePaginatedData(
+    queryKeys.academic.list(kind, search, facultyId, majorId),
+    (page, limit) =>
       adminService.listAcademic(kind, page, limit, {
-        search: search.length >= 3 ? search : undefined,
+        search,
         facultyId: facultyId || undefined,
         majorId: majorId || undefined,
       }),
-    [facultyId, kind, majorId, search],
   );
-  const list = usePaginatedData(queryKeys.academic.list(kind, search, facultyId, majorId), fetcher);
-  const options = useQuery({
-    queryKey: queryKeys.academic.options,
-    queryFn: adminService.getAcademicOptions,
-    staleTime: 60 * 60_000,
-  });
-  const [editing, setEditing] = useState<AcademicRecord | null>(null);
+  const listError = list.requestError
+    ? extractServerErrorMessage(list.requestError, t.loadError)
+    : null;
+
   const [deleting, setDeleting] = useState<AcademicRecord | null>(null);
-  const [open, setOpen] = useState(false);
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const { setPage } = list;
-  useEffect(() => setPage(1), [facultyId, majorId, search, setPage]);
-  const submit = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const form = new FormData(event.currentTarget);
-    const payload: AcademicPayload = {
-      code: String(form.get("code") ?? ""),
-      name: String(form.get("name") ?? ""),
-      facultyId: String(form.get("facultyId") ?? "") || undefined,
-      majorId: String(form.get("majorId") ?? "") || undefined,
-    };
-    setSaving(true);
-    setError(null);
+
+  function changeFacultyFilter(value: string) {
+    setFacultyParam(value);
+    if (isClass && value !== facultyId) setMajorParam("");
+  }
+
+  function clearFilters() {
+    setSearchTerm("");
+    setFacultyParam("");
+    setMajorParam("");
+  }
+
+  const selectDelete = useCallback((item: AcademicRecord | null) => {
+    if (busy.current) return;
+    setDeleteError(null);
+    setDeleting(item);
+  }, []);
+
+  function refreshCatalogs() {
+    // Names, parent relationships and counts affect other lists, filters and organizing units.
+    void Promise.all([
+      queryClient.invalidateQueries({ queryKey: queryKeys.academic.all }),
+      queryClient.invalidateQueries({ queryKey: queryKeys.organizers.all }),
+    ]);
+  }
+
+  const form = useAcademicForm({
+    kind,
+    faculties,
+    scopedFacultyId: scopedFaculty?.id,
+    canCreate: canCreate && (!classScoped || Boolean(scopedFaculty)),
+    canEdit,
+    busy,
+    onSaved: refreshCatalogs,
+  });
+
+  async function confirmDelete() {
+    if (!deleting || !canDelete || busy.current) return;
+    setDeleteError(null);
+    busy.current = true;
     try {
-      if (editing) await adminService.updateAcademic(kind, editing.id, payload);
-      else await adminService.createAcademic(kind, payload);
-      setOpen(false);
-      setEditing(null);
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: queryKeys.academic.all }),
-        queryClient.invalidateQueries({ queryKey: queryKeys.academic.options }),
-        queryClient.invalidateQueries({ queryKey: queryKeys.organizers.all }),
-      ]);
-      showToast(locale.academicSaved);
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : locale.saveDataError);
-      showToast(locale.academicSaveError, "error");
+      await execute(() => adminService.deleteAcademic(kind, deleting.id), {
+        successMessage: message.common.academicDeleted,
+        fallbackMessage: message.common.academicDeleteError,
+        onError: setDeleteError,
+        onSuccess: () => {
+          if (list.page > 1 && !list.pagination.hasNextPage && list.items.length === 1) {
+            list.setPage(list.page - 1);
+          }
+          setDeleting(null);
+          refreshCatalogs();
+        },
+      });
     } finally {
-      setSaving(false);
+      busy.current = false;
     }
-  };
-  const confirmDelete = async () => {
-    if (!deleting) return;
-    try {
-      await adminService.deleteAcademic(kind, deleting.id);
-      if (list.items.length === 1 && !list.pagination.hasNextPage && list.page > 1)
-        list.setPage(list.page - 1);
-      setDeleting(null);
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: queryKeys.academic.all }),
-        queryClient.invalidateQueries({ queryKey: queryKeys.academic.options }),
-        queryClient.invalidateQueries({ queryKey: queryKeys.organizers.all }),
-      ]);
-      showToast(locale.academicDeleted);
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : locale.deleteDataError);
-      showToast(locale.academicDeleteError, "error");
-    }
-  };
+  }
+
   return {
     ...list,
-    options: options.data?.data ?? [],
+    text,
+    listError,
+    canCreate: canCreate && (!classScoped || Boolean(scopedFaculty)),
+    canEdit,
+    canDelete,
     searchTerm,
     setSearchTerm,
     facultyId,
-    setFacultyId,
     majorId,
-    setMajorId,
-    editing,
+    setMajorId: setMajorParam,
+    changeFacultyFilter,
+    clearFilters,
+    showFacultyFilter,
+    faculties,
+    filterMajors,
+    classScoped,
+    scopedFaculty,
+    optionsError: optionQuery.error
+      ? extractServerErrorMessage(optionQuery.error, t.loadError)
+      : null,
+    form,
     deleting,
-    setDeleting,
-    open,
-    saving,
-    error,
-    submit,
+    deletingPending,
+    deleteError,
+    selectDelete,
     confirmDelete,
-    openCreate: () => {
-      setEditing(null);
-      setError(null);
-      setOpen(true);
-    },
-    openEdit: (item: AcademicRecord) => {
-      setEditing(item);
-      setError(null);
-      setOpen(true);
-    },
-    close: () => {
-      if (!saving) setOpen(false);
-    },
+    searchHint: searchTerm.trim() && searchTerm.trim().length < 3 ? t.searchHint : null,
   };
 }

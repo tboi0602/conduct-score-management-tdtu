@@ -1,236 +1,191 @@
 "use client";
-import { Pencil, Plus, Search, Trash2 } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
-import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
-import { ManagementTable } from "@/components/admin/ManagementTable";
-import { inputClass, primaryButton, secondaryButton } from "@/components/admin/management-styles";
+
+import { useMemo } from "react";
+import { Pencil, Plus, Trash2 } from "lucide-react";
+import { AcademicForm } from "@/components/admin/academic/AcademicForm";
+import { Button } from "@/components/ui/Button";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { CustomSelect } from "@/components/ui/CustomSelect";
 import { IconButton } from "@/components/ui/IconButton";
-import { Modal } from "@/components/ui/Modal";
+import { SheetTable } from "@/components/ui/SheetTable";
+import { SheetToolbar } from "@/components/ui/SheetToolbar";
 import { useAcademicManagement } from "@/hooks/academic/useAcademicManagement";
-import { useAdminAccess } from "@/hooks/auth/useAdminAccess";
-import { useAdminTranslations } from "@/hooks/layout/useAdminTranslations";
-import type { AcademicKind } from "@/types/admin";
-import { academicMessages } from "@/i18n";
+import { useColumns, type ColumnDef } from "@/hooks/ui/useColumns";
+import type { AcademicKind, AcademicRecord } from "@/types/admin";
 
-const copy = academicMessages;
 export function AcademicManagement({ kind }: { kind: AcademicKind }) {
   const state = useAcademicManagement(kind);
-  const { can, profile } = useAdminAccess();
-  const { locale } = useAdminTranslations();
-  const text = copy[locale];
+  const { text, canEdit, canDelete, selectDelete } = state;
+  const { openForm } = state.form;
   const label = text[kind];
-  const [formFaculty, setFormFaculty] = useState(
-    state.editing?.facultyId ?? state.editing?.major?.faculty.id ?? "",
-  );
-  const [formMajor, setFormMajor] = useState(state.editing?.majorId ?? "");
-  const managesAllFaculties = can("academic.create");
-  const scopedFacultyId = managesAllFaculties ? "" : (profile?.effectiveFaculty?.id ?? "");
-  const selectedFacultyId = scopedFacultyId || formFaculty;
-  const availableFaculties = managesAllFaculties
-    ? state.options
-    : state.options.filter((faculty) => faculty.id === scopedFacultyId);
-  const majors = useMemo(
-    () => state.options.find((faculty) => faculty.id === selectedFacultyId)?.majors ?? [],
-    [selectedFacultyId, state.options],
-  );
-  useEffect(() => {
-    if (scopedFacultyId) setFormFaculty(scopedFacultyId);
-  }, [scopedFacultyId]);
-  return (
-    <section>
-      <AdminPageHeader
-        eyebrow={text.group}
-        title={label.title}
-        description={`${text.manage} ${label.one.toLowerCase()}.`}
-        action={
-          can("academic.create") || (kind === "classes" && can("academic.class.create")) ? (
-            <button
-              className={primaryButton}
-              onClick={() => {
-                setFormFaculty(scopedFacultyId);
-                setFormMajor("");
-                state.openCreate();
-              }}
-            >
-              <Plus size={17} />
-              {text.add} {label.one}
-            </button>
-          ) : null
-        }
-      />
-      <div className="mt-7 grid gap-3 rounded-2xl border bg-white p-4 md:grid-cols-3">
-        <label className="relative">
-          <Search size={17} className="absolute left-3.5 top-1/2 -translate-y-1/2" />
-          <input
-            className={`${inputClass} mt-0 pl-10`}
-            value={state.searchTerm}
-            onChange={(event) => state.setSearchTerm(event.target.value)}
-            placeholder={`${text.search} ${label.one.toLowerCase()}`}
-          />
-        </label>
-        {kind !== "faculties" && managesAllFaculties ? (
-          <CustomSelect
-            value={state.facultyId}
-            onChange={(value) => {
-              state.setFacultyId(value);
-              state.setMajorId("");
-            }}
-            options={availableFaculties.map((faculty) => ({
-              value: faculty.id,
-              label: `${faculty.code} — ${faculty.name}`,
-            }))}
-            placeholder={text.allFaculties}
-          />
-        ) : null}
-        {kind === "classes" ? (
-          <CustomSelect
-            value={state.majorId}
-            onChange={state.setMajorId}
-            options={(
-              state.options.find((faculty) => faculty.id === state.facultyId)?.majors ?? []
-            ).map((major) => ({ value: major.id, label: `${major.code} — ${major.name}` }))}
-            placeholder={text.allMajors}
-            disabled={!state.facultyId}
-          />
-        ) : null}
-      </div>
-      <ManagementTable
-        headers={[
-          text.code,
-          `${text.name} ${label.one.toLowerCase()}`,
-          ...(kind === "faculties" ? [] : [text.parent]),
-          text.dependencies,
-          text.actions,
-        ]}
-        loading={state.isLoading}
-        fetching={state.isFetching}
-        error={state.requestError}
-        count={state.items.length}
-        pagination={state.pagination}
-        onPageChange={state.setPage}
-        retry={() => void state.reload()}
-      >
-        {state.items.map((item) => (
-          <tr key={item.id} className="hover:bg-[#f9fbfd]">
-            <td className="px-5 py-4 font-mono font-bold">{item.code}</td>
-            <td className="px-5 py-4 font-semibold">{item.name}</td>
-            {kind === "faculties" ? null : (
-              <td className="px-5 py-4">{item.faculty?.name ?? item.major?.name ?? "—"}</td>
-            )}
-            <td className="px-5 py-4">
-              {item._count?.majors ?? item._count?.classes ?? item._count?.students ?? 0}
-            </td>
-            <td className="px-5 py-4">
-              <div className="flex justify-end gap-2">
-                {can("academic.update") || (kind === "classes" && can("academic.class.update")) ? (
-                  <IconButton
-                    label={text.edit}
-                    tone="brand"
-                    onClick={() => {
-                      setFormFaculty(item.facultyId ?? item.major?.faculty.id ?? "");
-                      setFormMajor(item.majorId ?? "");
-                      state.openEdit(item);
-                    }}
-                  >
-                    <Pencil size={16} />
-                  </IconButton>
-                ) : null}
-                {can("academic.delete") ? (
-                  <IconButton
-                    label={text.remove}
-                    tone="danger"
-                    onClick={() => state.setDeleting(item)}
-                  >
-                    <Trash2 size={16} />
-                  </IconButton>
-                ) : null}
-              </div>
-            </td>
-          </tr>
-        ))}
-      </ManagementTable>
-      <Modal
-        open={state.open}
-        onClose={state.close}
-        title={`${state.editing ? text.edit : text.add} ${label.one}`}
-      >
-        <form key={state.editing?.id ?? "new"} onSubmit={state.submit} className="space-y-5">
-          <label className="block text-sm font-semibold">
-            {text.code}
-            <input
-              name="code"
-              required
-              maxLength={50}
-              defaultValue={state.editing?.code ?? ""}
-              className={inputClass}
-            />
-          </label>
-          <label className="block text-sm font-semibold">
-            {text.name}
-            <input
-              name="name"
-              required
-              maxLength={150}
-              defaultValue={state.editing?.name ?? ""}
-              className={inputClass}
-            />
-          </label>
-          {kind !== "faculties" && managesAllFaculties ? (
-            <CustomSelect
-              name="facultyId"
-              value={formFaculty}
-              onChange={(value) => {
-                setFormFaculty(value);
-                setFormMajor("");
-              }}
-              options={availableFaculties.map((faculty) => ({
-                value: faculty.id,
-                label: `${faculty.code} — ${faculty.name}`,
-              }))}
-              placeholder={text.selectFaculty}
-            />
-          ) : kind !== "faculties" ? (
-            <div className="rounded-xl border border-[#d5e0ed] bg-[#f7faff] px-4 py-3">
-              <p className="text-xs font-semibold text-[#718096]">{text.parent}</p>
-              <p className="mt-1 text-sm font-bold text-[#263b58]">
-                {profile?.effectiveFaculty?.name ?? text.selectFaculty}
-              </p>
-              <input type="hidden" name="facultyId" value={selectedFacultyId} />
-            </div>
-          ) : null}
-          {kind === "classes" ? (
-            <CustomSelect
-              name="majorId"
-              value={formMajor}
-              onChange={setFormMajor}
-              options={majors.map((major) => ({
-                value: major.id,
-                label: `${major.code} — ${major.name}`,
-              }))}
-              placeholder={text.selectMajor}
-              disabled={!formFaculty}
-            />
-          ) : null}
-          {state.error ? <p className="text-sm text-[#b72e3f]">{state.error}</p> : null}
-          <div className="flex justify-end gap-3">
-            <button type="button" className={secondaryButton} onClick={state.close}>
-              {text.cancel}
-            </button>
-            <button className={primaryButton} disabled={state.saving}>
-              {state.saving ? text.saving : text.save}
-            </button>
+  const columns = useMemo<ColumnDef<AcademicRecord>[]>(() => {
+    const definitions: ColumnDef<AcademicRecord>[] = [
+      {
+        key: "code",
+        title: text.code,
+        width: 135,
+        render: (item) => <span className="font-mono font-semibold">{item.code}</span>,
+      },
+      {
+        key: "name",
+        title: text.name,
+        minWidth: 220,
+        render: (item) => <span className="font-semibold">{item.name}</span>,
+      },
+    ];
+    if (kind !== "faculties") {
+      definitions.push({
+        key: "parent",
+        title: text.parent,
+        minWidth: 180,
+        render: (item) => item.faculty?.name ?? item.major?.name ?? "—",
+      });
+    }
+    definitions.push({
+      key: "dependencies",
+      title: text.dependencies,
+      width: 155,
+      align: "center",
+      render: (item) => item._count?.majors ?? item._count?.classes ?? item._count?.students ?? 0,
+    });
+    if (canEdit || canDelete) {
+      definitions.push({
+        key: "actions",
+        title: text.actions,
+        width: 100,
+        align: "right",
+        sticky: "right",
+        render: (item) => (
+          <div className="flex justify-end gap-1">
+            {canEdit ? (
+              <IconButton
+                label={text.edit}
+                tone="brand"
+                className="!h-7 !w-7 !rounded-lg"
+                onClick={(event) => {
+                  event.stopPropagation();
+                  openForm(item);
+                }}
+              >
+                <Pencil size={14} />
+              </IconButton>
+            ) : null}
+            {canDelete ? (
+              <IconButton
+                label={text.remove}
+                tone="danger"
+                className="!h-7 !w-7 !rounded-lg"
+                onClick={(event) => {
+                  event.stopPropagation();
+                  selectDelete(item);
+                }}
+              >
+                <Trash2 size={14} />
+              </IconButton>
+            ) : null}
           </div>
-        </form>
-      </Modal>
+        ),
+      });
+    }
+    return definitions;
+  }, [kind, text, canEdit, canDelete, openForm, selectDelete]);
+  const { allColumns, visibleColumns, hiddenKeys, toggleColumn } = useColumns(
+    columns,
+    `sheet.columns.academic.${kind}`,
+  );
+  const selectedFaculty = state.faculties.find((faculty) => faculty.id === state.facultyId);
+  const selectedMajor = state.filterMajors.find((major) => major.id === state.majorId);
+  const activeFilters = [
+    ...(state.facultyId
+      ? [{ key: "faculty", label: selectedFaculty?.name ?? text.selectFaculty }]
+      : []),
+    ...(state.majorId ? [{ key: "major", label: selectedMajor?.name ?? text.selectMajor }] : []),
+  ];
+
+  return (
+    <section
+      aria-label={label.title}
+      className="absolute inset-0 flex min-h-0 min-w-0 overflow-hidden"
+    >
+      <div className="min-h-0 min-w-0 flex-1 overflow-hidden">
+        <SheetTable
+          columns={visibleColumns}
+          data={state.items}
+          rowKey={(item) => item.id}
+          isLoading={state.isLoading || state.isFetching}
+          error={state.listError}
+          onRetry={() => void state.reload()}
+          pagination={state.pagination}
+          onPageChange={state.setPage}
+          toolbar={
+            <>
+              <SheetToolbar
+                search={state.searchTerm}
+                onSearchChange={state.setSearchTerm}
+                searchPlaceholder={label.search}
+                compactSearch
+                columns={allColumns}
+                hiddenColumnKeys={hiddenKeys}
+                onToggleColumn={toggleColumn}
+                activeFilters={activeFilters}
+                onClearFilters={state.clearFilters}
+                filters={
+                  <>
+                    {state.showFacultyFilter ? (
+                      <CustomSelect
+                        value={state.facultyId}
+                        onChange={state.changeFacultyFilter}
+                        options={state.faculties.map((faculty) => ({
+                          value: faculty.id,
+                          label: `${faculty.code} — ${faculty.name}`,
+                        }))}
+                        placeholder={text.allFaculties}
+                        searchable
+                        className="w-48 shrink-0"
+                      />
+                    ) : null}
+                    {kind === "classes" ? (
+                      <CustomSelect
+                        value={state.majorId}
+                        onChange={state.setMajorId}
+                        options={state.filterMajors.map((major) => ({
+                          value: major.id,
+                          label: `${major.code} — ${major.name}`,
+                        }))}
+                        placeholder={text.allMajors}
+                        disabled={state.classScoped && !state.scopedFaculty}
+                        searchable
+                        className="w-48 shrink-0"
+                      />
+                    ) : null}
+                  </>
+                }
+                actions={
+                  state.canCreate ? (
+                    <Button size="sm" onClick={() => openForm(null)}>
+                      <Plus size={14} />
+                      {label.add}
+                    </Button>
+                  ) : undefined
+                }
+              />
+              {state.searchHint ? (
+                <p className="bg-[#f7f9fc] px-3 pb-2 text-xs text-[#52647d]">{state.searchHint}</p>
+              ) : null}
+            </>
+          }
+        />
+      </div>
+      <AcademicForm kind={kind} state={state} />
       <ConfirmDialog
         open={Boolean(state.deleting)}
-        onClose={() => state.setDeleting(null)}
-        onConfirm={state.confirmDelete}
-        title={`${text.remove} ${label.one}?`}
-        subject={state.deleting?.name ?? ""}
+        onClose={() => state.selectDelete(null)}
+        onConfirm={() => void state.confirmDelete()}
+        title={label.delete}
+        subject={state.deleting?.name}
         description={text.deleteHint}
+        pending={state.deletingPending}
+        error={state.deleteError}
       />
     </section>
   );
