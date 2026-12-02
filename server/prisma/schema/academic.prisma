@@ -1,13 +1,14 @@
 // Khoa
 model Faculty {
-  id              String           @id @default(uuid()) @db.Uuid
-  code            String           @unique @db.VarChar(20)
-  name            String           @db.VarChar(150)
+  id              String            @id @default(uuid()) @db.Uuid
+  code            String            @unique @db.VarChar(20)
+  name            String            @db.VarChar(150)
   majors          Major[]
   primaryUsers    User[]
   organizingUnits OrganizingUnit[]
-  createdAt       DateTime         @default(now())
-  updatedAt       DateTime         @updatedAt
+  kpiTarget       FacultyKpiTarget?
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
 
   @@index([code, id])
   @@map("faculties")
