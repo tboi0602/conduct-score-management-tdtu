@@ -25,15 +25,24 @@ jobs:
           BASE: ${{ github.event.pull_request.base.ref }}
           URL: ${{ github.event.pull_request.html_url }}
         run: |
+          # Bot Zalo không hỗ trợ tag thật, tên chỉ hiển thị dạng chữ.
+          zalo_name() {
+            case "$1" in
+              MinTrisss) echo "@Trần Như Minh Trí" ;;
+              tboi0602) echo "@Huỳnh Tấn Tài" ;;
+              *) echo "$1" ;;
+            esac
+          }
+          REVIEWER=tboi0602
           case "$STATUS" in
-            opened) LABEL="mới mở" ;;
-            reopened) LABEL="mở lại" ;;
-            ready_for_review) LABEL="sẵn sàng review" ;;
-            merged) LABEL="đã merge" ;;
-            *) LABEL="đã đóng" ;;
+            opened) HEADER="🚀 Có PR mới cần review" ;;
+            reopened) HEADER="🔁 PR được mở lại, cần review" ;;
+            ready_for_review) HEADER="👀 PR đã sẵn sàng để review" ;;
+            merged) HEADER="✅ PR đã được merge" ;;
+            *) HEADER="❌ PR đã đóng" ;;
           esac
-          TEXT=$(printf 'PR #%s %s\n%s\nTác giả: %s\n%s -> %s\n%s' \
-            "$NUMBER" "$LABEL" "$TITLE" "$AUTHOR" "$HEAD" "$BASE" "$URL")
+          TEXT=$(printf '%s: #%s\n\n📌 Tên PR: %s\n👤 Người tạo: %s\n🔍 Người review: %s\n🌿 Base: PR vào %s\n🔗 Link: %s' \
+            "$HEADER" "$NUMBER" "$TITLE" "$(zalo_name "$AUTHOR")" "$(zalo_name "$REVIEWER")" "$BASE" "$URL")
           for id in $CHAT_IDS; do
             jq -n --arg c "$id" --arg t "$TEXT" '{chat_id: $c, text: $t[0:2000]}' |
               curl -sS --max-time 30 -X POST "https://bot-api.zaloplatforms.com/bot$TOKEN/sendMessage" \
