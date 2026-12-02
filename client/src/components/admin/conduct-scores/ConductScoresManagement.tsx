@@ -1,29 +1,55 @@
 "use client";
 
-import { Eye, ListPlus, LockKeyhole, RotateCw } from "lucide-react";
-import { useRouter } from "next/navigation";
+import { ListPlus, LockKeyhole } from "lucide-react";
 import { BulkAdjustmentAction } from "@/components/admin/conduct-scores/BulkAdjustmentAction";
+import { ConductScoreDetailDrawer } from "@/components/admin/conduct-scores/ConductScoreDetailDrawer";
 import { ConductScoreFilters } from "@/components/admin/conduct-scores/ConductScoreFilters";
+import {
+  ConductScoreQuickAction,
+  type ConductScoreQuickActionType,
+} from "@/components/admin/conduct-scores/ConductScoreQuickAction";
+import { ConductScoreRowActions } from "@/components/admin/conduct-scores/ConductScoreRowActions";
+import { ConductScoreRankingTag } from "@/components/admin/conduct-scores/ConductScoreRankingTag";
 import { Button } from "@/components/ui/Button";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
-import { IconButton } from "@/components/ui/IconButton";
 import { SheetTable } from "@/components/ui/SheetTable";
 import { SheetToolbar } from "@/components/ui/SheetToolbar";
 import { StatusTag } from "@/components/ui/StatusTag";
 import { useConductScoresManagement } from "@/hooks/conduct-score/useConductScoresManagement";
+import { useAdminAccess } from "@/hooks/auth/useAdminAccess";
 import { useAdminTranslations } from "@/hooks/layout/useAdminTranslations";
+import { useUrlQueryState } from "@/hooks/shared/useUrlQueryState";
 import { useColumns, type ColumnDef } from "@/hooks/ui/useColumns";
+import { useState } from "react";
 import type { ConductScoreListItem } from "@/types/conduct-score";
 
 export function ConductScoresManagement() {
   const state = useConductScoresManagement();
   const { t, filters, selection, finalization } = state;
   const { t: admin } = useAdminTranslations();
-  const router = useRouter();
+  const [detailStudentId, setDetailStudentId] = useUrlQueryState("student");
   const openDetail = (item: ConductScoreListItem) => {
-    router.push(
-      `/admin/conduct-scores/${item.student.id}?semesterId=${encodeURIComponent(filters.semesterId)}`,
-    );
+    // Only one side panel at a time; a bulk adjustment being saved stays open.
+    if (state.adjustment.busy) return;
+    state.adjustment.close();
+    setQuickAction(null);
+    setDetailStudentId(item.student.id);
+  };
+  const { can } = useAdminAccess();
+  const rowPermissions = {
+    adjust: can("conduct-score.manage"),
+    finalize: can("conduct-score.finalize"),
+    reopen: can("conduct-score.reopen"),
+  };
+  const [quickAction, setQuickAction] = useState<{
+    studentId: string;
+    type: ConductScoreQuickActionType;
+  } | null>(null);
+  const runQuickAction = (studentId: string, type: ConductScoreQuickActionType) => {
+    if (state.adjustment.busy) return;
+    state.adjustment.close();
+    setDetailStudentId("");
+    setQuickAction({ studentId, type });
   };
   const definitions: ColumnDef<ConductScoreListItem>[] = [
     {
@@ -70,7 +96,7 @@ export function ConductScoresManagement() {
       key: "ranking",
       title: t.ranking,
       width: 130,
-      render: ({ score }) => (score ? t.rankings[score.ranking] : "—"),
+      render: ({ score }) => (score ? <ConductScoreRankingTag ranking={score.ranking} /> : "—"),
     },
     {
       key: "status",
@@ -82,26 +108,25 @@ export function ConductScoresManagement() {
         </StatusTag>
       ),
     },
-    {
-      key: "actions",
-      title: t.actions,
-      width: 80,
-      align: "right",
-      sticky: "right",
-      render: (item) => (
-        <IconButton
-          label={`${t.view} · ${item.student.user.name}`}
-          tone="brand"
-          className="!h-7 !w-7 !rounded-lg"
-          onClick={(event) => {
-            event.stopPropagation();
-            openDetail(item);
-          }}
-        >
-          <Eye size={14} />
-        </IconButton>
-      ),
-    },
+    ...(Object.values(rowPermissions).some(Boolean)
+      ? [
+          {
+            key: "actions",
+            title: t.actions,
+            width: 100,
+            align: "right" as const,
+            sticky: "right" as const,
+            render: (item: ConductScoreListItem) => (
+              <ConductScoreRowActions
+                item={item}
+                permissions={rowPermissions}
+                disabled={Boolean(quickAction) || !state.ready || state.isFetching}
+                onAction={(type) => runQuickAction(item.student.id, type)}
+              />
+            ),
+          },
+        ]
+      : []),
   ];
   const { visibleColumns, allColumns, hiddenKeys, toggleColumn } = useColumns(
     definitions,
@@ -161,6 +186,7 @@ export function ConductScoresManagement() {
           pagination={state.ready ? state.pagination : undefined}
           onPageChange={state.setPage}
           onRowClick={openDetail}
+          activeRowId={detailStudentId || null}
           rowSelection={
             state.canFinalize
               ? {
@@ -195,15 +221,16 @@ export function ConductScoresManagement() {
                 onToggleColumn={toggleColumn}
                 actions={
                   <>
-                    <IconButton
-                      label={admin.refreshData}
-                      disabled={state.isFetching}
-                      onClick={() => void state.reload()}
-                    >
-                      <RotateCw size={14} />
-                    </IconButton>
                     {state.canAdjust ? (
-                      <Button size="sm" disabled={!state.ready} onClick={state.adjustment.openForm}>
+                      <Button
+                        size="sm"
+                        disabled={!state.ready}
+                        onClick={() => {
+                          setDetailStudentId("");
+                          setQuickAction(null);
+                          state.adjustment.openForm();
+                        }}
+                      >
                         <ListPlus size={14} />
                         {t.bulkAdjustment}
                       </Button>
@@ -246,6 +273,24 @@ export function ConductScoresManagement() {
           }
         />
       </div>
+      <ConductScoreDetailDrawer
+        studentId={detailStudentId}
+        semesterId={filters.semesterId}
+        onClose={() => setDetailStudentId("")}
+      />
+      {quickAction ? (
+        <ConductScoreQuickAction
+          key={`${quickAction.studentId}:${quickAction.type}`}
+          studentId={quickAction.studentId}
+          semesterId={filters.semesterId}
+          type={quickAction.type}
+          onDone={() => setQuickAction(null)}
+          onLoadError={() => {
+            setDetailStudentId(quickAction.studentId);
+            setQuickAction(null);
+          }}
+        />
+      ) : null}
       {state.canAdjust ? (
         <BulkAdjustmentAction
           state={state.adjustment}

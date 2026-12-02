@@ -91,9 +91,6 @@ export const conductScoreMessages = {
     reopenReason: "Lý do mở lại",
     reopenReasonPlaceholder: "Nhập lý do cần mở lại bảng điểm...",
     reopenReasonHint: "Lý do cần có ít nhất 5 ký tự và sẽ được lưu trong lịch sử thao tác.",
-    draftStatusDescription:
-      "Bảng điểm vẫn có thể điều chỉnh. Hãy kiểm tra các tiêu chí trước khi chốt kết quả.",
-    finalStatusDescription: "Bảng điểm đã được khóa. Người có quyền có thể mở lại để điều chỉnh.",
     back: "Quay lại",
     source: "Nguồn",
     date: "Thời gian",
@@ -213,9 +210,6 @@ export const conductScoreMessages = {
     reopenReasonPlaceholder: "Enter why this score needs to be reopened...",
     reopenReasonHint:
       "The reason must contain at least 5 characters and will be saved in the activity history.",
-    draftStatusDescription:
-      "This score can still be adjusted. Review all criteria before finalizing the result.",
-    finalStatusDescription: "This score is locked. Authorized users can reopen it for adjustment.",
     back: "Back",
     source: "Source",
     date: "Date",

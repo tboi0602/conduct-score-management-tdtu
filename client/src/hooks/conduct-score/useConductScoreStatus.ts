@@ -67,6 +67,10 @@ export function useConductScoreStatus({
     reason,
     setReason,
     open,
+    reset: () => {
+      setAction(null);
+      request.clearError();
+    },
     confirm,
     valid,
     close: () => {

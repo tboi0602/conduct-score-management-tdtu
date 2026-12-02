@@ -1,6 +1,7 @@
 "use client";
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect } from "react";
 import { useAdminAccess } from "@/hooks/auth/useAdminAccess";
 import { useConductScoreAdjustment } from "@/hooks/conduct-score/useConductScoreAdjustment";
 import { useConductScoreStatus } from "@/hooks/conduct-score/useConductScoreStatus";
@@ -52,6 +53,13 @@ export function useConductScoreDetail(studentId: string, requestedSemesterId: st
     canReopen,
     onWritten,
   });
+
+  // The panel stays mounted: never carry an open form or dialog over to another student.
+  useEffect(() => {
+    adjustment.reset();
+    status.reset();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [studentId, semesterId]);
 
   return {
     query,
