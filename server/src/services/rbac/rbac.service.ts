@@ -97,9 +97,14 @@ export async function listRoles(params: PaginationParams, search?: string, actor
   ]);
 
   return {
-    items: items.map((role) => ({ ...role, isSystem: PROTECTED_ROLE_CODES.has(role.code) })),
+    // Chỉ vai trò quản trị (có quyền `*`) được bảo vệ; vai trò khác do người dùng cấu hình.
+    items: items.map((role) => ({ ...role, isSystem: grantsWildcard(role) })),
     pagination: createPaginationMeta(total, params),
   };
+}
+
+function grantsWildcard(role: { rolePermissions: { permission: { permission: string } }[] }) {
+  return role.rolePermissions.some(({ permission }) => permission.permission === "*");
 }
 
 async function assertPermissionIds(permissionIds: string[]): Promise<void> {
@@ -107,7 +112,6 @@ async function assertPermissionIds(permissionIds: string[]): Promise<void> {
   if (count !== new Set(permissionIds).size) throw new ApiError(400, t("rbac.permissionsNotExist"));
 }
 
-const PROTECTED_ROLE_CODES = new Set(["ADMIN", "STUDENT", "EVENT_ORGANIZER", "STUDENT_AFFAIRS"]);
 const ROLE_CODE_REGEX = /^[A-Z][A-Z0-9_]*$/;
 
 export async function createRole(
@@ -155,9 +159,12 @@ export async function updateRole(
       "Role code must contain only uppercase letters, numbers, and underscores",
     );
   }
-  const existing = await prisma.role.findUnique({ where: { id }, select: { code: true } });
+  const existing = await prisma.role.findUnique({
+    where: { id },
+    select: { code: true, ...roleInclude },
+  });
   if (!existing) throw new ApiError(404, t("rbac.resourceNotFound"));
-  if (PROTECTED_ROLE_CODES.has(existing.code) && existing.code !== normalizedCode) {
+  if (grantsWildcard(existing) && existing.code !== normalizedCode) {
     throw new ApiError(403, t("rbac.systemRoleCannotRename"));
   }
   if (permissionIds.length) await assertPermissionIds(permissionIds);
@@ -207,9 +214,9 @@ export async function updateRole(
 }
 
 export async function deleteRole(id: string) {
-  const existing = await prisma.role.findUnique({ where: { id }, select: { code: true } });
+  const existing = await prisma.role.findUnique({ where: { id }, include: roleInclude });
   if (!existing) throw new ApiError(404, t("rbac.resourceNotFound"));
-  if (PROTECTED_ROLE_CODES.has(existing.code)) {
+  if (grantsWildcard(existing)) {
     throw new ApiError(403, t("rbac.systemRoleCannotDelete"));
   }
   await prisma.role.delete({ where: { id } }).catch(mapNotFoundOrConflict);

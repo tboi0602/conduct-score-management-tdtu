@@ -28,15 +28,13 @@ export async function getActorPermissions(actorId: string): Promise<Set<string>>
 export type AssignRolesContext = {
   /** Roles the target already holds; keeping them is not an escalation. */
   currentRoleIds?: string[];
-  /** Whether the target is a student account (allows the default student role). */
-  targetIsStudent?: boolean;
 };
 
 /**
  * Validates that every role exists and that the actor may grant it:
  * - an actor holding `*` may assign any role;
  * - otherwise each newly added role must not contain `*` and its permissions must be a subset
- *   of the actor's permissions, except the default student role on a student account.
+ *   of the actor's permissions.
  */
 export async function assertAssignableRoles(
   actorId: string,
@@ -64,7 +62,6 @@ export async function assertAssignableRoles(
     if (hasWildcard) {
       throw new ApiError(403, "Cannot assign a role with wildcard (*) permission");
     }
-    if (role.isStudentDefault && context.targetIsStudent) continue;
     const exceeds = role.rolePermissions.some(
       ({ permission }) => !actorPerms.has(permission.permission),
     );
@@ -73,17 +70,6 @@ export async function assertAssignableRoles(
     }
   }
   return roles;
-}
-
-/** Adds the default student role when a student account would otherwise have none. */
-export async function withDefaultStudentRole(roleIds: string[]): Promise<string[]> {
-  const unique = [...new Set(roleIds)];
-  const defaults = await prisma.role.findMany({
-    where: { isStudentDefault: true },
-    select: { id: true },
-  });
-  if (defaults.some(({ id }) => unique.includes(id))) return unique;
-  return [...unique, ...defaults.map(({ id }) => id)];
 }
 
 /** Rejects permission grants the actor does not hold itself (used by role create/update). */
@@ -117,10 +103,9 @@ export async function listAssignableRolesForActor(actorId: string) {
     orderBy: [{ code: "asc" }, { id: "asc" }],
   });
   if (actorPerms.has("*")) return roles;
-  return roles.filter(
-    (role) =>
-      role.rolePermissions.every(({ permission }) => permission.permission !== "*") &&
-      (role.isStudentDefault ||
-        role.rolePermissions.every(({ permission }) => actorPerms.has(permission.permission))),
+  return roles.filter((role) =>
+    role.rolePermissions.every(
+      ({ permission }) => permission.permission !== "*" && actorPerms.has(permission.permission),
+    ),
   );
 }
