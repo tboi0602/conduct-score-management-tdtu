@@ -75,6 +75,7 @@ export function CriteriaManagement() {
             <IconButton
               label={t.edit}
               tone="brand"
+              className="!h-7 !w-7 !rounded-lg"
               onClick={(event) => {
                 event.stopPropagation();
                 state.openEdit(criterion);
@@ -87,6 +88,7 @@ export function CriteriaManagement() {
             <IconButton
               label={t.delete}
               tone="danger"
+              className="!h-7 !w-7 !rounded-lg"
               onClick={(event) => {
                 event.stopPropagation();
                 state.openDelete(criterion);
