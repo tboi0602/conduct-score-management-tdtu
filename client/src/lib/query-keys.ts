@@ -6,6 +6,7 @@ import type {
   OrganizerFilters,
   StudentEventFilters,
 } from "@/types/events";
+import type { ScoreGapFilters, ScoreGapSort } from "@/types/score-gap";
 
 export const queryKeys = {
   events: {
@@ -92,6 +93,18 @@ export const queryKeys = {
     detail: (studentId: string, semesterId: string) =>
       ["conduct-scores", "detail", studentId, semesterId] as const,
     mine: (semesterId: string) => ["conduct-scores", "mine", semesterId] as const,
+  },
+  scoreGaps: {
+    all: ["score-gaps"] as const,
+    list: (filters: ScoreGapFilters, sort: ScoreGapSort) =>
+      ["score-gaps", "list", filters, sort] as const,
+    summary: (filters: ScoreGapFilters) => ["score-gaps", "summary", filters] as const,
+    demand: (filters: ScoreGapFilters) => ["score-gaps", "demand", filters] as const,
+    groups: (filters: ScoreGapFilters) => ["score-gaps", "groups", filters] as const,
+  },
+  facultyKpi: {
+    all: ["faculty-kpi"] as const,
+    semester: (semesterId: string) => ["faculty-kpi", semesterId] as const,
   },
   dashboardAll: ["admin", "dashboard"] as const,
   dashboard: (semesterId?: string) => ["admin", "dashboard", semesterId] as const,

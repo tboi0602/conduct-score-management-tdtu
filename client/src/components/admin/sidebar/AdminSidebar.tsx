@@ -9,6 +9,7 @@ import {
   CalendarDays,
   CalendarRange,
   FileText,
+  Gauge,
   GraduationCap,
   KeyRound,
   LayoutDashboard,
@@ -20,6 +21,7 @@ import {
   ScanLine,
   School,
   ShieldCheck,
+  Target,
   UserRoundCog,
   Users,
 } from "lucide-react";
@@ -256,6 +258,24 @@ export function AdminSidebar({
             href="/admin/conduct-scores"
             label={conductScoreLabel}
             icon={<Award size={18} strokeWidth={2} />}
+            pathname={pathname}
+            collapsed={collapsed}
+          />
+        ) : null}
+        {can("conduct-score.read") ? (
+          <SidebarNavItem
+            href="/admin/score-gaps"
+            label={t.navScoreGaps}
+            icon={<Target size={18} strokeWidth={2} />}
+            pathname={pathname}
+            collapsed={collapsed}
+          />
+        ) : null}
+        {can("dashboard.read") ? (
+          <SidebarNavItem
+            href="/admin/faculty-kpi"
+            label={t.navFacultyKpi}
+            icon={<Gauge size={18} strokeWidth={2} />}
             pathname={pathname}
             collapsed={collapsed}
           />

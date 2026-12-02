@@ -6,6 +6,7 @@ import { useState } from "react";
 import { DashboardBreakdown } from "@/components/admin/dashboard/DashboardBreakdown";
 import { DashboardComparison } from "@/components/admin/dashboard/DashboardComparison";
 import { DashboardHeader } from "@/components/admin/dashboard/DashboardHeader";
+import { FacultyKpiCard } from "@/components/admin/dashboard/FacultyKpiCard";
 import { DashboardKpis } from "@/components/admin/dashboard/DashboardKpis";
 import { DashboardPermissionsModal } from "@/components/admin/dashboard/DashboardPermissionsModal";
 import { DashboardTopEvents } from "@/components/admin/dashboard/DashboardTopEvents";
@@ -130,6 +131,8 @@ export function EnhancedDashboard() {
           <DashboardRankingChart rankings={rankings} />
           <DashboardComparison data={data} />
         </div>
+
+        <FacultyKpiCard semesterId={state.semesterId} />
 
         <DashboardTopEvents events={data.topEvents} />
       </div>
