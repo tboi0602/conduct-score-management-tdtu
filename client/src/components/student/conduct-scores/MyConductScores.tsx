@@ -18,7 +18,7 @@ export function MyConductScores() {
           <div className="flex items-center gap-2.5">
             <span className="h-px w-7 bg-[#154a9b]" />
             <p className="text-xs font-bold uppercase tracking-[.16em] text-[#154a9b]">
-              Conduct Score
+              {t.myTitle}
             </p>
           </div>
           <h1 className="mt-3 text-3xl font-bold tracking-[-.035em] text-[#102a50] sm:text-4xl">
@@ -37,10 +37,15 @@ export function MyConductScores() {
           }))}
         />
       </header>
-      {state.score.isPending ? (
+      {state.semesters.isPending || (state.semesterId && state.score.isPending) ? (
         <div className="mt-6">
           <PageLoadingSkeleton />
         </div>
+      ) : null}
+      {!state.semesters.isPending && !state.semesters.error && !state.semesterId ? (
+        <p role="status" className="mt-6 text-sm text-[#52647d]">
+          {state.semesters.data?.data.length ? t.selectSemester : t.noSemesters}
+        </p>
       ) : null}
       {state.score.error ? (
         <p className="mt-6 rounded-2xl bg-red-50 p-4 text-red-700">{t.loadError}</p>

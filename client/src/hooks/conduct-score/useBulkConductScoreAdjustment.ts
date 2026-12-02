@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useMemo, useState, type ChangeEvent, type FormEvent } from "react";
+import { useMemo, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 
 import { useLanguage } from "@/components/i18n/LanguageProvider";
 import { useToast } from "@/components/ui/ToastProvider";
@@ -34,7 +34,9 @@ export function useBulkConductScoreAdjustment(semesterId: string) {
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
   const [activeSemesterId, setActiveSemesterId] = useState(semesterId);
-  const [response, setResponse] = useState<BulkConductScoreAdjustmentResult | null>(null);
+  const operationIds = useRef(new Map<string, string>());
+  const submitting = useRef(false);
+  const [responses, setResponses] = useState(new Map<string, BulkConductScoreAdjustmentResult>());
   const [isImporting, setIsImporting] = useState(false);
   const { execute, isLoading: isSaving, error: actionError, clearError } = useApi();
   const busy = isSaving || isImporting;
@@ -56,8 +58,19 @@ export function useBulkConductScoreAdjustment(semesterId: string) {
   const selectedCriterion = criteria.data?.data.find((item) => item.id === criteriaId) ?? null;
   const manualCodes = useMemo(() => uniqueCodes(manualInput.split(/\r?\n/)), [manualInput]);
   const studentCodes = inputMode === "MANUAL" ? manualCodes : importedCodes;
+  const payload = {
+    semesterId: activeSemesterId,
+    criteriaId,
+    reason: reason.trim(),
+    result: result.trim(),
+    studentCodes: [...studentCodes].sort(),
+  };
+  // Input order, whitespace and input mode do not change the adjustment itself.
+  const payloadKey = JSON.stringify(payload);
+  const response = responses.get(payloadKey) ?? null;
 
   const valid =
+    !response &&
     Boolean(activeSemesterId && selectedCriterion) &&
     reason.trim().length >= 5 &&
     reason.trim().length <= 500 &&
@@ -68,21 +81,20 @@ export function useBulkConductScoreAdjustment(semesterId: string) {
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!valid || busy) return;
+    if (!valid || busy || submitting.current) return;
+    const operationId = operationIds.current.get(payloadKey) ?? crypto.randomUUID();
+    operationIds.current.set(payloadKey, operationId);
+    submitting.current = true;
     void execute(
       () =>
         conductScoreService.bulkAdjust({
-          operationId: crypto.randomUUID(),
-          semesterId: activeSemesterId,
-          criteriaId,
-          reason: reason.trim(),
-          result: result.trim(),
-          studentCodes,
+          ...payload,
+          operationId,
         }),
       {
         fallbackMessage: messages.bulkAdjustmentError,
         onSuccess: async ({ data }) => {
-          setResponse(data);
+          setResponses((previous) => new Map(previous).set(payloadKey, data));
           showToast(messages.bulkAdjustmentSuccess.replace("{count}", String(data.applied)));
           await Promise.all([
             queryClient.invalidateQueries({ queryKey: queryKeys.conductScores.all }),
@@ -90,7 +102,9 @@ export function useBulkConductScoreAdjustment(semesterId: string) {
           ]);
         },
       },
-    );
+    ).finally(() => {
+      submitting.current = false;
+    });
   }
 
   const importExcel = async (event: ChangeEvent<HTMLInputElement>) => {
@@ -99,7 +113,6 @@ export function useBulkConductScoreAdjustment(semesterId: string) {
     if (!file || busy) return;
     setIsImporting(true);
     setImportedCodes([]);
-    setResponse(null);
     clearError();
     setFileError("");
     setFileName(file.name);
@@ -133,7 +146,6 @@ export function useBulkConductScoreAdjustment(semesterId: string) {
     openForm: () => {
       if (!semesterId || busy) return;
       setActiveSemesterId(semesterId);
-      setResponse(null);
       clearError();
       setOpen(true);
     },

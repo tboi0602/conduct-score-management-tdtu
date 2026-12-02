@@ -1,6 +1,11 @@
 "use client";
 
-import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  keepPreviousData,
+  useQuery,
+  useQueryClient,
+  type UseQueryOptions,
+} from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { HttpError } from "@/services/http";
 import type { PaginatedResponse, PaginationMeta } from "@/types/admin";
@@ -18,7 +23,10 @@ export function usePaginatedData<T>(
   baseQueryKey: readonly unknown[],
   fetcher: (page: number, limit: number) => Promise<PaginatedResponse<T>>,
   limit = 50,
-  options: { refetchOnMount?: boolean; staleTime?: number; enabled?: boolean } = {},
+  options: Pick<
+    UseQueryOptions<PaginatedResponse<T>>,
+    "refetchOnMount" | "refetchOnWindowFocus" | "refetchInterval" | "staleTime"
+  > & { enabled?: boolean } = {},
 ) {
   const queryClient = useQueryClient();
   const [page, setPageState] = useState(() => {
