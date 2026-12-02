@@ -6,11 +6,7 @@ import { mapCrudError } from "@utils/crudError";
 import { createPaginationMeta, type PaginationParams } from "@utils/pagination";
 
 export type CriteriaInput = { title: string; maxPoints: number; defaultPoints: number };
-export type CriteriaFilters = {
-  search?: string;
-  minPoints?: number;
-  maxPoints?: number;
-};
+export type CriteriaFilters = { search?: string };
 
 const criteriaSelect = {
   id: true,
@@ -24,7 +20,6 @@ const criteriaSelect = {
 export async function listCriteria(params: PaginationParams, filters: CriteriaFilters) {
   const where: Prisma.CriteriaWhereInput = {
     title: filters.search ? { contains: filters.search, mode: "insensitive" } : undefined,
-    maxPoints: { gte: filters.minPoints, lte: filters.maxPoints },
   };
   const [total, items] = await prisma.$transaction([
     prisma.criteria.count({ where }),

@@ -50,7 +50,8 @@ git grep -nE '\b(ADMIN|STUDENT_AFFAIRS|EVENT_ORGANIZER|STUDENT|LECTURER)\b|role\
   `"STUDENT" | "STAFF"`, error codes such as `STAFF_ROLE_INVALID`, displaying `displayName || code`.
 
 Also verify the permission-only invariants on the server: refresh does not check role codes;
-role assignment checks permission subset and `*`; system roles cannot be renamed/deleted; the last
+role assignment follows the `user.assign-role` / permission-subset / `*` rules; roles holding `*`
+cannot be renamed/deleted; the last
 `*` holder is protected; role code format is validated.
 
 ## 4. Reuse and error-message review (manual)

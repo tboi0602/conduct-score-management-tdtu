@@ -1,6 +1,5 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
 import { extractServerErrorMessage } from "@/hooks/api/useApi";
 import { useAdminTranslations } from "@/hooks/layout/useAdminTranslations";
 import { useCrudManagement } from "@/hooks/shared/useCrudManagement";
@@ -14,35 +13,11 @@ import type { CriteriaFilters } from "@/types/events";
 
 export const MAX_CRITERIA_POINTS = 2147483647;
 
-function isValidPoint(value: string) {
-  return value === "" || (/^\d+$/.test(value) && Number(value) <= MAX_CRITERIA_POINTS);
-}
-
-function isValidRange(min: string, max: string) {
-  return isValidPoint(min) && isValidPoint(max) && (!min || !max || Number(min) <= Number(max));
-}
-
 export function useCriteriaManagement() {
   const { t, locale } = useAdminTranslations();
   const [searchTerm, setSearchTerm] = useUrlQueryState("search");
-  const [minPoints, setMinPoints] = useUrlQueryState("minPoints");
-  const [maxPoints, setMaxPoints] = useUrlQueryState("maxPoints");
-  const [minDraft, setMinDraft] = useState(minPoints);
-  const [maxDraft, setMaxDraft] = useState(maxPoints);
-  const [invalidDraft, setInvalidDraft] = useState(false);
   const search = useDebounce(searchTerm.trim().slice(0, 100), 500);
-  const validRange = isValidRange(minPoints, maxPoints);
-  const filters: CriteriaFilters = {
-    search: search.length >= 3 ? search : undefined,
-    minPoints: validRange && minPoints ? minPoints : undefined,
-    maxPoints: validRange && maxPoints ? maxPoints : undefined,
-  };
-
-  useEffect(() => {
-    setMinDraft(minPoints);
-    setMaxDraft(maxPoints);
-    setInvalidDraft(false);
-  }, [minPoints, maxPoints]);
+  const filters: CriteriaFilters = { search: search.length >= 3 ? search : undefined };
 
   const list = usePaginatedData(
     queryKeys.criteria.list(filters),
@@ -75,24 +50,8 @@ export function useCriteriaManagement() {
     },
   });
 
-  function applyRange(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!isValidRange(minDraft, maxDraft)) {
-      setInvalidDraft(true);
-      return;
-    }
-    setInvalidDraft(false);
-    setMinPoints(minDraft);
-    setMaxPoints(maxDraft);
-  }
-
   function clearFilters() {
     setSearchTerm("");
-    setMinPoints("");
-    setMaxPoints("");
-    setMinDraft("");
-    setMaxDraft("");
-    setInvalidDraft(false);
     list.setPage(1);
   }
 
@@ -108,12 +67,6 @@ export function useCriteriaManagement() {
       : null,
     searchTerm,
     setSearchTerm: (value: string) => setSearchTerm(value.slice(0, 100)),
-    minDraft,
-    maxDraft,
-    setMinDraft,
-    setMaxDraft,
-    invalidRange: invalidDraft || !validRange,
-    applyRange,
     clearFilters,
   };
 }

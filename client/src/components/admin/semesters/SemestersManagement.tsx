@@ -2,7 +2,6 @@
 
 import { Pencil, Plus, RotateCw, Trash2 } from "lucide-react";
 import { BulkActionBar } from "@/components/admin/BulkActionBar";
-import { SemesterFilters } from "@/components/admin/semesters/SemesterFilters";
 import { SemesterForm } from "@/components/admin/semesters/SemesterForm";
 import { Button } from "@/components/ui/Button";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
@@ -12,6 +11,7 @@ import { SheetTable } from "@/components/ui/SheetTable";
 import { SheetToolbar } from "@/components/ui/SheetToolbar";
 import { useSemesterManagement } from "@/hooks/semesters/useSemesterManagement";
 import { useColumns, type ColumnDef } from "@/hooks/ui/useColumns";
+import { useDrawerUrl } from "@/hooks/ui/useDrawerUrl";
 import { formatDate } from "@/lib/event-form";
 import type { Semester } from "@/types/events";
 
@@ -98,11 +98,16 @@ export function SemestersManagement() {
     "sheet.columns.semesters",
   );
 
-  const { year, type } = state.filters;
-  const activeFilters = [
-    ...(year ? [{ key: "year", label: `${t.year} ${year}` }] : []),
-    ...(type ? [{ key: "type", label: t[type] }] : []),
-  ];
+  useDrawerUrl({
+    items: state.items,
+    isLoading: state.isLoading,
+    isOpen: state.isModalOpen,
+    editingId: state.editing?.id,
+    canCreate: state.canCreate,
+    canEdit: state.canEdit,
+    openCreate: state.openCreate,
+    openEdit: state.openEdit,
+  });
 
   return (
     <section
@@ -119,6 +124,8 @@ export function SemestersManagement() {
           onRetry={() => void state.reload()}
           pagination={state.pagination}
           onPageChange={state.setPage}
+          onRowClick={state.canEdit ? state.openEdit : undefined}
+          activeRowId={state.isModalOpen ? state.editing?.id : null}
           rowSelection={
             state.canDelete
               ? {
@@ -141,8 +148,6 @@ export function SemestersManagement() {
           toolbar={
             <>
               <SheetToolbar
-                activeFilters={activeFilters}
-                onClearFilters={state.clearFilters}
                 columns={allColumns}
                 hiddenColumnKeys={hiddenKeys}
                 onToggleColumn={toggleColumn}
@@ -164,7 +169,6 @@ export function SemestersManagement() {
                   </>
                 }
               />
-              <SemesterFilters state={state} />
               {state.canDelete ? (
                 <BulkActionBar count={selection.selectedIds.length} onClear={selection.clear}>
                   <Button

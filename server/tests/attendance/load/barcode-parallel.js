@@ -22,6 +22,8 @@ function scannerLists() {
 }
 
 const lists = scannerLists();
+// Các máy quét cố ý quét trùng nhau: lượt đến sau khi bản ghi đã tồn tại nhận 409.
+const acceptedStatuses = http.expectedStatuses(202, 409);
 const scenarios = {};
 for (let index = 0; index < scannerCount; index += 1) {
   scenarios[`scanner_${String.fromCharCode(97 + index)}`] = {
@@ -61,9 +63,14 @@ function scan(scannerIndex) {
         "X-Scanner-ID": `scanner-${String.fromCharCode(65 + scannerIndex)}`,
       },
       tags: { flow: "staff_barcode", scanner: `scanner_${scannerIndex + 1}` },
+      responseCallback: acceptedStatuses,
     },
   );
-  check(response, { "barcode queued": (result) => result.status === 202 });
+  check(response, {
+    "barcode queued or already recorded": (result) =>
+      result.status === 202 ||
+      (result.status === 409 && result.json("error.code") === "ATTENDANCE_ALREADY_RECORDED"),
+  });
   sleep(0.1);
 }
 

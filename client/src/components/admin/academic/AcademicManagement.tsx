@@ -11,6 +11,7 @@ import { SheetTable } from "@/components/ui/SheetTable";
 import { SheetToolbar } from "@/components/ui/SheetToolbar";
 import { useAcademicManagement } from "@/hooks/academic/useAcademicManagement";
 import { useColumns, type ColumnDef } from "@/hooks/ui/useColumns";
+import { useDrawerUrl } from "@/hooks/ui/useDrawerUrl";
 import type { AcademicKind, AcademicRecord } from "@/types/admin";
 
 export function AcademicManagement({ kind }: { kind: AcademicKind }) {
@@ -102,6 +103,17 @@ export function AcademicManagement({ kind }: { kind: AcademicKind }) {
     ...(state.majorId ? [{ key: "major", label: selectedMajor?.name ?? text.selectMajor }] : []),
   ];
 
+  useDrawerUrl({
+    items: state.items,
+    isLoading: state.isLoading,
+    isOpen: state.form.open,
+    editingId: state.form.editing?.id,
+    canCreate: state.canCreate,
+    canEdit,
+    openCreate: () => openForm(null),
+    openEdit: openForm,
+  });
+
   return (
     <section
       aria-label={label.title}
@@ -117,6 +129,8 @@ export function AcademicManagement({ kind }: { kind: AcademicKind }) {
           onRetry={() => void state.reload()}
           pagination={state.pagination}
           onPageChange={state.setPage}
+          onRowClick={canEdit ? openForm : undefined}
+          activeRowId={state.form.open ? state.form.editing?.id : null}
           toolbar={
             <>
               <SheetToolbar

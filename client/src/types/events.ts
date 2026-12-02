@@ -39,7 +39,6 @@ export type SemesterPayload = {
   startDate: string;
   endDate: string;
 };
-export type SemesterFilters = { year?: string; type?: SemesterType };
 export type Criteria = {
   id: string;
   title: string;
@@ -49,7 +48,7 @@ export type Criteria = {
   updatedAt: string;
 };
 export type CriteriaPayload = Pick<Criteria, "title" | "maxPoints" | "defaultPoints">;
-export type CriteriaFilters = { search?: string; minPoints?: string; maxPoints?: string };
+export type CriteriaFilters = { search?: string };
 export type EventPayload = {
   name: string;
   description: string;

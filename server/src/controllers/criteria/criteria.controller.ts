@@ -5,7 +5,6 @@ import { t } from "../../i18n";
 import { parsePagination } from "@utils/pagination";
 import {
   integerInput,
-  integerQuery,
   objectInput,
   optionalQuery,
   searchInput,
@@ -31,22 +30,9 @@ function parseInput(req: Request): criteria.CriteriaInput {
 }
 
 export async function listCriteria(req: Request, res: Response): Promise<void> {
-  const filters: criteria.CriteriaFilters = {
+  const result = await criteria.listCriteria(parsePagination(req.query, { maxOffset: 10000 }), {
     search: optionalQuery(req.query.search, searchInput),
-    minPoints: optionalQuery(req.query.minPoints, (value) => integerQuery(value, "minPoints")),
-    maxPoints: optionalQuery(req.query.maxPoints, (value) => integerQuery(value, "maxPoints")),
-  };
-  if (
-    filters.minPoints !== undefined &&
-    filters.maxPoints !== undefined &&
-    filters.minPoints > filters.maxPoints
-  ) {
-    throw new ApiError(400, t("criteria.minPointsExceedMax"));
-  }
-  const result = await criteria.listCriteria(
-    parsePagination(req.query, { maxOffset: 10000 }),
-    filters,
-  );
+  });
   res.json({ ok: true, data: result.items, pagination: result.pagination });
 }
 

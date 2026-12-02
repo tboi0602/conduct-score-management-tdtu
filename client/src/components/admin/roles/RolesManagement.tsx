@@ -34,7 +34,9 @@ export function RolesManagement() {
     setSelectedCount(state.editing?.rolePermissions.length ?? 0);
   }, [state.editing, state.isModalOpen]);
 
-  const protectedRole = state.editing?.code === "ADMIN";
+  const protectedRole = Boolean(
+    state.editing?.rolePermissions.some(({ permission }) => permission.permission === "*"),
+  );
 
   const openView = (role: Role) => {
     state.closeModal();
@@ -159,6 +161,7 @@ export function RolesManagement() {
           pagination={state.pagination}
           onPageChange={state.setPage}
           onRowClick={(role) => openView(role)}
+          activeRowId={state.isModalOpen ? state.editing?.id : state.viewing?.id}
           toolbar={
             <SheetToolbar
               search={search}

@@ -21,7 +21,7 @@ export function useMyConductScore(semesterId: string) {
 export function useMyConductScores() {
   const [semesterId, setSemesterId] = useState("");
   const semesters = useQuery({
-    queryKey: queryKeys.semesters.list({}),
+    queryKey: queryKeys.semesters.list(),
     queryFn: () => semesterService.list(1, 100),
     staleTime: 10 * 60_000,
   });

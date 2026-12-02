@@ -1,4 +1,4 @@
-import type { CheckInMode, EventDeliveryMode, EventType, PrismaClient } from "@prisma/client";
+import type { CheckInMode, EventDeliveryMode, PrismaClient } from "@prisma/client";
 
 type SeedEvent = {
   id: string;
@@ -276,7 +276,7 @@ export async function seedEvents(prisma: PrismaClient): Promise<void> {
   const organizerCodes = [...new Set(events.map((event) => event.organizerCode))];
   const organizers = await prisma.organizingUnit.findMany({
     where: { code: { in: organizerCodes } },
-    select: { id: true, code: true, type: true },
+    select: { id: true, code: true },
   });
   const organizersByCode = new Map(organizers.map((organizer) => [organizer.code, organizer]));
 
@@ -301,7 +301,6 @@ export async function seedEvents(prisma: PrismaClient): Promise<void> {
       registrationEnd: event.deliveryMode === "ONLINE" ? null : event.registrationEnd,
       capacity: event.deliveryMode === "ONLINE" ? null : event.capacity,
       points: event.points,
-      type: organizer.type as EventType,
       checkInMode: event.deliveryMode === "ONLINE" ? "ONE_WAY" : event.checkInMode,
       attendanceRadiusMeters: 100,
     };

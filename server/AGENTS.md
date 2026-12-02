@@ -45,10 +45,11 @@ Follows the root `AGENTS.md` Authorization model. On the server specifically:
 - If a service needs "is this actor an administrator", check for the `*` permission, not `ADMIN`.
 - If a rule needs to protect a record (default admin, system role), store or compute a flag
   (`isSystem`, `isProtected`) and return it to the client.
-- Role create/update/delete validates: code matches `^[A-Z][A-Z0-9_]*$`; system roles cannot be
+- Role create/update/delete validates: code matches `^[A-Z][A-Z0-9_]*$`; roles holding `*` cannot be
   renamed or deleted; the last role with `*` keeps `*`; permission ids exist.
-- Role assignment enforces: target permissions ⊆ actor permissions; `*` only by a `*` holder;
-  actor cannot change their own roles; faculty scope is respected.
+- Role assignment enforces: `*` only by a `*` holder; `user.assign-role` allows any other role,
+  otherwise target permissions ⊆ actor permissions; actor cannot change their own roles; faculty
+  scope is respected.
 - Endpoints take `roleIds` (UUIDs). Do not accept role codes or `roleName` from the client.
 - Role codes may appear only in `prisma/seeds/`, migrations, and tests.
 

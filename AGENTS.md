@@ -67,10 +67,12 @@ union of permissions of all their roles, never from which role they hold.
   - a server-computed flag (for example `isProtected`/`isSystem`) for records the UI must not
     edit or delete.
 - `*` is the administrator wildcard. Only an actor holding `*` may assign a role containing `*`.
-  An actor may only assign roles whose permissions are a subset of the actor's own permissions.
+  An actor holding `user.assign-role` may assign any role without `*`; without it, only roles whose
+  permissions are a subset of the actor's own permissions. Nobody changes their own roles.
 - The last role holding `*` cannot lose `*` or be deleted, so administration cannot be locked out.
-- Seeded system roles are protected on the server (no rename/delete); the client reads that from
-  the API instead of keeping its own list.
+- There are no built-in roles other than the administrator (`*`); every other role is configured.
+  Roles holding `*` are protected on the server (no rename/delete); the client reads that from the
+  API.
 - APIs that assign roles take `roleIds`, never role codes or names.
 - The role stored in a session/JWT is informational only and must never gate access.
 - Allowed exceptions: seeds, migrations, and tests may reference role codes; login mode values

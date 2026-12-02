@@ -54,7 +54,7 @@ export function useStudentSchedule() {
     { type: "semester"; value: string } | { type: "week"; value: number } | null
   >(null);
   const semesters = useQuery({
-    queryKey: queryKeys.semesters.list({}),
+    queryKey: queryKeys.semesters.list(),
     queryFn: () => semesterService.list(1, 100),
     staleTime: 10 * 60_000,
   });

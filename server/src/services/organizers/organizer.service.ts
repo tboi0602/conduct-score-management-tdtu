@@ -71,7 +71,9 @@ export async function listOrganizers(
     prisma.organizingUnit.findMany({
       where,
       select,
-      orderBy: [{ type: "asc" }, { code: "asc" }, { id: "asc" }],
+      // Postgres sorts enums by declaration order and CLUB is declared last, so descending puts
+      // user-created clubs ahead of the system-generated units.
+      orderBy: [{ type: "desc" }, { code: "asc" }, { id: "asc" }],
       skip: params.skip,
       take: params.limit,
     }),
