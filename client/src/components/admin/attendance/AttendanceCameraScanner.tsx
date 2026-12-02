@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import { BarcodeFormat, BrowserMultiFormatOneDReader, type IScannerControls } from "@zxing/browser";
 import { DecodeHintType } from "@zxing/library";
-import { Camera, CameraOff, LoaderCircle } from "lucide-react";
+import { Camera, CameraOff } from "lucide-react";
+import { Button } from "@/components/ui/Button";
 
 const BARCODE_FORMATS: BarcodeFormat[] = [
   BarcodeFormat.CODE_128,
@@ -26,21 +27,21 @@ function stopVideoStream(video: HTMLVideoElement | null): void {
 export function AttendanceCameraScanner({
   onScan,
   disabled = false,
-  errorText = "Không thể mở camera. Vui lòng cấp quyền truy cập camera.",
-  openLabel = "Quét bằng Camera",
-  stopLabel = "Tắt camera",
-  scanningLabel = "Hướng camera vào mã vạch (Barcode)",
+  errorText,
+  openLabel,
+  stopLabel,
+  scanningLabel,
 }: {
   onScan: (code: string) => Promise<unknown>;
   disabled?: boolean;
-  errorText?: string;
-  openLabel?: string;
-  stopLabel?: string;
-  scanningLabel?: string;
+  errorText: string;
+  openLabel: string;
+  stopLabel: string;
+  scanningLabel: string;
 }) {
   const [active, setActive] = useState(false);
   const [starting, setStarting] = useState(false);
-  const [error, setError] = useState("");
+  const [hasError, setHasError] = useState(false);
   const videoRef = useRef<HTMLVideoElement>(null);
   const controlsRef = useRef<IScannerControls | null>(null);
   const lastScannedCodeRef = useRef("");
@@ -63,14 +64,14 @@ export function AttendanceCameraScanner({
     }
 
     if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
-      setError(errorText);
+      setHasError(true);
       setActive(false);
       return;
     }
 
     const videoElement = videoRef.current;
     if (!videoElement) {
-      setError(errorText);
+      setHasError(true);
       setActive(false);
       return;
     }
@@ -78,6 +79,7 @@ export function AttendanceCameraScanner({
     let isCancelled = false;
     let sessionControls: IScannerControls | null = null;
     let sessionStream: MediaStream | null = null;
+    let scanTimer: number | null = null;
 
     const hints = new Map<DecodeHintType, unknown>();
     hints.set(DecodeHintType.POSSIBLE_FORMATS, BARCODE_FORMATS);
@@ -115,7 +117,8 @@ export function AttendanceCameraScanner({
         .current(text)
         .catch(() => undefined)
         .finally(() => {
-          window.setTimeout(() => {
+          if (isCancelled) return;
+          scanTimer = window.setTimeout(() => {
             scanPendingRef.current = false;
           }, 750);
         });
@@ -143,63 +146,49 @@ export function AttendanceCameraScanner({
           controls.stop();
         } else {
           controlsRef.current = controls;
-          setError("");
+          setHasError(false);
           setStarting(false);
         }
       } catch (err: unknown) {
         if (!isCancelled) {
           console.error("Camera scanner error:", err);
-          setError(errorText);
+          setHasError(true);
           setStarting(false);
           setActive(false);
         }
       }
     };
 
-    setError("");
+    setHasError(false);
     setStarting(true);
     void startCamera();
 
     return () => {
       isCancelled = true;
+      if (scanTimer !== null) window.clearTimeout(scanTimer);
+      scanPendingRef.current = false;
       sessionControls?.stop();
       sessionStream?.getTracks().forEach((track) => track.stop());
       if (controlsRef.current === sessionControls) controlsRef.current = null;
       stopVideoStream(videoElement);
     };
-  }, [active, errorText]);
+  }, [active]);
 
   return (
     <div className="mt-4">
-      <div className="flex items-center justify-between">
-        <button
-          type="button"
-          disabled={disabled || starting}
-          onClick={() => {
-            setError("");
-            setActive((prev) => !prev);
-          }}
-          className={`inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-xs font-bold transition disabled:cursor-not-allowed disabled:opacity-50 ${
-            active
-              ? "bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100"
-              : "bg-[#edf4fc] text-[#154a9b] border border-[#d2e2f5] hover:bg-[#e1edfa]"
-          }`}
-        >
-          {starting ? (
-            <>
-              <LoaderCircle className="animate-spin" size={16} /> {openLabel}
-            </>
-          ) : active ? (
-            <>
-              <CameraOff size={16} /> {stopLabel}
-            </>
-          ) : (
-            <>
-              <Camera size={16} /> {openLabel}
-            </>
-          )}
-        </button>
-      </div>
+      <Button
+        size="sm"
+        variant={active ? "danger" : "secondary"}
+        disabled={disabled}
+        loading={starting}
+        onClick={() => {
+          setHasError(false);
+          setActive((previous) => !previous);
+        }}
+      >
+        {active && !starting ? <CameraOff size={16} /> : <Camera size={16} />}
+        {active && !starting ? stopLabel : openLabel}
+      </Button>
 
       {active ? (
         <div className="mt-3 overflow-hidden rounded-2xl border border-[#d9e3ee] bg-[#111827] p-3 text-center">
@@ -217,9 +206,12 @@ export function AttendanceCameraScanner({
           <p className="mt-2 text-xs font-medium text-slate-300">{scanningLabel}</p>
         </div>
       ) : null}
-      {error ? (
-        <p className="mt-3 rounded-lg bg-rose-50 p-2 text-xs font-semibold text-rose-700">
-          {error}
+      {hasError ? (
+        <p
+          role="alert"
+          className="mt-3 rounded-lg bg-rose-50 p-2 text-xs font-semibold text-rose-700"
+        >
+          {errorText}
         </p>
       ) : null}
     </div>

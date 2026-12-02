@@ -87,8 +87,9 @@ export const queryKeys = {
   },
   conductScores: {
     all: ["conduct-scores"] as const,
-    list: (filters: ConductScoreFilters & { page: number }) =>
-      ["conduct-scores", "list", filters] as const,
+    list: (filters: ConductScoreFilters) => ["conduct-scores", "list", filters] as const,
+    semesters: ["admin", "semesters", "conduct-score-options"] as const,
+    criteria: ["admin", "criteria", "conduct-score-options"] as const,
     detail: (studentId: string, semesterId: string) =>
       ["conduct-scores", "detail", studentId, semesterId] as const,
     mine: (semesterId: string) => ["conduct-scores", "mine", semesterId] as const,

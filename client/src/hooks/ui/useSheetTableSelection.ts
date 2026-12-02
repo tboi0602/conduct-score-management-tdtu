@@ -17,7 +17,18 @@ export function useSheetTableSelection() {
     const onMouseUp = () => {
       draggingRef.current = false;
     };
+    const onMouseDown = (event: MouseEvent) => {
+      if (tableRef.current && !tableRef.current.contains(event.target as Node)) {
+        setSelection(null);
+        draggingRef.current = false;
+      }
+    };
     const onKeyDown = (e: KeyboardEvent) => {
+      if (
+        e.target instanceof Element &&
+        e.target.closest("input, textarea, [contenteditable='true']")
+      )
+        return;
       if (
         (e.ctrlKey || e.metaKey) &&
         e.key.toLowerCase() === "c" &&
@@ -43,9 +54,11 @@ export function useSheetTableSelection() {
       }
     };
     window.addEventListener("mouseup", onMouseUp);
+    window.addEventListener("mousedown", onMouseDown);
     window.addEventListener("keydown", onKeyDown);
     return () => {
       window.removeEventListener("mouseup", onMouseUp);
+      window.removeEventListener("mousedown", onMouseDown);
       window.removeEventListener("keydown", onKeyDown);
     };
   }, [selection]);

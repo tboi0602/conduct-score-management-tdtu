@@ -1,6 +1,7 @@
 "use client";
 
 import { AlertTriangle } from "lucide-react";
+import type { ReactNode } from "react";
 import { Modal } from "@/components/ui/Modal";
 import { useAdminTranslations } from "@/hooks/layout/useAdminTranslations";
 
@@ -15,6 +16,9 @@ export function ConfirmDialog({
   error,
   confirmLabel,
   cancelLabel,
+  pendingLabel,
+  confirmDisabled = false,
+  children,
 }: {
   open: boolean;
   onClose: () => void;
@@ -26,6 +30,9 @@ export function ConfirmDialog({
   error?: string | null;
   confirmLabel?: string;
   cancelLabel?: string;
+  pendingLabel?: string;
+  confirmDisabled?: boolean;
+  children?: ReactNode;
 }) {
   const { t } = useAdminTranslations();
   return (
@@ -41,6 +48,7 @@ export function ConfirmDialog({
           </div>
         </div>
       </div>
+      {children ? <div className="mt-4">{children}</div> : null}
       {error ? (
         <p role="alert" className="mt-3 rounded-lg bg-[#fff1f2] p-2.5 text-xs text-[#b72e3f]">
           {error}
@@ -58,10 +66,10 @@ export function ConfirmDialog({
         <button
           type="button"
           onClick={onConfirm}
-          disabled={pending}
+          disabled={pending || confirmDisabled}
           className="rounded-lg bg-[#bd3343] px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-[#a72a38] active:scale-[.98] disabled:opacity-50"
         >
-          {pending ? t.deleting : (confirmLabel ?? t.confirm)}
+          {pending ? (pendingLabel ?? t.deleting) : (confirmLabel ?? t.confirm)}
         </button>
       </div>
     </Modal>
