@@ -39,15 +39,6 @@ export type ScoreGapStudent = {
   criteria: CriterionGap[];
 };
 
-export type ScoreGapSummary = {
-  totalStudents: number;
-  studentsWithGap: number;
-  byRanking: Record<ConductScoreRanking, number>;
-  target: ConductScoreRanking;
-  within: number;
-  withinReach: number;
-};
-
 export type CriterionDemand = {
   criteriaId: string;
   title: string;
@@ -67,13 +58,6 @@ export type ScoreGapDemand = {
   byFaculty: Array<{
     facultyId: string;
     facultyName: string;
-    criteriaId: string;
-    studentsMissing: number;
-  }>;
-  byClass: Array<{
-    classId: string;
-    classCode: string;
-    facultyId: string | null;
     criteriaId: string;
     studentsMissing: number;
   }>;

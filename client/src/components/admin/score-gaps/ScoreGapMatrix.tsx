@@ -3,7 +3,6 @@
 import { useState } from "react";
 
 import { ScoreGapStudentDrawer } from "@/components/admin/score-gaps/ScoreGapStudentDrawer";
-import { ScoreGapSummaryCards } from "@/components/admin/score-gaps/ScoreGapSummaryCards";
 import { useScoreGapColumns } from "@/components/admin/score-gaps/useScoreGapColumns";
 import { useLanguage } from "@/components/i18n/LanguageProvider";
 import { SheetTable } from "@/components/ui/SheetTable";
@@ -23,14 +22,13 @@ export function ScoreGapMatrix({
   const { locale } = useLanguage();
   const t = scoreGapMessages[locale];
   const { filters } = state;
-  const { list, summary, sort, setSort } = useScoreGaps(filters);
+  const { list, sort, setSort } = useScoreGaps(filters);
   const [viewing, setViewing] = useState<ScoreGapStudent | null>(null);
   const columns = useScoreGapColumns(filters, criteria, setViewing);
 
   return (
     <div className="relative flex h-full min-h-0">
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-        {summary ? <ScoreGapSummaryCards summary={summary} state={state} /> : null}
         <div className="min-h-0 flex-1">
           <SheetTable
             columns={columns}

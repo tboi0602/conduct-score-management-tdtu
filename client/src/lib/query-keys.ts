@@ -99,7 +99,6 @@ export const queryKeys = {
     all: ["score-gaps"] as const,
     list: (filters: ScoreGapFilters, sort: ScoreGapSort) =>
       ["score-gaps", "list", filters, sort] as const,
-    summary: (filters: ScoreGapFilters) => ["score-gaps", "summary", filters] as const,
     demand: (filters: ScoreGapFilters) => ["score-gaps", "demand", filters] as const,
     groups: (filters: ScoreGapFilters) => ["score-gaps", "groups", filters] as const,
   },

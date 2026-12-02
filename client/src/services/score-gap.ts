@@ -6,7 +6,6 @@ import type {
   ScoreGapGroup,
   ScoreGapSort,
   ScoreGapStudent,
-  ScoreGapSummary,
 } from "@/types/score-gap";
 
 type Data<T> = { ok: true; data: T };
@@ -24,8 +23,6 @@ export const scoreGapService = {
     authHttp<PaginatedResponse<ScoreGapStudent>>(
       `/api/v1/score-gaps?${toQuery(filters, { page: String(page), limit: String(limit), sort })}`,
     ),
-  summary: (filters: ScoreGapFilters) =>
-    authHttp<Data<ScoreGapSummary>>(`/api/v1/score-gaps/summary?${toQuery(filters)}`),
   demand: (filters: ScoreGapFilters) =>
     authHttp<Data<ScoreGapDemand>>(`/api/v1/score-gaps/demand?${toQuery(filters)}`),
   groups: (filters: ScoreGapFilters) =>

@@ -4,7 +4,7 @@ import { Download } from "lucide-react";
 
 import { DemandBreakdownTable } from "@/components/admin/score-gaps/DemandBreakdownTable";
 import { DemandCriteriaTable } from "@/components/admin/score-gaps/DemandCriteriaTable";
-import { demandPivotRows } from "@/components/admin/score-gaps/demandPivotRows";
+import { pivotDemand } from "@/components/admin/score-gaps/demandPivot";
 import { DemandDistributionChart } from "@/components/admin/score-gaps/DemandDistributionChart";
 import { DemandSection } from "@/components/admin/score-gaps/DemandSection";
 import { StatCard } from "@/components/admin/score-gaps/StatCard";
@@ -46,7 +46,10 @@ export function DemandReport({
     id: item.criteriaId,
     title: titleFor(item.criteriaId, item.title),
   }));
-  const { faculties, classes } = demandPivotRows(data);
+  const faculties = pivotDemand(data.byFaculty, (row) => ({
+    id: row.facultyId,
+    label: row.facultyName,
+  }));
 
   return (
     <div className="h-full space-y-3 overflow-y-auto p-3">
@@ -70,9 +73,6 @@ export function DemandReport({
       </DemandSection>
       <DemandSection title={t.byFacultyTitle}>
         <DemandBreakdownTable ownerTitle={t.faculty} criteria={criteria} rows={faculties} />
-      </DemandSection>
-      <DemandSection title={t.byClassTitle}>
-        <DemandBreakdownTable ownerTitle={t.class} criteria={criteria} rows={classes} />
       </DemandSection>
     </div>
   );

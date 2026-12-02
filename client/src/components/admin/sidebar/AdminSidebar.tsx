@@ -2,13 +2,12 @@
 
 import Image from "next/image";
 import Link from "next/link";
+import { Suspense } from "react";
 import {
-  Award,
   BookOpen,
   Building2,
   CalendarDays,
   CalendarRange,
-  FileText,
   Gauge,
   GraduationCap,
   KeyRound,
@@ -21,11 +20,11 @@ import {
   ScanLine,
   School,
   ShieldCheck,
-  Target,
   UserRoundCog,
   Users,
 } from "lucide-react";
 import { GlobalSearch } from "@/components/admin/GlobalSearch";
+import { ConductScoreNavGroup } from "@/components/admin/sidebar/ConductScoreNavGroup";
 import { Button } from "@/components/ui/Button";
 import { Tooltip } from "@/components/ui/Tooltip";
 import { SidebarFooter } from "@/components/admin/sidebar/SidebarFooter";
@@ -90,7 +89,6 @@ export function AdminSidebar({
   const canManageOrganizers =
     can("organizer.create") || can("organizer.update") || can("organizer.delete");
   const showAcademicGroup = canManageAcademicCatalog || canManageClasses || canManageOrganizers;
-  const conductScoreLabel = t.navConductScores;
   const eventGroupActive =
     pathname.startsWith("/admin/events") ||
     pathname === "/admin/criteria" ||
@@ -145,15 +143,6 @@ export function AdminSidebar({
             href="/admin/dashboard"
             label={t.dashboard}
             icon={<LayoutDashboard size={18} strokeWidth={2} />}
-            pathname={pathname}
-            collapsed={collapsed}
-          />
-        ) : null}
-        {can("dashboard.read") ? (
-          <SidebarNavItem
-            href="/admin/reports"
-            label={t.navReports}
-            icon={<FileText size={18} />}
             pathname={pathname}
             collapsed={collapsed}
           />
@@ -253,24 +242,14 @@ export function AdminSidebar({
             collapsed={collapsed}
           />
         ) : null}
-        {can("conduct-score.read") ? (
-          <SidebarNavItem
-            href="/admin/conduct-scores"
-            label={conductScoreLabel}
-            icon={<Award size={18} strokeWidth={2} />}
+        <Suspense fallback={null}>
+          <ConductScoreNavGroup
             pathname={pathname}
             collapsed={collapsed}
+            onExpandSidebar={() => setCollapsed(false)}
+            onNavigate={() => state.setMobileOpen(false)}
           />
-        ) : null}
-        {can("conduct-score.read") ? (
-          <SidebarNavItem
-            href="/admin/score-gaps"
-            label={t.navScoreGaps}
-            icon={<Target size={18} strokeWidth={2} />}
-            pathname={pathname}
-            collapsed={collapsed}
-          />
-        ) : null}
+        </Suspense>
         {can("dashboard.read") ? (
           <SidebarNavItem
             href="/admin/faculty-kpi"
