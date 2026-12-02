@@ -234,6 +234,7 @@ export function EventsManagement() {
             onRowClick={(event) => {
               setEventParam(event.id);
             }}
+            activeRowId={state.isModalOpen ? state.editing?.id : eventParam}
             emptyTitle={t.noData}
             emptyDescription={t.tryFilter}
             toolbar={

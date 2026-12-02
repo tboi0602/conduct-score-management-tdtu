@@ -27,7 +27,7 @@ function useConductScoreMutation<TVariables>(
           queryKey: queryKeys.conductScores.detail(studentId, semesterId),
         }),
         client.invalidateQueries({ queryKey: queryKeys.conductScores.all }),
-        client.invalidateQueries({ queryKey: ["admin", "dashboard"] }),
+        client.invalidateQueries({ queryKey: queryKeys.dashboardAll }),
       ]);
     },
     onError: () => showToast(mutationMessage.updateError, "error"),
@@ -38,7 +38,7 @@ export function useConductScoreDetail(studentId: string, requestedSemesterId: st
   // Links without ?semesterId (e.g. from the global search) fall back to the same default
   // semester as the conduct score list: the first one returned by the API.
   const semesters = useQuery({
-    queryKey: queryKeys.semesters.list({}),
+    queryKey: queryKeys.semesters.list(),
     queryFn: () => semesterService.list(1, 100),
     staleTime: 10 * 60_000,
     enabled: !requestedSemesterId,

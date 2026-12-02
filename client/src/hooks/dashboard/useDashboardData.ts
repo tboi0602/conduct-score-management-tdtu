@@ -17,7 +17,7 @@ const localDate = () => {
 export function useDashboardData(enabled: boolean) {
   const [semesterId, setSemesterId] = useState("");
   const semesters = useQuery({
-    queryKey: queryKeys.semesters.list({}),
+    queryKey: queryKeys.semesters.list(),
     queryFn: () => semesterService.list(1, 100),
     enabled,
     staleTime: 10 * 60_000,

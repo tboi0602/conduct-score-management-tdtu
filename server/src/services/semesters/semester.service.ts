@@ -7,7 +7,6 @@ import { mapCrudError } from "@utils/crudError";
 import { createPaginationMeta, type PaginationParams } from "@utils/pagination";
 
 export type SemesterInput = { year: number; type: SemesterType; startDate: Date; endDate: Date };
-export type SemesterFilters = { year?: number; type?: SemesterType };
 
 const select = {
   id: true,
@@ -22,12 +21,10 @@ const select = {
   },
 } satisfies Prisma.SemesterSelect;
 
-export async function listSemesters(params: PaginationParams, filters: SemesterFilters) {
-  const where: Prisma.SemesterWhereInput = { year: filters.year, type: filters.type };
+export async function listSemesters(params: PaginationParams) {
   const [total, items] = await prisma.$transaction([
-    prisma.semester.count({ where }),
+    prisma.semester.count(),
     prisma.semester.findMany({
-      where,
       select,
       orderBy: [{ year: "desc" }, { type: "asc" }, { id: "asc" }],
       skip: params.skip,
