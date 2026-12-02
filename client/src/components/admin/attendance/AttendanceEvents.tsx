@@ -1,81 +1,141 @@
 "use client";
 
-import Link from "next/link";
-import { CalendarDays, MapPin, Radio, Users } from "lucide-react";
-import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
-import { PageLoadingSkeleton } from "@/components/ui/PageLoadingSkeleton";
+import { useMemo } from "react";
+import { useRouter } from "next/navigation";
+import { ArrowUpRight, Search } from "lucide-react";
+import { IconButton } from "@/components/ui/IconButton";
+import { Input } from "@/components/ui/Input";
+import { SheetTable } from "@/components/ui/SheetTable";
+import { SheetToolbar } from "@/components/ui/SheetToolbar";
+import { extractServerErrorMessage } from "@/hooks/api/useApi";
+import { useAttendanceEvents } from "@/hooks/attendance/useAttendanceEvents";
 import { useAdminTranslations } from "@/hooks/layout/useAdminTranslations";
+import { useColumns, type ColumnDef } from "@/hooks/ui/useColumns";
 import { attendanceMessages } from "@/i18n/attendance-messages";
 import { formatDate } from "@/lib/event-form";
-import { PaginationControls } from "@/components/admin/PaginationControls";
-import { useAttendanceEvents } from "@/hooks/attendance/useAttendanceEvents";
+import type { ManagedEvent } from "@/types/events";
+
+const searchHintId = "attendance-event-search-hint";
 
 export function AttendanceEvents() {
-  const { locale } = useAdminTranslations();
-  const t = attendanceMessages[locale];
-  const { query, setPage } = useAttendanceEvents();
-  if (query.isPending) return <PageLoadingSkeleton />;
-  return (
-    <section>
-      <AdminPageHeader eyebrow="TDTU" title={t.title} description={t.description} />
-      {query.error ? (
-        <p className="mt-5 rounded-xl bg-red-50 p-4 text-sm text-red-700">{t.actionError}</p>
-      ) : null}
-      <div className="mt-6 grid gap-5 xl:grid-cols-2">
-        {(query.data?.data ?? []).map((event) => (
-          <article
-            key={event.id}
-            className="group relative overflow-hidden rounded-[24px] border border-[#d9e3ee] bg-white p-5 shadow-[0_20px_48px_-38px_rgba(16,42,80,.62)] transition duration-200 hover:-translate-y-1 hover:border-[#bcd0e3]"
+  const router = useRouter();
+  const { locale, t } = useAdminTranslations();
+  const copy = attendanceMessages[locale];
+  const list = useAttendanceEvents();
+  const searchLength = list.search.trim().length;
+  const showSearchHint = searchLength > 0 && searchLength < 3;
+
+  const definitions = useMemo<ColumnDef<ManagedEvent>[]>(
+    () => [
+      {
+        key: "name",
+        title: t.eventName,
+        minWidth: 220,
+        render: (event) => (
+          <span className="block max-w-80 whitespace-normal break-words font-semibold">
+            {event.name}
+          </span>
+        ),
+      },
+      {
+        key: "timeStart",
+        title: t.startDate,
+        render: (event) => formatDate(event.timeStart, locale),
+      },
+      {
+        key: "deliveryMode",
+        title: t.deliveryMode,
+        render: (event) => t[event.deliveryMode],
+      },
+      {
+        key: "location",
+        title: t.location,
+        minWidth: 140,
+        render: (event) => (
+          <span className="block max-w-64 whitespace-normal break-words">
+            {event.location || "—"}
+          </span>
+        ),
+      },
+      {
+        key: "registrations",
+        title: t.registrations,
+        align: "center",
+        render: (event) => {
+          if (event.deliveryMode === "ONLINE") return "—";
+          return event.capacity === null
+            ? event.registeredCount
+            : `${event.registeredCount}/${event.capacity}`;
+        },
+      },
+      {
+        key: "actions",
+        title: t.actions,
+        align: "right",
+        sticky: "right",
+        render: (event) => (
+          <IconButton
+            label={`${copy.manage} · ${event.name}`}
+            tone="brand"
+            onClick={(click) => {
+              click.stopPropagation();
+              router.push(`/admin/attendance/${event.id}`);
+            }}
           >
-            <span className="absolute inset-x-0 top-0 h-1 bg-[#16856d]" />
-            <div className="flex items-start justify-between gap-4">
-              <div>
-                <span className="inline-flex items-center gap-2 rounded-full bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-700">
-                  <Radio size={14} /> {t.ongoing}
-                </span>
-                <h2 className="mt-3 text-xl font-bold tracking-[-.02em] text-[#102a50] transition group-hover:text-[#154a9b]">
-                  {event.name}
-                </h2>
-              </div>
-              <span className="rounded-lg bg-[#edf4fc] px-2.5 py-1 text-xs font-bold text-[#154a9b]">
-                {event.registeredCount}/{event.capacity ?? "∞"}
-              </span>
-            </div>
-            <div className="mt-4 space-y-2 text-sm text-[#52647d]">
-              <p className="flex items-center gap-2">
-                <CalendarDays size={16} />
-                {formatDate(event.timeStart, locale)}
+            <ArrowUpRight size={16} />
+          </IconButton>
+        ),
+      },
+    ],
+    [copy.manage, locale, router, t],
+  );
+  const { visibleColumns, allColumns, hiddenKeys, toggleColumn } = useColumns(
+    definitions,
+    "sheet.columns.attendanceEvents",
+  );
+
+  return (
+    <section aria-label={copy.title} className="h-full min-w-0 overflow-hidden">
+      <SheetTable
+        columns={visibleColumns}
+        data={list.items}
+        rowKey={(event) => event.id}
+        isLoading={list.isLoading || list.isFetching}
+        error={list.requestError ? extractServerErrorMessage(list.requestError, t.loadError) : null}
+        emptyTitle={searchLength >= 3 ? copy.noMatchingOngoing : copy.noOngoing}
+        emptyDescription={searchLength >= 3 ? t.tryFilter : copy.ongoingListHint}
+        pagination={list.pagination}
+        onPageChange={list.setPage}
+        onRetry={() => void list.reload()}
+        toolbar={
+          <>
+            <SheetToolbar
+              columns={allColumns}
+              hiddenColumnKeys={hiddenKeys}
+              onToggleColumn={toggleColumn}
+              filters={
+                <div className="w-full min-w-0 max-w-72">
+                  <Input
+                    type="search"
+                    aria-label={t.eventSearch}
+                    aria-describedby={showSearchHint ? searchHintId : undefined}
+                    placeholder={t.eventSearch}
+                    prefixIcon={<Search size={14} />}
+                    maxLength={100}
+                    value={list.search}
+                    onChange={(event) => list.setSearch(event.target.value)}
+                  />
+                </div>
+              }
+            />
+            {showSearchHint ? (
+              <p id={searchHintId} className="bg-[#f7f9fc] px-3 pb-2 text-xs text-[#52647d]">
+                {t.searchHint}
               </p>
-              <p className="flex items-center gap-2">
-                <MapPin size={16} />
-                {event.location}
-              </p>
-              <p className="flex items-center gap-2">
-                <Users size={16} />
-                {event.registeredCount}
-              </p>
-            </div>
-            <Link
-              href={`/admin/attendance/${event.id}`}
-              className="mt-5 inline-flex min-h-11 items-center rounded-xl bg-[#154a9b] px-4 text-sm font-bold text-white shadow-[0_10px_24px_-16px_rgba(21,74,155,.8)] transition hover:-translate-y-0.5 hover:bg-[#103f87] active:translate-y-0 active:scale-[.98]"
-            >
-              {t.manage}
-            </Link>
-          </article>
-        ))}
-      </div>
-      {(query.data?.pagination.totalPages ?? 0) > 1 ? (
-        <PaginationControls
-          pagination={query.data!.pagination}
-          onPageChange={setPage}
-          disabled={query.isFetching}
-        />
-      ) : null}
-      {!query.error && (query.data?.data.length ?? 0) === 0 ? (
-        <p className="mt-6 rounded-2xl border border-dashed border-[#cad5e5] bg-white p-10 text-center text-sm text-[#66758a]">
-          {t.noOngoing}
-        </p>
-      ) : null}
+            ) : null}
+          </>
+        }
+      />
     </section>
   );
 }

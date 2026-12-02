@@ -134,7 +134,7 @@ export function AttendanceWorkspace({ eventId }: { eventId: string }) {
         </p>
       ) : null}
       <div
-        className={`mt-5 grid gap-5 ${event.deliveryMode === "OFFLINE" ? "xl:grid-cols-[.8fr_1.2fr]" : "grid-cols-1"}`}
+        className={`mt-5 grid grid-cols-1 gap-5 ${event.deliveryMode === "OFFLINE" ? "xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]" : ""}`}
       >
         {event.deliveryMode === "OFFLINE" ? (
           <div className="space-y-5">
@@ -200,8 +200,7 @@ export function AttendanceWorkspace({ eventId }: { eventId: string }) {
               </h2>
               <p className="mt-2 text-sm leading-6 text-[#66758a]">{t.scannerReady}</p>
               <input
-                ref={state.barcode.inputRef}
-                autoFocus
+                ref={state.barcode.attachInput}
                 autoComplete="off"
                 disabled={state.scan.isPending}
                 value={state.barcode.value}

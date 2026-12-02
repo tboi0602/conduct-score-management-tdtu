@@ -75,7 +75,7 @@ export const queryKeys = {
     me: ["auth", "me"] as const,
   },
   attendance: {
-    events: ["admin", "attendance", "events"] as const,
+    events: (search: string) => [...queryKeys.events.all, "attendance", search] as const,
     session: (eventId: string) => ["admin", "attendance", eventId, "session"] as const,
     qr: (eventId: string) => ["admin", "attendance", eventId, "qr"] as const,
     requestsAll: (eventId: string) => ["admin", "attendance", eventId, "requests"] as const,

@@ -18,7 +18,7 @@ export function usePaginatedData<T>(
   baseQueryKey: readonly unknown[],
   fetcher: (page: number, limit: number) => Promise<PaginatedResponse<T>>,
   limit = 50,
-  options: { refetchOnMount?: boolean } = {},
+  options: { refetchOnMount?: boolean; staleTime?: number } = {},
 ) {
   const queryClient = useQueryClient();
   const [page, setPageState] = useState(() => {
