@@ -18,6 +18,7 @@ export interface OpsDetailDrawerProps {
   minWidth?: number;
   footer?: ReactNode;
   flush?: boolean;
+  fullWidthOnMobile?: boolean;
   children: ReactNode;
 }
 
@@ -35,6 +36,7 @@ export function OpsDetailDrawer({
   minWidth = 360,
   footer,
   flush = false,
+  fullWidthOnMobile = false,
   children,
 }: OpsDetailDrawerProps) {
   const { t } = useAdminTranslations();
@@ -125,7 +127,9 @@ export function OpsDetailDrawer({
         width: shown ? targetWidth : 0,
         transitionDuration: dragging ? "0ms" : `${TRANSITION_MS}ms`,
       }}
-      className="relative h-full shrink-0 overflow-hidden border-l border-[#dce4ef] bg-white transition-[width] ease-[cubic-bezier(.22,1,.36,1)]"
+      className={`relative h-full shrink-0 overflow-hidden border-l border-[#dce4ef] bg-white transition-[width] ease-[cubic-bezier(.22,1,.36,1)] ${
+        fullWidthOnMobile ? "max-lg:absolute max-lg:inset-y-0 max-lg:right-0 max-lg:z-10" : ""
+      } ${fullWidthOnMobile && shown ? "max-lg:!w-full" : ""}`}
     >
       <div
         style={{ minWidth: expanded ? undefined : `min(${width}px, 55vw)` }}
@@ -139,7 +143,9 @@ export function OpsDetailDrawer({
               document.body.style.cursor = "col-resize";
               document.body.style.userSelect = "none";
             }}
-            className="group absolute bottom-0 left-0 top-0 z-10 flex w-2 cursor-col-resize items-center justify-center transition-colors hover:bg-[#154a9b]/10"
+            className={`group absolute bottom-0 left-0 top-0 z-10 flex w-2 cursor-col-resize items-center justify-center transition-colors hover:bg-[#154a9b]/10 ${
+              fullWidthOnMobile ? "max-lg:hidden" : ""
+            }`}
           >
             <span className="h-16 w-1 rounded-full bg-[#154273]/70 transition group-hover:bg-[#154273]" />
           </div>

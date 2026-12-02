@@ -42,12 +42,13 @@ export const queryKeys = {
   eventOptions: {
     criteria: ["admin", "event-options", "criteria"] as const,
     semesters: ["admin", "event-options", "semesters"] as const,
+    organizers: ["admin", "event-options", "organizers"] as const,
     criteriaPage: (page: number, search?: string) =>
       ["admin", "event-options", "criteria", page, search] as const,
     semesterPage: (page: number, year?: string) =>
       [...queryKeys.eventOptions.semesters, page, year] as const,
     organizerPage: (page: number, search?: string, facultyId?: string, writableOnly = true) =>
-      ["admin", "event-options", "organizers", page, search, facultyId, writableOnly] as const,
+      [...queryKeys.eventOptions.organizers, page, search, facultyId, writableOnly] as const,
   },
   organizers: {
     all: ["admin", "organizers"] as const,

@@ -16,6 +16,7 @@ export interface SheetToolbarProps<T> {
   search?: string;
   onSearchChange?: (value: string) => void;
   searchPlaceholder?: string;
+  compactSearch?: boolean;
   filters?: ReactNode;
   activeFilters?: Array<{ key: string; label: string }>;
   onClearFilters?: () => void;
@@ -30,6 +31,7 @@ export function SheetToolbar<T>({
   search,
   onSearchChange,
   searchPlaceholder = "...",
+  compactSearch = false,
   filters,
   activeFilters = [],
   onClearFilters,
@@ -78,7 +80,7 @@ export function SheetToolbar<T>({
           >
             {onSearchChange ? (
               <div
-                className={`relative w-64 shrink-0 ${collapsibleFiltersOnMobile ? "max-md:w-full" : ""}`}
+                className={`relative shrink-0 ${compactSearch ? "w-40 sm:w-44" : "w-64"} ${collapsibleFiltersOnMobile ? "max-md:w-full" : ""}`}
               >
                 <Input
                   value={search ?? ""}
