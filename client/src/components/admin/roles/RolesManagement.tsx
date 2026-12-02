@@ -34,7 +34,9 @@ export function RolesManagement() {
     setSelectedCount(state.editing?.rolePermissions.length ?? 0);
   }, [state.editing, state.isModalOpen]);
 
-  const protectedRole = state.editing?.code === "ADMIN";
+  const protectedRole = Boolean(
+    state.editing?.rolePermissions.some(({ permission }) => permission.permission === "*"),
+  );
 
   const openView = (role: Role) => {
     state.closeModal();

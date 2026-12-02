@@ -3,11 +3,7 @@ import type { Prisma } from "@prisma/client";
 
 import { prisma } from "@config/prisma";
 import { redisClient } from "@redis";
-import {
-  assertAssignableRoles,
-  getActorPermissions,
-  withDefaultStudentRole,
-} from "@services/rbac/role-guard";
+import { assertAssignableRoles, getActorPermissions } from "@services/rbac/role-guard";
 import { ApiError } from "@utils/ApiError";
 import { t } from "../../i18n";
 import { runBulkAction } from "@utils/bulkAction";
@@ -204,10 +200,7 @@ function validateStaffInput(
 export async function createUser(actorId: string, input: UserInput) {
   const { email, name } = normalizeInput(input);
   const isStudent = Boolean(input.studentCode?.trim());
-  const requestedRoleIds = isStudent ? await withDefaultStudentRole(input.roleIds) : input.roleIds;
-  const roles = await assertAssignableRoles(actorId, requestedRoleIds, {
-    targetIsStudent: isStudent,
-  });
+  const roles = await assertAssignableRoles(actorId, input.roleIds);
   validateStaffInput(input, email, isStudent, true);
   const studentCode = input.studentCode?.trim();
   if (isStudent && !studentCode) throw new ApiError(400, t("user.studentCodeRequiredForStudent"));
@@ -267,7 +260,6 @@ export async function updateUser(actorId: string, id: string, input: UserInput) 
   const { email, name } = normalizeInput(input);
   const roles = await assertAssignableRoles(actorId, input.roleIds, {
     currentRoleIds: current.userRoles.map((ur) => ur.roleId),
-    targetIsStudent: current.isStudent,
   });
   if (actorId === id) {
     const currentRoleIds = new Set(current.userRoles.map((ur) => ur.roleId));
