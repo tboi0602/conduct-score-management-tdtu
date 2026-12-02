@@ -42,6 +42,12 @@ export function useAdminSearchPages() {
           permissions: ["conduct-score.read"],
         },
         {
+          href: "/admin/score-gaps",
+          label: t.navScoreGaps,
+          permissions: ["conduct-score.read"],
+        },
+        { href: "/admin/faculty-kpi", label: t.navFacultyKpi, permissions: ["dashboard.read"] },
+        {
           href: "/admin/appeals",
           label: t.navAppeals,
           permissions: ["appeal.read"],
