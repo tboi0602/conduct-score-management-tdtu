@@ -4,6 +4,7 @@ import { DemandReport } from "@/components/admin/score-gaps/DemandReport";
 import { ScoreGapFilterBar } from "@/components/admin/score-gaps/ScoreGapFilterBar";
 import { GroupCopyPanel } from "@/components/admin/score-gaps/GroupCopyPanel";
 import { ScoreGapMatrix } from "@/components/admin/score-gaps/ScoreGapMatrix";
+import { SemesterNotice } from "@/components/admin/score-gaps/SemesterNotice";
 import { useLanguage } from "@/components/i18n/LanguageProvider";
 import { Button } from "@/components/ui/Button";
 import { useCriteriaCatalog } from "@/hooks/score-gap/useCriteriaCatalog";
@@ -23,6 +24,9 @@ export function ScoreGapWorkspace() {
     { key: "groups", label: t.tabGroups },
   ];
   const renderTab = () => {
+    if (state.semesterIssue) {
+      return <SemesterNotice issue={state.semesterIssue} />;
+    }
     if (tab === "demand") {
       return <DemandReport filters={state.filters} titleFor={titleFor} />;
     }

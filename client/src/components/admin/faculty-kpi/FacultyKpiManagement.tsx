@@ -5,6 +5,7 @@ import { Pencil, RotateCcw, Settings2 } from "lucide-react";
 import { KpiOverview } from "@/components/admin/faculty-kpi/KpiOverview";
 import { KpiTargetsModal } from "@/components/admin/faculty-kpi/KpiTargetsModal";
 import { useKpiColumns } from "@/components/admin/faculty-kpi/useKpiColumns";
+import { SemesterNotice } from "@/components/admin/score-gaps/SemesterNotice";
 import { useLanguage } from "@/components/i18n/LanguageProvider";
 import { Button } from "@/components/ui/Button";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
@@ -75,13 +76,14 @@ export function FacultyKpiManagement() {
 
   return (
     <section aria-label={t.title} className="absolute inset-0 flex min-h-0 min-w-0 flex-col">
+      {state.semesterIssue ? <SemesterNotice issue={state.semesterIssue} /> : null}
       {data ? <KpiOverview data={data} /> : null}
       <div className="min-h-0 flex-1">
         <SheetTable
           columns={columns}
           data={data?.faculties ?? []}
           rowKey={(row) => row.facultyId}
-          isLoading={state.kpi.isPending}
+          isLoading={!state.semesterIssue && state.kpi.isPending}
           error={state.kpi.error ? extractServerErrorMessage(state.kpi.error, t.loadError) : null}
           onRetry={() => void state.kpi.refetch()}
           emptyTitle={t.noData}

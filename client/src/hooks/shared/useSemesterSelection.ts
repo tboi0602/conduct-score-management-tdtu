@@ -4,23 +4,30 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 
 import { queryKeys } from "@/lib/query-keys";
+import { selectDefaultSemester } from "@/lib/semester-selection";
 import { semesterService } from "@/services/events";
 
-/** Semester picker state; falls back to the first (default) semester until the user chooses. */
+/** Semester picker state, defaulting to the same semester as the conduct score screens. */
 export function useSemesterSelection(initial = "") {
   const [chosen, setSemesterId] = useState(initial);
   const semesters = useQuery({
-    queryKey: queryKeys.semesters.list(),
-    queryFn: () => semesterService.list(1, 100),
+    queryKey: queryKeys.conductScores.semesters,
+    queryFn: semesterService.options,
     staleTime: 10 * 60_000,
   });
   const items = semesters.data?.data ?? [];
+  const semesterId = chosen || selectDefaultSemester(items)?.id || "";
   return {
-    semesterId: chosen || items[0]?.id || "",
+    semesterId,
     setSemesterId,
     semesterOptions: items.map((item) => ({
       value: item.id,
       label: `${item.type} · ${item.year}`,
     })),
+    /** Set once loading finished without a semester to show; null otherwise. */
+    semesterIssue:
+      semesterId || semesters.isPending ? null : { error: semesters.error, count: items.length },
   };
 }
+
+export type SemesterIssue = ReturnType<typeof useSemesterSelection>["semesterIssue"];

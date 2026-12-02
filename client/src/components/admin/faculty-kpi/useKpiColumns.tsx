@@ -1,6 +1,7 @@
 "use client";
 
 import { KpiResult } from "@/components/admin/faculty-kpi/KpiResult";
+import { RANKINGS } from "@/components/admin/score-gaps/rankings";
 import { rankingLabel } from "@/components/conduct-scores/ConductScoreReport";
 import { useLanguage } from "@/components/i18n/LanguageProvider";
 import { StatusTag } from "@/components/ui/StatusTag";
@@ -8,8 +9,6 @@ import type { ColumnDef } from "@/hooks/ui/useColumns";
 import { facultyKpiMessages } from "@/i18n";
 import type { ConductScoreRanking } from "@/types/conduct-score";
 import type { FacultyKpiRow } from "@/types/faculty-kpi";
-
-const RANKINGS: ConductScoreRanking[] = ["EXCELLENT", "GOOD", "FAIR", "AVERAGE", "POOR"];
 
 export function useKpiColumns(): ColumnDef<FacultyKpiRow>[] {
   const { locale } = useLanguage();
