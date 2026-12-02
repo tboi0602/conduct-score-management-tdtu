@@ -3,7 +3,9 @@
 import { useRouter } from "next/navigation";
 import { Barcode, ChevronLeft, ExternalLink, MapPin, QrCode, Radio } from "lucide-react";
 import { PaginationControls } from "@/components/admin/PaginationControls";
+import { Button } from "@/components/ui/Button";
 import { CustomSelect } from "@/components/ui/CustomSelect";
+import { Input } from "@/components/ui/Input";
 import { PageLoadingSkeleton } from "@/components/ui/PageLoadingSkeleton";
 import { useAdminTranslations } from "@/hooks/layout/useAdminTranslations";
 import { useAttendanceWorkspace } from "@/hooks/attendance/useAttendanceWorkspace";
@@ -26,14 +28,14 @@ export function AttendanceWorkspace({ eventId }: { eventId: string }) {
   if (beforeStart && event.deliveryMode === "OFFLINE") {
     return (
       <section>
-        <button
-          type="button"
+        <Button
+          variant="ghost"
           onClick={() => router.back()}
-          className="inline-flex items-center gap-2 text-sm font-semibold text-[#154a9b]"
+          className="!h-auto !gap-2 !px-0 !text-sm !text-[#154a9b] hover:!bg-transparent"
         >
           <ChevronLeft size={17} />
           {t.backToPrevious}
-        </button>
+        </Button>
         <div className="mt-5 rounded-2xl border border-amber-300 bg-amber-50 p-6 text-amber-900">
           <p className="text-xs font-bold uppercase tracking-[.14em]">{t.upcomingStatus}</p>
           <h1 className="mt-2 text-2xl font-bold">{event.name}</h1>
@@ -62,14 +64,14 @@ export function AttendanceWorkspace({ eventId }: { eventId: string }) {
   }[state.realtimeState];
   return (
     <section>
-      <button
-        type="button"
+      <Button
+        variant="ghost"
         onClick={() => router.back()}
-        className="inline-flex items-center gap-2 text-sm font-semibold text-[#154a9b]"
+        className="!h-auto !gap-2 !px-0 !text-sm !text-[#154a9b] hover:!bg-transparent"
       >
         <ChevronLeft size={17} />
         {t.backToPrevious}
-      </button>
+      </Button>
       <header className="relative mt-4 overflow-hidden rounded-[24px] border border-[#d9e3ee] bg-white p-6 shadow-[0_20px_48px_-40px_rgba(16,42,80,.6)]">
         <span
           className={`absolute inset-y-0 left-0 w-1 ${ended ? "bg-emerald-600" : "bg-blue-600"}`}
@@ -134,7 +136,7 @@ export function AttendanceWorkspace({ eventId }: { eventId: string }) {
         </p>
       ) : null}
       <div
-        className={`mt-5 grid gap-5 ${event.deliveryMode === "OFFLINE" ? "xl:grid-cols-[.8fr_1.2fr]" : "grid-cols-1"}`}
+        className={`mt-5 grid grid-cols-1 gap-5 ${event.deliveryMode === "OFFLINE" ? "xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]" : ""}`}
       >
         {event.deliveryMode === "OFFLINE" ? (
           <div className="space-y-5">
@@ -174,8 +176,7 @@ export function AttendanceWorkspace({ eventId }: { eventId: string }) {
                   </p>
                 </div>
               ) : null}
-              <button
-                type="button"
+              <Button
                 onClick={() =>
                   state.sessionQuery.data ? state.close.mutate() : state.open.mutate()
                 }
@@ -184,14 +185,14 @@ export function AttendanceWorkspace({ eventId }: { eventId: string }) {
                   state.open.isPending ||
                   state.close.isPending
                 }
-                className="mt-4 min-h-11 w-full rounded-xl bg-[#154a9b] px-4 text-sm font-bold text-white shadow-[0_10px_24px_-16px_rgba(21,74,155,.8)] transition hover:bg-[#103f85] active:scale-[.99] disabled:cursor-not-allowed disabled:shadow-none disabled:opacity-50"
+                className="mt-4 !h-auto min-h-11 w-full !rounded-xl"
               >
                 {state.sessionQuery.data
                   ? t.closeSession
                   : state.open.isPending
                     ? t.getLocation
                     : t.openSession}
-              </button>
+              </Button>
             </div>
             <div className="rounded-[22px] border border-[#d9e3ee] bg-white p-5 shadow-[0_18px_42px_-38px_rgba(16,42,80,.55)]">
               <h2 className="flex items-center gap-2 font-bold text-[#102a50]">
@@ -199,16 +200,16 @@ export function AttendanceWorkspace({ eventId }: { eventId: string }) {
                 {t.scanBarcode}
               </h2>
               <p className="mt-2 text-sm leading-6 text-[#66758a]">{t.scannerReady}</p>
-              <input
-                ref={state.barcode.inputRef}
-                autoFocus
+              <Input
+                ref={state.barcode.attachInput}
                 autoComplete="off"
                 disabled={state.scan.isPending}
                 value={state.barcode.value}
                 onChange={state.barcode.onChange}
                 onKeyDown={state.barcode.onKeyDown}
                 placeholder={t.enterCode}
-                className="mt-4 h-12 w-full rounded-xl border border-[#cdd9e7] px-4 font-mono text-base font-semibold tracking-wide outline-none focus:border-[#154a9b] focus:ring-4 focus:ring-[#154a9b]/10"
+                aria-label={t.enterCode}
+                className="mt-4 !h-12 !rounded-xl font-mono !text-base font-semibold tracking-wide focus:ring-4 focus:ring-[#154a9b]/10"
               />
               <div className="mt-3 grid grid-cols-2 gap-2">
                 <CustomSelect
@@ -242,14 +243,14 @@ export function AttendanceWorkspace({ eventId }: { eventId: string }) {
                   })
                 }
               />
-              <button
-                type="button"
+              <Button
+                variant="secondary"
                 onClick={() => void state.barcode.submitManual()}
                 disabled={state.scan.isPending || !state.barcode.value.trim()}
-                className="mt-3 min-h-11 w-full rounded-xl border border-[#b9cbe0] bg-white px-4 text-sm font-bold text-[#154a9b] transition hover:bg-[#f3f7fb] active:scale-[.99] disabled:cursor-not-allowed disabled:opacity-50"
+                className="mt-3 !h-auto min-h-11 w-full !rounded-xl !text-[#154a9b]"
               >
                 {t.submit}
-              </button>
+              </Button>
               <p className="mt-3 text-xs text-[#718096]">{t.manualEnterHint}</p>
             </div>
           </div>
@@ -262,29 +263,30 @@ export function AttendanceWorkspace({ eventId }: { eventId: string }) {
                 { value: "CHECK_IN", label: t.checkIn },
                 { value: "CHECK_OUT", label: t.checkOut },
               ].map((option) => (
-                <button
+                <Button
                   key={option.value}
-                  type="button"
+                  variant="ghost"
                   onClick={() =>
                     state.updateListDirection(option.value as "ALL" | "CHECK_IN" | "CHECK_OUT")
                   }
-                  className={`min-h-10 rounded-xl px-3 text-sm font-bold transition ${
+                  className={`!h-auto min-h-10 !rounded-xl !text-sm ${
                     state.listDirection === option.value
-                      ? "bg-white text-[#154a9b] shadow-sm"
-                      : "text-[#66758a] hover:bg-white/70 hover:text-[#263b58]"
+                      ? "!bg-white !text-[#154a9b] shadow-sm"
+                      : "!text-[#66758a]"
                   }`}
                 >
                   {option.label}
-                </button>
+                </Button>
               ))}
             </div>
           ) : null}
           <div>
-            <input
+            <Input
               value={state.searchTerm}
               onChange={(input) => state.updateSearchTerm(input.target.value)}
               placeholder={t.search}
-              className="h-11 w-full rounded-xl border border-[#cdd9e7] px-3 text-sm"
+              aria-label={t.search}
+              className="!h-11 !rounded-xl"
             />
           </div>
           <div className="mt-4 overflow-x-auto">

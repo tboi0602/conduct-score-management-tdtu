@@ -238,6 +238,7 @@ export function EventsManagement() {
             emptyDescription={t.tryFilter}
             toolbar={
               <SheetToolbar
+                collapsibleFiltersOnMobile
                 search={searchQuery || state.searchTerm}
                 onSearchChange={(value) => {
                   setSearchQuery(value);

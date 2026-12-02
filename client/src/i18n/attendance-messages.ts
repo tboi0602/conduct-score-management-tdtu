@@ -17,6 +17,8 @@ export const attendanceMessages = {
     onlineImportAvailable:
       "Sự kiện đã kết thúc. Bạn có thể import danh sách sinh viên đạt từ Google Form.",
     noOngoing: "Không có sự kiện đang diễn ra.",
+    noMatchingOngoing: "Không tìm thấy sự kiện đang diễn ra phù hợp.",
+    ongoingListHint: "Sự kiện sẽ xuất hiện ở đây khi đến giờ bắt đầu.",
     manage: "Mở trang điểm danh",
     session: "Phiên QR",
     openSession: "Mở phiên QR",
@@ -143,6 +145,8 @@ export const attendanceMessages = {
     onlineImportAvailable:
       "The event has ended. You can now import qualifying students from Google Form.",
     noOngoing: "No events are currently running.",
+    noMatchingOngoing: "No ongoing events match your search.",
+    ongoingListHint: "Events appear here once they start.",
     manage: "Open attendance",
     session: "QR session",
     openSession: "Open QR session",
