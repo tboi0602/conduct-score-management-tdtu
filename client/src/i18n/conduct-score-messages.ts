@@ -5,6 +5,18 @@ export const conductScoreMessages = {
     bulkFinalizeSuccess: "Đã chốt điểm rèn luyện cho {count} sinh viên.",
     bulkFinalizeError: "Không thể chốt điểm hàng loạt.",
     title: "Quản lý điểm rèn luyện",
+    detailTitle: "Chi tiết điểm rèn luyện",
+    adjustmentReasonHint: "Lý do cần có từ 5 đến 500 ký tự.",
+    finalizeWarning: "Bảng điểm sẽ bị khóa sau khi chốt. Cần mở lại trước khi điều chỉnh tiếp.",
+    reopenWarning:
+      "Bảng điểm sẽ trở về trạng thái tạm tính. Lý do mở lại được lưu trong lịch sử thao tác.",
+    sources: {
+      EVENT: "Sự kiện",
+      MANUAL_ADJUSTMENT: "Điều chỉnh thủ công",
+      DEFAULT_CRITERION: "Điểm mặc định",
+      REVERSAL: "Đảo điểm",
+      LEGACY_IMPORT: "Dữ liệu chuyển đổi",
+    },
     subtitle: "Theo dõi, điều chỉnh và chốt điểm theo từng học kỳ.",
     myTitle: "Điểm rèn luyện",
     mySubtitle: "Theo dõi tổng điểm và chi tiết điểm của bạn theo học kỳ.",
@@ -81,8 +93,7 @@ export const conductScoreMessages = {
     reopenReasonHint: "Lý do cần có ít nhất 5 ký tự và sẽ được lưu trong lịch sử thao tác.",
     draftStatusDescription:
       "Bảng điểm vẫn có thể điều chỉnh. Hãy kiểm tra các tiêu chí trước khi chốt kết quả.",
-    finalStatusDescription:
-      "Bảng điểm đã được khóa. Nhập lý do bên dưới nếu cần mở lại để điều chỉnh.",
+    finalStatusDescription: "Bảng điểm đã được khóa. Người có quyền có thể mở lại để điều chỉnh.",
     back: "Quay lại",
     source: "Nguồn",
     date: "Thời gian",
@@ -113,6 +124,18 @@ export const conductScoreMessages = {
     bulkFinalizeSuccess: "Finalized conduct scores for {count} students.",
     bulkFinalizeError: "Unable to finalize conduct scores in bulk.",
     title: "Conduct Score Management",
+    detailTitle: "Conduct score details",
+    adjustmentReasonHint: "The reason must contain 5 to 500 characters.",
+    finalizeWarning: "Finalizing locks this score. Reopen it before making further adjustments.",
+    reopenWarning:
+      "This score will become provisional. The reason will be saved in the activity history.",
+    sources: {
+      EVENT: "Event",
+      MANUAL_ADJUSTMENT: "Manual adjustment",
+      DEFAULT_CRITERION: "Default score",
+      REVERSAL: "Reversal",
+      LEGACY_IMPORT: "Imported data",
+    },
     subtitle: "Review, adjust, and finalize scores by semester.",
     myTitle: "Conduct Score",
     mySubtitle: "Track your total and criterion details by semester.",
@@ -192,8 +215,7 @@ export const conductScoreMessages = {
       "The reason must contain at least 5 characters and will be saved in the activity history.",
     draftStatusDescription:
       "This score can still be adjusted. Review all criteria before finalizing the result.",
-    finalStatusDescription:
-      "This score is locked. Enter a reason below if it needs to be reopened for adjustment.",
+    finalStatusDescription: "This score is locked. Authorized users can reopen it for adjustment.",
     back: "Back",
     source: "Source",
     date: "Date",

@@ -8,16 +8,18 @@ export function ManagementError({
   error,
   fallback,
   retry,
+  message,
 }: {
   error: unknown;
   fallback: string;
   retry?: () => void;
+  message?: string;
 }) {
   const { t } = useAdminTranslations();
   if (!error) return null;
   return (
     <div role="alert" className="rounded-xl bg-[#fff1f2] px-4 py-3 text-sm text-[#b72e3f]">
-      <p>{managementError(error, t, fallback)}</p>
+      <p>{message ?? managementError(error, t, fallback)}</p>
       {retry ? (
         <Button
           type="button"
