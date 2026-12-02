@@ -63,6 +63,7 @@ export function useScoreGapColumns(
     columns.push({
       key: criterion.id,
       title: criterion.title,
+      wrapTitle: true,
       align: "center",
       render: (row) => {
         const gap = row.criteria.find((item) => item.criteriaId === criterion.id);

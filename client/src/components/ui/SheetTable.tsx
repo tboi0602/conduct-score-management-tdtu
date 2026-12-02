@@ -5,6 +5,7 @@ import { AlertTriangle, ArrowDown, ArrowUp, ArrowUpDown } from "lucide-react";
 import { SelectionCheckbox } from "@/components/admin/SelectionCheckbox";
 import { EmptyTable, TableSkeleton } from "@/components/admin/TableState";
 import { Button } from "@/components/ui/Button";
+import { Tooltip } from "@/components/ui/Tooltip";
 import { sheetCellClass, sheetRowClass } from "@/components/ui/sheet-table/cellStyles";
 import { SheetTablePagination } from "@/components/ui/sheet-table/SheetTablePagination";
 import { useAdminTranslations } from "@/hooks/layout/useAdminTranslations";
@@ -159,6 +160,10 @@ export function SheetTable<T>({
                             <ArrowUpDown size={12} className="opacity-40" />
                           )}
                         </button>
+                      ) : col.wrapTitle ? (
+                        <Tooltip label={col.title} side="bottom">
+                          <span className="line-clamp-2 w-36 whitespace-normal">{col.title}</span>
+                        </Tooltip>
                       ) : (
                         <span>{col.title}</span>
                       )}

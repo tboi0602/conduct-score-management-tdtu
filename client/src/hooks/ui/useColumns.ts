@@ -19,6 +19,8 @@ export interface ColumnFilterConfig {
 export interface ColumnDef<T> {
   key: string;
   title: string;
+  /** Clamps a long header to two lines; the full title stays in the tooltip. */
+  wrapTitle?: boolean;
   width?: number | string;
   minWidth?: number;
   align?: ColumnAlign;

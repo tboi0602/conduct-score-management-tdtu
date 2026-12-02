@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { useSearchParams } from "next/navigation";
 
 import { useAdminAccess } from "@/hooks/auth/useAdminAccess";
 import { useDebounce } from "@/hooks/shared/useDebounce";
@@ -16,10 +17,9 @@ const MAX_WITHIN = 100;
 type Selected = Omit<ScoreGapFilters, "semesterId" | "search" | "within">;
 
 export function useScoreGapFilters() {
-  // The faculty KPI card links here with `semesterId` and `facultyId` in the URL.
-  const [fromUrl] = useState(
-    () => new URLSearchParams(typeof window === "undefined" ? "" : window.location.search),
-  );
+  // The faculty KPI card links here with `semesterId` and `facultyId` in the URL. Read them from
+  // the router: during client navigation `window.location` still holds the previous page.
+  const fromUrl = useSearchParams();
   const semester = useSemesterSelection(fromUrl.get("semesterId") ?? "");
   const { can, profile } = useAdminAccess();
   const [selected, setSelected] = useState<Selected>(() => ({

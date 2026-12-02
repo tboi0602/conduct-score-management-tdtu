@@ -32,7 +32,7 @@ export function ScoreGapSummaryCards({
   };
 
   return (
-    <div className="grid shrink-0 grid-cols-2 gap-2 px-3 py-2 sm:grid-cols-4 xl:grid-cols-8">
+    <div className="grid shrink-0 grid-cols-[repeat(auto-fit,minmax(130px,1fr))] gap-2 px-3 py-2">
       <StatCard label={t.totalStudents} value={summary.totalStudents} onClick={clearQuickFilters} />
       <StatCard
         label={t.studentsWithGap}

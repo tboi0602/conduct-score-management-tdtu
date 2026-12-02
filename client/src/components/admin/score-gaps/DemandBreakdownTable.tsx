@@ -22,6 +22,7 @@ export function DemandBreakdownTable({
     ...criteria.map((criterion): ColumnDef<PivotRow> => ({
       key: criterion.id,
       title: criterion.title,
+      wrapTitle: true,
       align: "center",
       render: (row) => row.counts[criterion.id] ?? 0,
     })),
