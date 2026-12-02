@@ -1,7 +1,6 @@
 "use client";
 
 import { Pencil, Plus, RotateCw, Trash2 } from "lucide-react";
-import { CriteriaFilters } from "@/components/admin/criteria/CriteriaFilters";
 import { CriteriaForm } from "@/components/admin/criteria/CriteriaForm";
 import { Button } from "@/components/ui/Button";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
@@ -11,6 +10,7 @@ import { SheetToolbar } from "@/components/ui/SheetToolbar";
 import { useAdminAccess } from "@/hooks/auth/useAdminAccess";
 import { useCriteriaManagement } from "@/hooks/criteria/useCriteriaManagement";
 import { useColumns, type ColumnDef } from "@/hooks/ui/useColumns";
+import { useDrawerUrl } from "@/hooks/ui/useDrawerUrl";
 import { criteriaTitleMessages } from "@/i18n";
 import { formatDate } from "@/lib/event-form";
 import type { Criteria } from "@/types/events";
@@ -105,11 +105,16 @@ export function CriteriaManagement() {
     definitions,
     "sheet.columns.criteria",
   );
-  const { minPoints, maxPoints } = state.filters;
-  const activeFilters = [
-    ...(minPoints ? [{ key: "minPoints", label: `${t.minPoints} ${minPoints}` }] : []),
-    ...(maxPoints ? [{ key: "maxPoints", label: `${t.maxPointsFilter} ${maxPoints}` }] : []),
-  ];
+  useDrawerUrl({
+    items: state.items,
+    isLoading: state.isLoading,
+    isOpen: state.isModalOpen,
+    editingId: state.editing?.id,
+    canCreate: can("criteria.create"),
+    canEdit,
+    openCreate: state.openCreate,
+    openEdit: state.openEdit,
+  });
 
   return (
     <section
@@ -126,15 +131,14 @@ export function CriteriaManagement() {
           onRetry={() => void state.reload()}
           pagination={state.pagination}
           onPageChange={state.setPage}
+          onRowClick={canEdit ? state.openEdit : undefined}
+          activeRowId={state.isModalOpen ? state.editing?.id : null}
           toolbar={
             <>
               <SheetToolbar
                 search={state.searchTerm}
                 onSearchChange={state.setSearchTerm}
                 searchPlaceholder={t.criteriaSearch}
-                filters={<CriteriaFilters state={state} />}
-                activeFilters={activeFilters}
-                onClearFilters={state.clearFilters}
                 columns={allColumns}
                 hiddenColumnKeys={hiddenKeys}
                 onToggleColumn={toggleColumn}
@@ -158,11 +162,6 @@ export function CriteriaManagement() {
               />
               {state.searchTerm.trim().length > 0 && state.searchTerm.trim().length < 3 ? (
                 <p className="bg-[#f7f9fc] px-3 pb-2 text-xs text-[#66758a]">{t.searchHint}</p>
-              ) : null}
-              {state.invalidRange ? (
-                <p role="alert" className="bg-[#fff1f2] px-3 py-2 text-xs text-[#b72e3f]">
-                  {t.invalidRange}
-                </p>
               ) : null}
             </>
           }

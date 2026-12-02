@@ -11,7 +11,6 @@ import type {
   OrganizerPayload,
   OrganizingUnit,
   Semester,
-  SemesterFilters,
   SemesterPayload,
   PublicEvent,
   EventRegistration,
@@ -153,8 +152,8 @@ export const criteriaService = {
 };
 
 export const semesterService = {
-  list: (page: number, limit: number, filters: SemesterFilters = {}) =>
-    authHttp<PaginatedResponse<Semester>>(`/api/v1/semesters?${queryString(page, limit, filters)}`),
+  list: (page: number, limit: number) =>
+    authHttp<PaginatedResponse<Semester>>(`/api/v1/semesters?${queryString(page, limit)}`),
   async options(): Promise<{ ok: true; data: Semester[] }> {
     const firstPage = await semesterService.list(1, 100);
     const data = [...firstPage.data];

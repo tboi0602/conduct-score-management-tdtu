@@ -4,7 +4,6 @@ import type {
   CriteriaFilters,
   EventFilters,
   OrganizerFilters,
-  SemesterFilters,
   StudentEventFilters,
 } from "@/types/events";
 
@@ -37,7 +36,7 @@ export const queryKeys = {
   },
   semesters: {
     all: ["admin", "semesters"] as const,
-    list: (filters: SemesterFilters) => ["admin", "semesters", "list", filters] as const,
+    list: () => ["admin", "semesters", "list"] as const,
   },
   eventOptions: {
     criteria: ["admin", "event-options", "criteria"] as const,

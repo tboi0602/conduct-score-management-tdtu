@@ -4,9 +4,7 @@ import * as semesters from "@services/semesters/semester.service";
 import {
   enumInput,
   integerInput,
-  integerQuery,
   objectInput,
-  optionalQuery,
   uuidArrayInput,
   uuidInput,
 } from "@utils/crudValidation";
@@ -31,16 +29,7 @@ function parseInput(req: Request): semesters.SemesterInput {
 }
 
 export async function list(req: Request, res: Response) {
-  const year = optionalQuery(req.query.year, (value) => integerQuery(value, "year"));
-  if (year !== undefined && (year < 2000 || year > 2100)) {
-    throw new ApiError(400, t("semester.yearRange"));
-  }
-  const result = await semesters.listSemesters(parsePagination(req.query, { maxOffset: 10000 }), {
-    year,
-    type: optionalQuery(req.query.type, (value) =>
-      enumInput(value, Object.values(SemesterType), "type"),
-    ),
-  });
+  const result = await semesters.listSemesters(parsePagination(req.query, { maxOffset: 10000 }));
   res.json({ ok: true, data: result.items, pagination: result.pagination });
 }
 

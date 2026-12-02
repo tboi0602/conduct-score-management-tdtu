@@ -129,6 +129,7 @@ export function AdminAppeals() {
         rowKey={(item) => item.id}
         isLoading={list.isPending}
         onRowClick={(item) => setSelected(item)}
+        activeRowId={selected?.id}
         emptyTitle={t.emptyTitle}
         emptyDescription={t.emptyDescription}
         toolbar={

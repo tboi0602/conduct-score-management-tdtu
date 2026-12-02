@@ -70,6 +70,8 @@ const conductScorePermissionDescriptions = {
   "conduct-score.manage": "Điều chỉnh điểm rèn luyện trong phạm vi",
   "conduct-score.finalize": "Chốt điểm rèn luyện trong phạm vi",
   "conduct-score.reopen": "Mở lại điểm rèn luyện đã chốt",
+  "conduct-score.export": "Xuất báo cáo điểm rèn luyện còn thiếu trong phạm vi",
+  "faculty-kpi.manage": "Cấu hình chỉ tiêu KPI xếp loại điểm rèn luyện trong phạm vi",
   "conduct-score.read-own": "Xem điểm rèn luyện của bản thân",
 } as const;
 
@@ -141,6 +143,8 @@ const permissionsByRole = {
     "conduct-score.manage",
     "conduct-score.finalize",
     "conduct-score.reopen",
+    "conduct-score.export",
+    "faculty-kpi.manage",
   ],
   STUDENT: [
     "auth.login",
@@ -172,11 +176,10 @@ export async function seedAuthData(prisma: PrismaClient): Promise<void> {
   }
   for (const [roleName, permissionNames] of Object.entries(permissionsByRole)) {
     const displayName = roleDisplayNames[roleName] ?? roleName;
-    const isStudentDefault = roleName === "STUDENT";
     const role = await prisma.role.upsert({
       where: { code: roleName },
-      update: { displayName, isStudentDefault },
-      create: { code: roleName, displayName, isStudentDefault },
+      update: { displayName },
+      create: { code: roleName, displayName },
     });
 
     for (const permissionName of permissionNames) {

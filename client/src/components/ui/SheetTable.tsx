@@ -5,6 +5,7 @@ import { AlertTriangle, ArrowDown, ArrowUp, ArrowUpDown } from "lucide-react";
 import { SelectionCheckbox } from "@/components/admin/SelectionCheckbox";
 import { EmptyTable, TableSkeleton } from "@/components/admin/TableState";
 import { Button } from "@/components/ui/Button";
+import { sheetCellClass, sheetRowClass } from "@/components/ui/sheet-table/cellStyles";
 import { SheetTablePagination } from "@/components/ui/sheet-table/SheetTablePagination";
 import { useAdminTranslations } from "@/hooks/layout/useAdminTranslations";
 import type { ColumnAlign, ColumnDef, HeaderWeight } from "@/hooks/ui/useColumns";
@@ -48,6 +49,8 @@ export interface SheetTableProps<T> {
   sortOrder?: "asc" | "desc";
   onSort?: (key: string) => void;
   onRowClick?: (row: T) => void;
+  /** Key of the row currently open in a detail panel; the whole row is highlighted. */
+  activeRowId?: string | null;
   rowSelection?: SheetTableSelection;
   emptyTitle?: string;
   emptyDescription?: string;
@@ -69,6 +72,7 @@ export function SheetTable<T>({
   sortOrder,
   onSort,
   onRowClick,
+  activeRowId,
   rowSelection,
   emptyTitle,
   emptyDescription,
@@ -170,15 +174,25 @@ export function SheetTable<T>({
             <tbody>
               {data.map((row, index) => {
                 const id = rowKey(row);
+                const isRowActive = activeRowId === id;
                 return (
                   <tr
                     key={id}
-                    onDoubleClick={onRowClick ? () => onRowClick(row) : undefined}
-                    className="group/row transition-colors hover:bg-slate-50 [&>td]:border-b [&>td]:border-slate-100 hover:[&>td:first-child]:shadow-[inset_3px_0_0_0_#0f766e]"
+                    onDoubleClick={
+                      onRowClick
+                        ? (event) => {
+                            // A double click on a row control must not also open the row.
+                            const target = event.target as HTMLElement;
+                            if (!target.closest("button, a, input, label")) onRowClick(row);
+                          }
+                        : undefined
+                    }
+                    aria-current={isRowActive ? "true" : undefined}
+                    className={`group/row transition-colors [&>td]:border-b [&>td]:border-slate-100 ${sheetRowClass(isRowActive)}`}
                   >
                     {rowSelection ? (
                       <td
-                        className="w-10 px-3 py-2.5 text-center"
+                        className={`w-10 px-3 py-2.5 text-center ${sheetCellClass({ isRowActive })}`}
                         onClick={(e) => e.stopPropagation()}
                       >
                         {rowSelection.isRowSelectable?.(id) !== false ? (
@@ -192,7 +206,11 @@ export function SheetTable<T>({
                         ) : null}
                       </td>
                     ) : null}
-                    <td className="w-12 whitespace-nowrap px-3 py-2.5 text-center text-[12px] tabular-nums text-slate-400">
+                    <td
+                      className={`w-12 whitespace-nowrap px-3 py-2.5 text-center text-[12px] tabular-nums ${
+                        isRowActive ? "font-bold text-[#154a9b]" : "text-slate-400"
+                      } ${sheetCellClass({ isRowActive })}`}
+                    >
                       {pagination
                         ? (pagination.page - 1) * pagination.limit + index + 1
                         : index + 1}
@@ -207,12 +225,12 @@ export function SheetTable<T>({
                       const isAnchor =
                         selection?.start.r === index && selection?.start.c === colIndex;
                       const align = ALIGN_CLASS[col.align ?? "left"];
-                      const stickyCls =
-                        col.sticky === "left"
-                          ? "md:sticky md:left-0 md:z-[1] md:bg-white md:group-hover/row:bg-slate-50 md:shadow-[3px_0_5px_-4px_rgba(15,23,42,0.12)]"
-                          : col.sticky === "right"
-                            ? "sticky right-0 z-[1] bg-white group-hover/row:bg-slate-50 shadow-[-3px_0_5px_-4px_rgba(15,23,42,0.12)]"
-                            : "";
+                      const stateClass = sheetCellClass({
+                        sticky: col.sticky,
+                        isSelected: Boolean(isCellActive),
+                        isAnchor,
+                        isRowActive,
+                      });
                       return (
                         <td
                           key={col.key}
@@ -233,13 +251,7 @@ export function SheetTable<T>({
                             }
                           }}
                           style={{ width: col.width, minWidth: col.minWidth }}
-                          className={`cursor-cell whitespace-nowrap px-3 py-2.5 text-[13px] leading-snug text-slate-700 ${align} ${stickyCls} ${
-                            isAnchor
-                              ? "bg-teal-50 ring-2 ring-inset ring-teal-700"
-                              : isCellActive
-                                ? "bg-teal-50"
-                                : ""
-                          }`}
+                          className={`cursor-cell whitespace-nowrap px-3 py-2.5 text-[13px] leading-snug text-slate-700 ${align} ${stateClass}`}
                         >
                           {col.render(row, index)}
                         </td>
