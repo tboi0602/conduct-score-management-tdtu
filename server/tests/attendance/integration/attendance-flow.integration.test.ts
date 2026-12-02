@@ -29,7 +29,12 @@ let fixture: Manifest;
 async function post(path: string, token: string, body: unknown): Promise<Response> {
   return fetch(`${apiBaseUrl}${path}`, {
     method: "POST",
-    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+    headers: {
+      Authorization: `Bearer ${token}`,
+      "Content-Type": "application/json",
+      // Test so khớp thông báo lỗi tiếng Anh; server mặc định trả tiếng Việt.
+      "Accept-Language": "en",
+    },
     body: JSON.stringify(body),
   });
 }
