@@ -148,6 +148,6 @@ export function useAcademicManagement(kind: AcademicKind) {
     deleteError,
     selectDelete,
     confirmDelete,
-    searchHint: searchTerm.trim().length < 3 ? t.searchHint : null,
+    searchHint: searchTerm.trim() && searchTerm.trim().length < 3 ? t.searchHint : null,
   };
 }
