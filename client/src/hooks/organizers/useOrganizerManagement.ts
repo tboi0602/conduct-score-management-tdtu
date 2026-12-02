@@ -23,13 +23,8 @@ export function useOrganizerManagement() {
   const { can } = useAdminAccess();
   const canDelete = can("organizer.delete");
   const [searchTerm, setSearchTerm] = useUrlQueryState("search");
-  const [type, setType] = useUrlQueryState("type");
-  const clubsOnly = type === "CLUB";
   const search = useDebounce(searchTerm.trim().slice(0, 100), 500);
-  const filters: OrganizerFilters = {
-    search: search.length >= 3 ? search : undefined,
-    type: clubsOnly ? "CLUB" : undefined,
-  };
+  const filters: OrganizerFilters = { search: search.length >= 3 ? search : undefined };
   const list = usePaginatedData(
     queryKeys.organizers.list(filters),
     (page, limit) => organizerService.list(page, limit, filters),
@@ -103,12 +98,6 @@ export function useOrganizerManagement() {
     canCreate: can("organizer.create"),
     canEdit: can("organizer.update"),
     canDelete,
-    clubsOnly,
-    toggleClubsOnly: () => {
-      selection.clear();
-      list.setPage(1);
-      setType(clubsOnly ? "" : "CLUB");
-    },
     searchTerm,
     setSearchTerm: (value: string) => setSearchTerm(value.slice(0, 100)),
     clearSearch: () => {

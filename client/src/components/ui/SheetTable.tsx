@@ -31,7 +31,6 @@ export interface SheetTableSelection {
   onToggleRow: (id: string) => void;
   onToggleAll: () => void;
   selectAllLabel: string;
-  selectAllDisabled?: boolean;
   selectRowLabel?: (id: string) => string;
   isRowSelectable?: (id: string) => boolean;
 }
@@ -104,7 +103,6 @@ export function SheetTable<T>({
                     indeterminate={!rowSelection.isAllSelected && rowSelection.selectedIds.size > 0}
                     onChange={rowSelection.onToggleAll}
                     label={rowSelection.selectAllLabel}
-                    disabled={rowSelection.selectAllDisabled}
                   />
                 </th>
               ) : null}

@@ -117,7 +117,6 @@ export function OrganizersManagement() {
               ? {
                   selectedIds: selection.selectedSet,
                   isAllSelected: selection.allSelected,
-                  selectAllDisabled: state.isFetching || state.selectableSet.size === 0,
                   isRowSelectable: (id) => state.selectableSet.has(id),
                   onToggleRow: (id) => {
                     if (!state.isFetching) selection.toggle(id);
@@ -168,21 +167,11 @@ export function OrganizersManagement() {
                   ) : undefined
                 }
               />
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 bg-[#f7f9fc] px-3 pb-2">
-                <Button
-                  size="sm"
-                  variant={state.clubsOnly ? "primary" : "secondary"}
-                  aria-pressed={state.clubsOnly}
-                  onClick={state.toggleClubsOnly}
-                >
-                  {copy.clubsOnly}
-                </Button>
-                {showSearchHint ? (
-                  <p id={searchHintId} className="text-xs text-[#52647d]">
-                    {t.searchHint}
-                  </p>
-                ) : null}
-              </div>
+              {showSearchHint ? (
+                <p id={searchHintId} className="bg-[#f7f9fc] px-3 pb-2 text-xs text-[#52647d]">
+                  {t.searchHint}
+                </p>
+              ) : null}
               {state.canDelete ? (
                 <BulkActionBar count={selection.selectedIds.length} onClear={selection.clear}>
                   <Button
