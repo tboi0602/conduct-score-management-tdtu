@@ -16,6 +16,7 @@ import {
   facultyScope,
   studentFacultyWhere,
 } from "@modules/conduct-score/services/conduct-score-access.service";
+import { findConductScoreStudents } from "@modules/conduct-score/queries/conduct-score-list.query";
 import { scoreSelect } from "@modules/conduct-score/queries/conduct-score-select.query";
 export {
   syncEndedEventConductScores,
@@ -85,29 +86,7 @@ export async function listConductScores(
 ) {
   const facultyId = await facultyScope(userId);
   const where = conductScoreStudentWhere(facultyId, filters);
-  const [total, students] = await prisma.$transaction([
-    prisma.student.count({ where }),
-    prisma.student.findMany({
-      where,
-      select: {
-        id: true,
-        studentCode: true,
-        user: { select: { name: true, email: true } },
-        class: {
-          select: {
-            id: true,
-            code: true,
-            name: true,
-            major: { select: { name: true } },
-          },
-        },
-        conductScores: { where: { semesterId: filters.semesterId }, select: scoreSelect, take: 1 },
-      },
-      orderBy: [{ studentCode: "asc" }, { id: "asc" }],
-      skip: params.skip,
-      take: params.limit,
-    }),
-  ]);
+  const { total, students } = await findConductScoreStudents(where, filters.semesterId, params);
   return {
     items: students.map(({ conductScores, ...student }) => ({
       student: {

@@ -19,6 +19,8 @@ export interface OpsDetailDrawerProps {
   footer?: ReactNode;
   flush?: boolean;
   fullWidthOnMobile?: boolean;
+  /** Larger, darker subtitle when it identifies the record being viewed. */
+  prominentSubtitle?: boolean;
   children: ReactNode;
 }
 
@@ -37,6 +39,7 @@ export function OpsDetailDrawer({
   footer,
   flush = false,
   fullWidthOnMobile = false,
+  prominentSubtitle = false,
   children,
 }: OpsDetailDrawerProps) {
   const { t } = useAdminTranslations();
@@ -154,7 +157,11 @@ export function OpsDetailDrawer({
           <div className="min-w-0">
             <h2 className="truncate text-base font-bold text-[#102a50]">{content.title}</h2>
             {content.subtitle ? (
-              <p className="mt-0.5 truncate text-xs text-[#68788d]">{content.subtitle}</p>
+              <p
+                className={`mt-0.5 truncate ${prominentSubtitle ? "text-sm font-semibold text-[#334a6b]" : "text-xs text-[#68788d]"}`}
+              >
+                {content.subtitle}
+              </p>
             ) : null}
           </div>
           <div className="flex shrink-0 items-center gap-1">

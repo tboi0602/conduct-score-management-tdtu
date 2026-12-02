@@ -12,12 +12,11 @@ import type { ConductScoreDetail, ConductScoreRanking } from "@/types/conduct-sc
 
 type ReportProps = {
   data: ConductScoreDetail;
-  compactHeader?: boolean;
   blueHeader?: boolean;
   currentEventResultsOnly?: boolean;
 };
 
-const roman = (index: number) => {
+export const romanNumeral = (index: number) => {
   const values = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"];
   return values[index] ?? String(index + 1);
 };
@@ -28,7 +27,6 @@ export function rankingLabel(ranking: ConductScoreRanking | undefined, locale: "
 
 export function ConductScoreReport({
   data,
-  compactHeader = false,
   blueHeader = false,
   currentEventResultsOnly = false,
 }: ReportProps) {
@@ -44,7 +42,7 @@ export function ConductScoreReport({
   return (
     <article className="overflow-hidden rounded-[24px] border border-[#d8e2ef] bg-white shadow-[0_18px_45px_-38px_rgba(21,74,155,.5)]">
       <header
-        className={`grid gap-5 border-b ${blueHeader ? "border-[#103f85] bg-[#154a9b] text-white" : "border-[#dce6f2] bg-[#f7f9fc]"} ${compactHeader ? "p-5 md:grid-cols-[1fr_auto]" : "p-6 md:grid-cols-[1fr_auto] md:p-7"}`}
+        className={`grid gap-5 border-b ${blueHeader ? "border-[#103f85] bg-[#154a9b] text-white" : "border-[#dce6f2] bg-[#f7f9fc]"} p-6 md:grid-cols-[1fr_auto] md:p-7`}
       >
         <div className="min-w-0">
           <div
@@ -123,7 +121,7 @@ export function ConductScoreReport({
                   id={`${reportId}-criterion-${criteria.id}`}
                   className="text-pretty text-base font-bold leading-6 text-[#087da5] md:text-lg"
                 >
-                  {roman(criteriaIndex)}.{" "}
+                  {romanNumeral(criteriaIndex)}.{" "}
                   {criteriaTitleMessages[criteria.id as keyof typeof criteriaTitleMessages]?.[
                     locale
                   ] ?? criteria.title}{" "}

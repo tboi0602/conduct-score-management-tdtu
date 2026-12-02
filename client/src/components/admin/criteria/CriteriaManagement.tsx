@@ -1,6 +1,6 @@
 "use client";
 
-import { Pencil, Plus, RotateCw, Trash2 } from "lucide-react";
+import { Pencil, Plus, Trash2 } from "lucide-react";
 import { CriteriaForm } from "@/components/admin/criteria/CriteriaForm";
 import { Button } from "@/components/ui/Button";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
@@ -144,13 +144,6 @@ export function CriteriaManagement() {
                 onToggleColumn={toggleColumn}
                 actions={
                   <>
-                    <IconButton
-                      label={t.refreshData}
-                      onClick={() => void state.reload()}
-                      disabled={state.isFetching}
-                    >
-                      <RotateCw size={14} />
-                    </IconButton>
                     {can("criteria.create") ? (
                       <Button size="sm" onClick={state.openCreate}>
                         <Plus size={14} />
