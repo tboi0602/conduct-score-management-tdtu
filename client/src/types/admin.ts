@@ -65,7 +65,7 @@ export type StudentReportFilter = {
 };
 
 export type StudentReport = {
-  semester: { id: string; year: number; type: string };
+  semester: { id: string; year: number; type: string } | null;
   canManageAllFaculties?: boolean;
   items: Array<{
     id: string;
