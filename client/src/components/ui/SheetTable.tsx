@@ -50,6 +50,7 @@ export interface SheetTableProps<T> {
   rowSelection?: SheetTableSelection;
   emptyTitle?: string;
   emptyDescription?: string;
+  ordinalLabel?: string;
   toolbar?: ReactNode;
 }
 
@@ -69,6 +70,7 @@ export function SheetTable<T>({
   rowSelection,
   emptyTitle,
   emptyDescription,
+  ordinalLabel = "#",
   toolbar,
 }: SheetTableProps<T>) {
   const { t } = useAdminTranslations();
@@ -99,16 +101,14 @@ export function SheetTable<T>({
                 <th className="w-10 px-3 py-3 text-center">
                   <SelectionCheckbox
                     checked={rowSelection.isAllSelected}
-                    indeterminate={
-                      !rowSelection.isAllSelected && rowSelection.selectedIds.size > 0
-                    }
+                    indeterminate={!rowSelection.isAllSelected && rowSelection.selectedIds.size > 0}
                     onChange={rowSelection.onToggleAll}
                     label={rowSelection.selectAllLabel}
                   />
                 </th>
               ) : null}
               <th className="w-12 px-3 py-3 text-center font-bold text-slate-700">
-                #
+                {ordinalLabel}
               </th>
               {columns.map((col) => {
                 const align = ALIGN_CLASS[col.align ?? "left"];
@@ -181,14 +181,14 @@ export function SheetTable<T>({
                         <SelectionCheckbox
                           checked={rowSelection.selectedIds.has(id)}
                           onChange={() => rowSelection.onToggleRow(id)}
-                          label={
-                            rowSelection.selectRowLabel ? rowSelection.selectRowLabel(id) : id
-                          }
+                          label={rowSelection.selectRowLabel ? rowSelection.selectRowLabel(id) : id}
                         />
                       </td>
                     ) : null}
                     <td className="w-12 whitespace-nowrap px-3 py-2.5 text-center text-[12px] tabular-nums text-slate-400">
-                      {pagination ? (pagination.page - 1) * pagination.limit + index + 1 : index + 1}
+                      {pagination
+                        ? (pagination.page - 1) * pagination.limit + index + 1
+                        : index + 1}
                     </td>
                     {columns.map((col, colIndex) => {
                       const isCellActive =

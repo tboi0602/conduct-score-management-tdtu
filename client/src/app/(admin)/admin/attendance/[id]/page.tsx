@@ -3,8 +3,10 @@ import { AttendanceWorkspace } from "@/components/admin/attendance/AttendanceWor
 
 export default function AttendanceEventPage({ params }: { params: { id: string } }) {
   return (
-    <AdminResourceAccess permission="attendance.read">
-      <AttendanceWorkspace eventId={params.id} />
-    </AdminResourceAccess>
+    <div className="h-full min-w-0 overflow-y-auto px-3 py-4 sm:px-5 sm:py-5 lg:p-6">
+      <AdminResourceAccess permission="attendance.read">
+        <AttendanceWorkspace eventId={params.id} />
+      </AdminResourceAccess>
+    </div>
   );
 }

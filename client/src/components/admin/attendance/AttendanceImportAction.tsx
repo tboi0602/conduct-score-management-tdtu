@@ -1,6 +1,8 @@
 "use client";
 
 import { FileSpreadsheet, Upload } from "lucide-react";
+import { AttendanceImportPreview } from "@/components/admin/attendance/AttendanceImportPreview";
+import { Button } from "@/components/ui/Button";
 import { CustomSelect } from "@/components/ui/CustomSelect";
 import { Modal } from "@/components/ui/Modal";
 import { useAttendanceImport } from "@/hooks/attendance/useAttendanceImport";
@@ -20,12 +22,6 @@ export function AttendanceImportAction({
   const t = attendanceMessages[locale];
   const state = useAttendanceImport(eventId, onlinePassingScore);
   const tooManyRows = state.totalRows > 5_000;
-  const previewStatus = {
-    QUALIFIED: t.importQualified,
-    BELOW_THRESHOLD: t.importBelowThreshold,
-    INVALID_SCORE: t.importInvalidScore,
-    INVALID_IDENTIFIER: t.importInvalid,
-  } as const;
   const importSummary = [
     { label: t.importTotalRows, value: state.totalRows },
     { label: t.importQualifiedCount, value: state.identifiers.length },
@@ -49,14 +45,14 @@ export function AttendanceImportAction({
 
   return (
     <>
-      <button
+      <Button
         type="button"
         disabled={disabled}
         onClick={() => state.setOpen(true)}
-        className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-[#b9cbe0] bg-white px-4 text-sm font-bold text-[#154a9b] transition hover:bg-[#edf4fc] active:scale-[.98] disabled:cursor-not-allowed disabled:opacity-50"
+        variant="secondary"
       >
         <FileSpreadsheet size={18} /> {t.importAttendance}
-      </button>
+      </Button>
       <Modal
         open={state.open}
         onClose={state.close}
@@ -70,7 +66,13 @@ export function AttendanceImportAction({
             {state.fileName || t.importBrowse}
           </strong>
           <span className="mt-1 text-xs leading-5 text-[#718096]">{t.importHint}</span>
-          <input type="file" accept=".csv,text/csv" onChange={state.readFile} className="sr-only" />
+          <input
+            type="file"
+            accept=".csv,text/csv"
+            disabled={state.formLocked}
+            onChange={state.readFile}
+            className="sr-only"
+          />
         </label>
 
         {state.fileError ? (
@@ -90,6 +92,7 @@ export function AttendanceImportAction({
                   value={String(state.identifierColumnIndex)}
                   onChange={(value) => state.setIdentifierColumnIndex(Number(value))}
                   options={state.columnOptions}
+                  disabled={state.formLocked}
                 />
               </div>
               <div className="space-y-2">
@@ -102,6 +105,7 @@ export function AttendanceImportAction({
                     state.setScoreColumnIndex(value === "" ? null : Number(value))
                   }
                   options={state.columnOptions}
+                  disabled={state.formLocked}
                 />
               </div>
             </div>
@@ -135,26 +139,7 @@ export function AttendanceImportAction({
                 </div>
               ))}
             </div>
-            <div className="mt-4 overflow-hidden rounded-xl border border-[#d4e0ee] bg-white">
-              <table className="w-full text-left text-xs">
-                <thead className="bg-[#f7f9fc] text-[#66758a]">
-                  <tr>
-                    <th className="px-3 py-2">{t.importPreview}</th>
-                    <th className="px-3 py-2">{t.importScore}</th>
-                    <th className="px-3 py-2">{t.result}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {state.preview.map((row, index) => (
-                    <tr key={`${row.identifier}-${index}`} className="border-t border-[#edf1f5]">
-                      <td className="break-all px-3 py-2">{row.identifier || "—"}</td>
-                      <td className="px-3 py-2">{row.scoreText || "—"}</td>
-                      <td className="px-3 py-2 font-semibold">{previewStatus[row.status]}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <AttendanceImportPreview rows={state.preview} />
             {state.duplicateIdentifiers.length ? (
               <p className="mt-3 break-words text-xs">
                 {t.importDuplicates}: {state.duplicateIdentifiers.join(", ")}
@@ -168,11 +153,12 @@ export function AttendanceImportAction({
           </div>
         ) : null}
 
-        {state.hasRows ? (
+        {state.hasRows && state.hasPassingScore ? (
           <label className="mt-4 flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
             <input
               type="checkbox"
               checked={state.confirmed}
+              disabled={state.formLocked}
               onChange={(event) => state.setConfirmed(event.target.checked)}
               className="mt-0.5 h-4 w-4 accent-[#154a9b]"
             />
@@ -227,16 +213,21 @@ export function AttendanceImportAction({
           </div>
         ) : null}
 
+        {state.submitError ? (
+          <p role="alert" className="mt-4 rounded-xl bg-red-50 p-3 text-sm text-red-700">
+            {state.submitError}
+          </p>
+        ) : null}
         <div className="mt-6 flex justify-end gap-3">
-          <button
+          <Button
             type="button"
             onClick={state.close}
-            disabled={state.isProcessing}
-            className="min-h-11 rounded-xl border border-[#cbd6e4] px-4 text-sm font-semibold text-[#52647d] disabled:cursor-not-allowed disabled:opacity-50"
+            disabled={state.formLocked}
+            variant="secondary"
           >
             {t.close}
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
             disabled={
               !state.uniqueValidIdentifiers.length ||
@@ -244,16 +235,13 @@ export function AttendanceImportAction({
               state.scoreColumnIndex === null ||
               !state.confirmed ||
               tooManyRows ||
-              state.mutation.isPending ||
-              state.isProcessing
+              state.formLocked
             }
-            onClick={() => state.mutation.mutate()}
-            className="min-h-11 rounded-xl bg-[#154a9b] px-5 text-sm font-bold text-white disabled:opacity-50"
+            onClick={state.submit}
+            loading={state.formLocked}
           >
-            {state.mutation.isPending || state.isProcessing
-              ? t.importProcessingShort
-              : t.importSubmit}
-          </button>
+            {state.formLocked ? t.importProcessingShort : t.importSubmit}
+          </Button>
         </div>
       </Modal>
     </>
