@@ -8,6 +8,7 @@ import { OpsDetailDrawer } from "@/components/ui/OpsDetailDrawer";
 import { SheetTable } from "@/components/ui/SheetTable";
 import { SheetToolbar } from "@/components/ui/SheetToolbar";
 import { Input } from "@/components/ui/Input";
+import { Textarea } from "@/components/ui/Textarea";
 import { useAdminTranslations } from "@/hooks/layout/useAdminTranslations";
 import { usePermissionsManagement } from "@/hooks/rbac/usePermissionsManagement";
 import { useUrlQueryState } from "@/hooks/shared/useUrlQueryState";
@@ -82,6 +83,7 @@ export function PermissionsManagement() {
           pagination={state.pagination}
           onPageChange={state.setPage}
           onRowClick={(item) => state.openEdit(item)}
+          activeRowId={state.isModalOpen ? state.editing?.id : null}
           toolbar={
             <SheetToolbar
               search={search}
@@ -126,15 +128,13 @@ export function PermissionsManagement() {
             defaultValue={state.editing?.permission ?? ""}
             className="font-mono"
           />
-          <label className="block text-sm font-semibold text-[#263b58]">
-            <span className="mb-1.5 block">{t.description}</span>
-            <textarea
-              name="description"
-              defaultValue={state.editing?.description ?? ""}
-              rows={5}
-              className="w-full resize-none rounded-lg border border-[#cdd9e7] px-3 py-2 text-sm outline-none transition focus:border-[#154a9b] focus:ring-2 focus:ring-[#154a9b]/15"
-            />
-          </label>
+          <Textarea
+            label={t.description}
+            name="description"
+            defaultValue={state.editing?.description ?? ""}
+            rows={5}
+            className="resize-none"
+          />
           {state.actionError ? (
             <p className="rounded-lg bg-[#fff1f2] px-3 py-2 text-xs text-[#b72e3f]">
               {state.actionError}

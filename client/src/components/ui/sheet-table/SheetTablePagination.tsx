@@ -23,7 +23,7 @@ export function SheetTablePagination({
           type="button"
           disabled={pagination.page <= 1}
           onClick={() => onPageChange(pagination.page - 1)}
-          className="grid h-7 w-7 place-items-center rounded-full text-slate-600 transition hover:bg-teal-50 hover:text-teal-800 disabled:opacity-30 disabled:hover:bg-transparent"
+          className="grid h-7 w-7 place-items-center rounded-full text-slate-600 transition hover:bg-[#e8eefa] hover:text-[#154a9b] disabled:opacity-30 disabled:hover:bg-transparent"
         >
           <ChevronLeft size={13} />
         </button>
@@ -31,7 +31,7 @@ export function SheetTablePagination({
           type="button"
           disabled={pagination.page >= Math.max(1, pagination.totalPages)}
           onClick={() => onPageChange(pagination.page + 1)}
-          className="grid h-7 w-7 place-items-center rounded-full text-slate-600 transition hover:bg-teal-50 hover:text-teal-800 disabled:opacity-30 disabled:hover:bg-transparent"
+          className="grid h-7 w-7 place-items-center rounded-full text-slate-600 transition hover:bg-[#e8eefa] hover:text-[#154a9b] disabled:opacity-30 disabled:hover:bg-transparent"
         >
           <ChevronRight size={13} />
         </button>

@@ -12,6 +12,7 @@ import { SheetTable } from "@/components/ui/SheetTable";
 import { SheetToolbar } from "@/components/ui/SheetToolbar";
 import { useOrganizerManagement } from "@/hooks/organizers/useOrganizerManagement";
 import { useColumns, type ColumnDef } from "@/hooks/ui/useColumns";
+import { useDrawerUrl } from "@/hooks/ui/useDrawerUrl";
 import { organizerLabel } from "@/lib/event-form";
 import type { OrganizingUnit } from "@/types/events";
 
@@ -100,6 +101,19 @@ export function OrganizersManagement() {
     "sheet.columns.organizers",
   );
 
+  // Only clubs are editable; faculty and class units are maintained by the system.
+  const isEditable = (unit: OrganizingUnit) => state.canEdit && unit.type === "CLUB";
+  useDrawerUrl({
+    items: state.items.filter(isEditable),
+    isLoading: state.isLoading,
+    isOpen: state.isModalOpen,
+    editingId: state.editing?.id,
+    canCreate: state.canCreate,
+    canEdit: state.canEdit,
+    openCreate: state.openCreate,
+    openEdit: state.openEdit,
+  });
+
   return (
     <section
       aria-label={copy.title}
@@ -114,6 +128,10 @@ export function OrganizersManagement() {
           error={state.listError}
           pagination={state.pagination}
           onPageChange={state.setPage}
+          onRowClick={(unit) => {
+            if (isEditable(unit)) state.openEdit(unit);
+          }}
+          activeRowId={state.isModalOpen ? state.editing?.id : null}
           onRetry={() => void state.reload()}
           rowSelection={
             state.canDelete

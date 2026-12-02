@@ -24,7 +24,7 @@ export function useConductScoresManagement() {
   const { showToast } = useToast();
   const search = useDebounce(searchTerm.trim(), 500);
   const semesters = useQuery({
-    queryKey: queryKeys.semesters.list({}),
+    queryKey: queryKeys.semesters.list(),
     queryFn: () => semesterService.list(1, 100),
     staleTime: 10 * 60_000,
   });
@@ -71,7 +71,7 @@ export function useConductScoresManagement() {
       showToast(mutationMessage.bulkFinalizeSuccess.replace("{count}", String(result.finalized)));
       await Promise.all([
         client.invalidateQueries({ queryKey: queryKeys.conductScores.all }),
-        client.invalidateQueries({ queryKey: ["admin", "dashboard"] }),
+        client.invalidateQueries({ queryKey: queryKeys.dashboardAll }),
       ]);
     },
     onError: () => showToast(mutationMessage.bulkFinalizeError, "error"),

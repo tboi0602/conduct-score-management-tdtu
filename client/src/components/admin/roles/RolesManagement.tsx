@@ -159,6 +159,7 @@ export function RolesManagement() {
           pagination={state.pagination}
           onPageChange={state.setPage}
           onRowClick={(role) => openView(role)}
+          activeRowId={state.isModalOpen ? state.editing?.id : state.viewing?.id}
           toolbar={
             <SheetToolbar
               search={search}

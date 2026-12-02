@@ -60,6 +60,7 @@ export function UsersManagement({ mode }: { mode?: UserManagementMode }) {
             pagination={state.pagination}
             onPageChange={state.setPage}
             onRowClick={openViewing}
+            activeRowId={state.isModalOpen ? state.editing?.id : viewing?.id}
             toolbar={
               <SheetToolbar
                 search={state.searchTerm}
