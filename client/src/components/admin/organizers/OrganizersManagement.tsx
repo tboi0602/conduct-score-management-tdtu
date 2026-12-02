@@ -21,7 +21,8 @@ const searchHintId = "organizer-search-hint";
 export function OrganizersManagement() {
   const state = useOrganizerManagement();
   const { t, copy, selection } = state;
-  const showSearchHint = state.searchTerm.trim().length < 3;
+  const searchLength = state.searchTerm.trim().length;
+  const showSearchHint = searchLength > 0 && searchLength < 3;
   const definitions: ColumnDef<OrganizingUnit>[] = [
     {
       key: "code",
@@ -66,6 +67,7 @@ export function OrganizersManagement() {
               <IconButton
                 label={copy.edit}
                 tone="brand"
+                className="!h-7 !w-7 !rounded-lg"
                 onClick={(event) => {
                   event.stopPropagation();
                   state.openEdit(unit);
@@ -78,6 +80,7 @@ export function OrganizersManagement() {
               <IconButton
                 label={copy.remove}
                 tone="danger"
+                className="!h-7 !w-7 !rounded-lg"
                 onClick={(event) => {
                   event.stopPropagation();
                   state.openDelete(unit);
