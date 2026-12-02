@@ -13,6 +13,9 @@ import { DashboardTopEvents } from "@/components/admin/dashboard/DashboardTopEve
 import { DASHBOARD_COLORS } from "@/components/admin/dashboard/dashboardColors";
 import { rankingLabel } from "@/components/conduct-scores/ConductScoreReport";
 import { PageLoadingSkeleton } from "@/components/ui/PageLoadingSkeleton";
+import { CustomSelect } from "@/components/ui/CustomSelect";
+import { extractServerErrorMessage } from "@/hooks/api/useApi";
+import { conductScoreMessages } from "@/i18n/conduct-score-messages";
 import { useAdminAccess } from "@/hooks/auth/useAdminAccess";
 import { useDashboardData } from "@/hooks/dashboard/useDashboardData";
 import { useDashboardText } from "@/hooks/dashboard/useDashboardText";
@@ -43,7 +46,36 @@ export function EnhancedDashboard() {
   const state = useDashboardData(access.can("dashboard.read"));
   const [permissionsOpen, setPermissionsOpen] = useState(false);
 
-  if (access.isLoading || state.dashboard.isPending) return <PageLoadingSkeleton />;
+  if (
+    access.isLoading ||
+    state.semesters.isPending ||
+    (state.semesterId && state.dashboard.isPending)
+  )
+    return <PageLoadingSkeleton />;
+  if (!state.semesterId) {
+    const semesterText = conductScoreMessages[locale];
+    return (
+      <section className="space-y-4 p-6">
+        <CustomSelect
+          value={state.semesterId}
+          onChange={state.setSemesterId}
+          placeholder={t.semester}
+          ariaLabel={t.semester}
+          options={(state.semesters.data?.data ?? []).map((item) => ({
+            value: item.id,
+            label: `${item.type} · ${item.year}`,
+          }))}
+        />
+        <p role={state.semesters.error ? "alert" : "status"} className="text-sm text-[#52647d]">
+          {state.semesters.error
+            ? extractServerErrorMessage(state.semesters.error, t.loadError)
+            : state.semesters.data?.data.length
+              ? semesterText.selectSemester
+              : semesterText.noSemesters}
+        </p>
+      </section>
+    );
+  }
   const data = state.dashboard.data;
   if (!data) return <p className="m-6 rounded-2xl bg-red-50 p-4 text-red-700">{t.loadError}</p>;
 

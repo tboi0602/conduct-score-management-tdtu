@@ -1,72 +1,71 @@
 "use client";
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-
-import { useLanguage } from "@/components/i18n/LanguageProvider";
-import { useToast } from "@/components/ui/ToastProvider";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useAdminAccess } from "@/hooks/auth/useAdminAccess";
+import { useConductScoreAdjustment } from "@/hooks/conduct-score/useConductScoreAdjustment";
+import { useConductScoreStatus } from "@/hooks/conduct-score/useConductScoreStatus";
 import { queryKeys } from "@/lib/query-keys";
+import { selectDefaultSemester } from "@/lib/semester-selection";
 import { conductScoreService } from "@/services/conduct-scores";
-import { eventService, semesterService } from "@/services/events";
-import { conductScoreMessages } from "@/i18n";
-
-function useConductScoreMutation<TVariables>(
-  studentId: string,
-  semesterId: string,
-  mutationFn: (variables: TVariables) => Promise<unknown>,
-) {
-  const client = useQueryClient();
-  const { locale } = useLanguage();
-  const mutationMessage = conductScoreMessages[locale];
-  const { showToast } = useToast();
-  return useMutation({
-    mutationFn,
-    onSuccess: async () => {
-      showToast(mutationMessage.updateSuccess);
-      await Promise.all([
-        client.invalidateQueries({
-          queryKey: queryKeys.conductScores.detail(studentId, semesterId),
-        }),
-        client.invalidateQueries({ queryKey: queryKeys.conductScores.all }),
-        client.invalidateQueries({ queryKey: queryKeys.dashboardAll }),
-      ]);
-    },
-    onError: () => showToast(mutationMessage.updateError, "error"),
-  });
-}
+import { semesterService } from "@/services/events";
 
 export function useConductScoreDetail(studentId: string, requestedSemesterId: string) {
-  // Links without ?semesterId (e.g. from the global search) fall back to the same default
-  // semester as the conduct score list: the first one returned by the API.
+  const { can } = useAdminAccess();
+  const client = useQueryClient();
+  const canRead = can("conduct-score.read");
   const semesters = useQuery({
-    queryKey: queryKeys.semesters.list(),
-    queryFn: () => semesterService.list(1, 100),
+    queryKey: queryKeys.conductScores.semesters,
+    queryFn: semesterService.options,
     staleTime: 10 * 60_000,
-    enabled: !requestedSemesterId,
+    enabled: canRead && !requestedSemesterId,
   });
-  const semesterId = requestedSemesterId || semesters.data?.data[0]?.id || "";
+  const semesterId =
+    requestedSemesterId || selectDefaultSemester(semesters.data?.data ?? [])?.id || "";
   const query = useQuery({
     queryKey: queryKeys.conductScores.detail(studentId, semesterId),
     queryFn: () =>
       conductScoreService.detail(studentId, semesterId).then((response) => response.data),
-    enabled: Boolean(studentId && semesterId),
+    enabled: canRead && Boolean(studentId && semesterId),
     staleTime: 30_000,
   });
-  const adjust = useConductScoreMutation(
+  const isFinal = query.data?.score?.status === "FINAL";
+  const canAdjust = can("conduct-score.manage") && !isFinal && Boolean(query.data);
+  const canFinalize = can("conduct-score.finalize") && !isFinal && Boolean(query.data?.score);
+  const canReopen = can("conduct-score.reopen") && isFinal;
+  const onWritten = () =>
+    Promise.all([
+      // A write changes ledger entries, totals and potentially filtered list membership.
+      client.invalidateQueries({ queryKey: queryKeys.conductScores.all }),
+      client.invalidateQueries({ queryKey: queryKeys.dashboardAll }),
+    ]);
+  const adjustment = useConductScoreAdjustment({
     studentId,
     semesterId,
-    (payload: { criteriaId: string; points: number; reason: string; result: string }) =>
-      conductScoreService.adjust(studentId, { ...payload, semesterId }),
-  );
-  const finalize = useConductScoreMutation(studentId, semesterId, () =>
-    conductScoreService.finalize(studentId, semesterId),
-  );
-  const reopen = useConductScoreMutation(studentId, semesterId, (reason: string) =>
-    conductScoreService.reopen(studentId, semesterId, reason),
-  );
-  const criteria = useQuery({
-    queryKey: queryKeys.eventOptions.criteriaPage(1),
-    queryFn: () => eventService.criteria(1),
-    staleTime: 10 * 60_000,
+    criteria: query.data?.criteriaCatalog ?? [],
+    enabled: canAdjust,
+    onWritten,
   });
-  return { query, adjust, finalize, reopen, criteria };
+  const status = useConductScoreStatus({
+    studentId,
+    semesterId,
+    canFinalize,
+    canReopen,
+    onWritten,
+  });
+
+  return {
+    query,
+    semesters,
+    semesterId,
+    adjustment,
+    status,
+    canAdjust,
+    canFinalize,
+    canReopen,
+    isFinal,
+    busy: adjustment.isSaving || status.isSaving,
+    isLoading: !semesterId ? semesters.isPending : query.isPending,
+    error: !semesterId ? semesters.error : query.error,
+    retry: () => (!semesterId ? semesters.refetch() : query.refetch()),
+  };
 }

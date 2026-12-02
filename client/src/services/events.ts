@@ -154,6 +154,15 @@ export const criteriaService = {
 export const semesterService = {
   list: (page: number, limit: number) =>
     authHttp<PaginatedResponse<Semester>>(`/api/v1/semesters?${queryString(page, limit)}`),
+  async options(): Promise<{ ok: true; data: Semester[] }> {
+    const firstPage = await semesterService.list(1, 100);
+    const data = [...firstPage.data];
+    for (let page = 2; page <= firstPage.pagination.totalPages; page += 1) {
+      const response = await semesterService.list(page, 100);
+      data.push(...response.data);
+    }
+    return { ok: true, data };
+  },
   create: (payload: SemesterPayload) => write<Semester>("/api/v1/semesters", "POST", payload),
   update: (id: string, payload: SemesterPayload) =>
     write<Semester>(`/api/v1/semesters/${id}`, "PUT", payload),

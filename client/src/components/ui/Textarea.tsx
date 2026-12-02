@@ -1,6 +1,6 @@
 "use client";
 
-import { forwardRef, type TextareaHTMLAttributes } from "react";
+import { forwardRef, useId, type TextareaHTMLAttributes } from "react";
 
 export interface TextareaProps extends TextareaHTMLAttributes<HTMLTextAreaElement> {
   label?: string;
@@ -8,12 +8,15 @@ export interface TextareaProps extends TextareaHTMLAttributes<HTMLTextAreaElemen
 }
 
 export const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(function Textarea(
-  { label, error, className = "", readOnly, ...props },
+  { label, error, className = "", readOnly, id, ...props },
   ref,
 ) {
+  const generatedId = useId();
+  const fieldId = id ?? generatedId;
   const textareaNode = (
     <textarea
       ref={ref}
+      id={fieldId}
       readOnly={readOnly}
       className={`w-full rounded-lg border border-[#cdd9e7] px-3 py-2 text-sm text-[#102a50] outline-none transition focus:border-[#154a9b] focus-visible:outline-none ${
         readOnly ? "cursor-not-allowed bg-[#f4f7fb] text-[#68788d]" : "bg-white"
@@ -25,12 +28,16 @@ export const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(function 
   if (!label && !error) return textareaNode;
 
   return (
-    <label className="block text-sm font-semibold text-[#263b58]">
-      {label ? <span className="mb-1.5 block">{label}</span> : null}
+    <div className="block text-sm font-semibold text-[#263b58]">
+      {label ? (
+        <label htmlFor={fieldId} className="mb-1.5 block">
+          {label}
+        </label>
+      ) : null}
       {textareaNode}
       {error ? (
         <span className="mt-1 block text-xs font-normal text-[#b72e3f]">{error}</span>
       ) : null}
-    </label>
+    </div>
   );
 });
