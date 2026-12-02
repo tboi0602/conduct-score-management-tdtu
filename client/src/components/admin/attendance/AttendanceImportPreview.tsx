@@ -36,8 +36,8 @@ export function AttendanceImportPreview({ rows }: { rows: PreviewRow[] }) {
   const { visibleColumns } = useColumns(definitions);
 
   return (
-    <div className="mt-4 h-72 overflow-hidden rounded-xl border border-[#d4e0ee]">
-      <SheetTable columns={visibleColumns} data={rows} rowKey={(row) => row.id} />
+    <div className="mt-4 max-h-72 overflow-auto rounded-xl border border-[#d4e0ee]">
+      <SheetTable columns={visibleColumns} data={rows} rowKey={(row) => row.id} autoHeight />
     </div>
   );
 }

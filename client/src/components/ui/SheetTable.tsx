@@ -52,6 +52,7 @@ export interface SheetTableProps<T> {
   emptyTitle?: string;
   emptyDescription?: string;
   ordinalLabel?: string;
+  autoHeight?: boolean;
   toolbar?: ReactNode;
 }
 
@@ -72,6 +73,7 @@ export function SheetTable<T>({
   emptyTitle,
   emptyDescription,
   ordinalLabel = "#",
+  autoHeight = false,
   toolbar,
 }: SheetTableProps<T>) {
   const { t } = useAdminTranslations();
@@ -79,7 +81,7 @@ export function SheetTable<T>({
   const { zoom, scrollRef, hoveredRef } = useSheetTableZoom();
 
   return (
-    <div className="flex h-full w-full flex-col bg-white">
+    <div className={`flex w-full flex-col bg-white ${autoHeight ? "h-auto" : "h-full"}`}>
       {toolbar}
       <div
         ref={scrollRef}
@@ -89,7 +91,7 @@ export function SheetTable<T>({
         onMouseLeave={() => {
           hoveredRef.current = false;
         }}
-        className="min-h-0 flex-1 overflow-auto border-t border-slate-200/80"
+        className={`overflow-auto border-t border-slate-200/80 ${autoHeight ? "flex-none" : "min-h-0 flex-1"}`}
       >
         <table
           ref={tableRef}

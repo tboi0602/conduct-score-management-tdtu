@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useId, useMemo } from "react";
 import { Search } from "lucide-react";
 import { Input } from "@/components/ui/Input";
 import { Button } from "@/components/ui/Button";
@@ -26,6 +26,9 @@ export function AttendanceResults({
 }) {
   const { locale, t: admin } = useAdminTranslations();
   const t = attendanceMessages[locale];
+  const searchHintId = useId();
+  const searchLength = state.searchTerm.trim().length;
+  const showSearchHint = searchLength > 0 && searchLength < 3;
   const definitions = useMemo<ColumnDef<AttendanceRequest>[]>(
     () => [
       {
@@ -117,6 +120,7 @@ export function AttendanceResults({
                   <Input
                     type="search"
                     aria-label={t.search}
+                    aria-describedby={showSearchHint ? searchHintId : undefined}
                     placeholder={t.search}
                     prefixIcon={<Search size={14} />}
                     value={state.searchTerm}
@@ -128,6 +132,15 @@ export function AttendanceResults({
               hiddenColumnKeys={hiddenKeys}
               onToggleColumn={toggleColumn}
             />
+            {showSearchHint ? (
+              <p
+                id={searchHintId}
+                role="status"
+                className="bg-[#f7f9fc] px-3 pb-2 text-xs text-[#52647d]"
+              >
+                {admin.searchHint}
+              </p>
+            ) : null}
           </>
         }
       />
