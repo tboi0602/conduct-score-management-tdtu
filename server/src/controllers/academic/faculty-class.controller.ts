@@ -25,6 +25,7 @@ export async function list(req: Request, res: Response) {
     parsePagination(req.query, { maxOffset: 10000 }),
     {
       search: optionalQuery(req.query.search, searchInput),
+      facultyId: optionalQuery(req.query.facultyId, (value) => uuidInput(value, "facultyId")),
       majorId: optionalQuery(req.query.majorId, (value) => uuidInput(value, "majorId")),
     },
   );

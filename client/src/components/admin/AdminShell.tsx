@@ -1,5 +1,7 @@
 "use client";
 
+import { IconButton } from "@/components/ui/IconButton";
+
 import Image from "next/image";
 import { Menu } from "lucide-react";
 import { useRouter } from "next/navigation";
@@ -49,14 +51,14 @@ export function AdminShell({ children }: { children: ReactNode }) {
             className=" w-24 object-contain"
           />
         </div>
-        <button
-          type="button"
+        <IconButton
+          label="Menu"
+          tone="brand"
+          className="!h-10 !w-10 !rounded-lg"
           onClick={() => setMobileOpen(true)}
-          aria-label="Menu"
-          className="grid h-10 w-10 place-items-center rounded-lg bg-[#edf4fc] text-[#154a9b]"
         >
           <Menu size={20} />
-        </button>
+        </IconButton>
       </div>
       {mobileOpen ? (
         <div
@@ -69,7 +71,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
         </div>
       ) : null}
       <main className="flex h-dvh min-w-0 flex-col overflow-hidden pt-16 lg:col-start-2 lg:pt-0">
-        <div className="min-h-0 w-full flex-1 overflow-hidden">{children}</div>
+        <div className="relative min-h-0 w-full flex-1 overflow-auto">{children}</div>
       </main>
     </div>
   );

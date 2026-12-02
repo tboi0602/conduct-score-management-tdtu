@@ -15,6 +15,7 @@ export interface SheetToolbarProps<T> {
   search?: string;
   onSearchChange?: (value: string) => void;
   searchPlaceholder?: string;
+  compactSearch?: boolean;
   filters?: ReactNode;
   activeFilters?: Array<{ key: string; label: string }>;
   onClearFilters?: () => void;
@@ -28,6 +29,7 @@ export function SheetToolbar<T>({
   search,
   onSearchChange,
   searchPlaceholder = "...",
+  compactSearch = false,
   filters,
   activeFilters = [],
   onClearFilters,
@@ -66,7 +68,7 @@ export function SheetToolbar<T>({
             className="no-scrollbar flex min-w-0 flex-1 items-center gap-2 overflow-x-auto [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
           >
             {onSearchChange ? (
-              <div className="relative w-64 shrink-0">
+              <div className={`relative shrink-0 ${compactSearch ? "w-40 sm:w-44" : "w-64"}`}>
                 <Input
                   value={search ?? ""}
                   onChange={(e) => onSearchChange(e.target.value)}
