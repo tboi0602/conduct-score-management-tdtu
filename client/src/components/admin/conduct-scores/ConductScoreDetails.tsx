@@ -1,21 +1,17 @@
 "use client";
 
 import Link from "next/link";
-import {
-  ArrowLeft,
-  CircleCheckBig,
-  FilePenLine,
-  LockKeyhole,
-  MessageSquareText,
-  Plus,
-  RotateCcw,
-} from "lucide-react";
+import { ArrowLeft, CircleCheckBig, FilePenLine, LockKeyhole, Plus, RotateCcw } from "lucide-react";
 import { useState, type FormEvent } from "react";
 
 import { useLanguage } from "@/components/i18n/LanguageProvider";
 import { ConductScoreReport } from "@/components/conduct-scores/ConductScoreReport";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { CustomSelect } from "@/components/ui/CustomSelect";
+import { Button } from "@/components/ui/Button";
+import { Input } from "@/components/ui/Input";
+import { Textarea } from "@/components/ui/Textarea";
+import { extractServerErrorMessage } from "@/hooks/api/useApi";
 import { Modal } from "@/components/ui/Modal";
 import { PageLoadingSkeleton } from "@/components/ui/PageLoadingSkeleton";
 import { useConductScoreDetail } from "@/hooks/conduct-score/useConductScoreDetail";
@@ -30,10 +26,15 @@ export function ConductScoreDetails({
 }) {
   const { locale } = useLanguage();
   const t = conductScoreMessages[locale];
-  const { query, adjust, finalize, reopen, criteria } = useConductScoreDetail(
-    studentId,
-    semesterId,
-  );
+  const {
+    query,
+    adjust,
+    finalize,
+    reopen,
+    criteria,
+    semesterId: selectedSemesterId,
+    semesters,
+  } = useConductScoreDetail(studentId, semesterId);
   const [criteriaId, setCriteriaId] = useState("");
   const [points, setPoints] = useState("");
   const [result, setResult] = useState("");
@@ -41,8 +42,48 @@ export function ConductScoreDetails({
   const [reopenReason, setReopenReason] = useState("");
   const [adjustmentOpen, setAdjustmentOpen] = useState(false);
   const [confirming, setConfirming] = useState<"finalize" | "reopen" | null>(null);
+  if (!selectedSemesterId && !semesters.isPending) {
+    return (
+      <section className="space-y-4">
+        <Link
+          href="/admin/conduct-scores"
+          className="inline-flex items-center gap-2 text-sm font-semibold text-[#154a9b]"
+        >
+          <ArrowLeft size={16} />
+          {t.back}
+        </Link>
+        <div
+          role={semesters.error ? "alert" : "status"}
+          className="space-y-3 rounded-xl border border-[#d7e1ed] bg-white p-5 text-sm text-[#52647d]"
+        >
+          <p>
+            {semesters.error
+              ? extractServerErrorMessage(semesters.error, t.loadError)
+              : t.selectSemester}
+          </p>
+          {semesters.error ? (
+            <Button
+              variant="secondary"
+              loading={semesters.isFetching}
+              onClick={() => void semesters.refetch()}
+            >
+              {t.retry}
+            </Button>
+          ) : null}
+        </div>
+      </section>
+    );
+  }
   if (query.isPending) return <PageLoadingSkeleton />;
-  if (!query.data) return <p className="rounded-2xl bg-red-50 p-4 text-red-700">{t.loadError}</p>;
+  if (!query.data)
+    return (
+      <div role="alert" className="space-y-3 rounded-2xl bg-red-50 p-4 text-red-700">
+        <p>{extractServerErrorMessage(query.error, t.loadError)}</p>
+        <Button variant="secondary" loading={query.isFetching} onClick={() => void query.refetch()}>
+          {t.retry}
+        </Button>
+      </div>
+    );
   const { score } = query.data;
   const isFinal = score?.status === "FINAL";
   const numericPoints = Number(points);
@@ -136,48 +177,42 @@ export function ConductScoreDetails({
 
           <div className="flex flex-col gap-2.5 sm:flex-row md:justify-end">
             {!isFinal ? (
-              <button
-                type="button"
-                onClick={() => setAdjustmentOpen(true)}
-                className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#154a9b] px-4 text-sm font-bold text-white shadow-[0_12px_26px_-15px_rgba(21,74,155,.75)] transition duration-200 hover:-translate-y-0.5 hover:bg-[#103f85] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#154a9b]/15 active:translate-y-0 active:scale-[.98]"
-              >
+              <Button type="button" onClick={() => setAdjustmentOpen(true)}>
                 <Plus size={17} />
                 {t.adjustment}
-              </button>
+              </Button>
             ) : null}
             {score ? (
-              <button
+              <Button
+                variant="secondary"
                 type="button"
                 disabled={isFinal && reopenReason.trim().length < 5}
                 onClick={() => setConfirming(isFinal ? "reopen" : "finalize")}
-                className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-[#b8c9dd] bg-white px-4 text-sm font-bold text-[#154a9b] transition duration-200 hover:-translate-y-0.5 hover:border-[#91acd0] hover:bg-[#f5f8fc] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#154a9b]/10 active:translate-y-0 active:scale-[.98] disabled:cursor-not-allowed disabled:translate-y-0 disabled:opacity-40"
               >
                 {isFinal ? <RotateCcw size={16} /> : <LockKeyhole size={16} />}
                 {isFinal ? t.reopen : t.finalize}
-              </button>
+              </Button>
             ) : null}
           </div>
         </div>
 
         {isFinal ? (
           <div className="border-t border-[#e5ebf3] bg-[#f8fafc] px-5 py-5 sm:px-6">
-            <label className="block max-w-3xl text-sm font-semibold text-[#314966]">
-              <span className="flex items-center gap-2">
-                <MessageSquareText size={17} className="text-[#154a9b]" />
-                {t.reopenReason}
-              </span>
-              <textarea
+            <div className="max-w-3xl">
+              <Textarea
+                label={t.reopenReason}
                 value={reopenReason}
                 onChange={(event) => setReopenReason(event.target.value)}
                 minLength={5}
                 maxLength={500}
                 placeholder={t.reopenReasonPlaceholder}
-                className="mt-3 min-h-24 w-full resize-y rounded-xl border border-[#c8d5e5] bg-white p-3.5 text-sm leading-6 text-[#263b58] outline-none transition placeholder:text-[#9aa8ba] focus:border-[#154a9b] focus:ring-4 focus:ring-[#154a9b]/10"
+                rows={3}
+                aria-describedby="conduct-score-reopen-hint"
               />
-              <span className="mt-2 block text-xs font-medium text-[#718096]">
+              <p id="conduct-score-reopen-hint" className="mt-2 text-xs font-medium text-[#718096]">
                 {t.reopenReasonHint}
-              </span>
-            </label>
+              </p>
+            </div>
           </div>
         ) : null}
       </article>
@@ -193,10 +228,10 @@ export function ConductScoreDetails({
         size="md"
       >
         <form onSubmit={submit} className="space-y-5">
-          <label className="block text-sm font-semibold text-[#40546f]">
-            {t.criteria}
+          <div className="text-sm font-semibold text-[#40546f]">
+            <p className="mb-1.5">{t.criteria}</p>
             <CustomSelect
-              className="mt-2"
+              ariaLabel={t.criteria}
               value={criteriaId}
               onChange={(value) => {
                 setCriteriaId(value);
@@ -209,57 +244,49 @@ export function ConductScoreDetails({
                 label: item.title,
               }))}
             />
-          </label>
-          <label className="block text-sm font-semibold text-[#40546f]">
-            {t.result}
-            <input
-              required
-              maxLength={100}
-              value={result}
-              onChange={(event) => setResult(event.target.value)}
-              placeholder={t.resultPlaceholder}
-              className="mt-2 min-h-11 w-full rounded-xl border border-[#cdd9e7] px-3 outline-none focus:border-[#154a9b]"
-            />
-          </label>
-          <label className="block text-sm font-semibold text-[#40546f]">
-            {t.points}
-            <input
-              required
-              type="number"
-              min={-100}
-              max={100}
-              step={1}
-              value={points}
-              onChange={(event) => setPoints(event.target.value)}
-              className="mt-2 min-h-11 w-full rounded-xl border border-[#cdd9e7] px-3 outline-none focus:border-[#154a9b]"
-            />
-          </label>
-          <label className="block text-sm font-semibold text-[#40546f]">
-            {t.reason}
-            <textarea
-              required
-              maxLength={500}
-              value={adjustmentReason}
-              onChange={(event) => setAdjustmentReason(event.target.value)}
-              className="mt-2 min-h-28 w-full resize-y rounded-xl border border-[#cdd9e7] p-3 outline-none focus:border-[#154a9b]"
-            />
-          </label>
+          </div>
+          <Input
+            label={t.result}
+            required
+            maxLength={100}
+            value={result}
+            onChange={(event) => setResult(event.target.value)}
+            placeholder={t.resultPlaceholder}
+          />
+          <Input
+            label={t.points}
+            required
+            type="number"
+            min={-100}
+            max={100}
+            step={1}
+            value={points}
+            onChange={(event) => setPoints(event.target.value)}
+          />
+          <Textarea
+            label={t.reason}
+            required
+            maxLength={500}
+            value={adjustmentReason}
+            onChange={(event) => setAdjustmentReason(event.target.value)}
+            rows={4}
+          />
           <div className="flex flex-col-reverse gap-3 border-t border-[#e6ebf2] pt-5 sm:flex-row sm:justify-end">
-            <button
+            <Button
+              variant="secondary"
               type="button"
               disabled={adjust.isPending}
               onClick={closeAdjustment}
-              className="rounded-xl border border-[#cdd9e7] px-4 py-2.5 text-sm font-bold text-[#52647d] transition hover:bg-[#f5f7fb] disabled:opacity-50"
             >
               {t.cancel}
-            </button>
-            <button
+            </Button>
+            <Button
               type="submit"
+              loading={adjust.isPending}
               disabled={adjust.isPending || !adjustmentValid}
-              className="rounded-xl bg-[#154a9b] px-4 py-2.5 text-sm font-bold text-white transition hover:bg-[#103f85] disabled:cursor-not-allowed disabled:opacity-50"
             >
               {adjust.isPending ? t.saving : t.save}
-            </button>
+            </Button>
           </div>
         </form>
       </Modal>

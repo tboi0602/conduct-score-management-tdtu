@@ -8,6 +8,8 @@ import { queryKeys } from "@/lib/query-keys";
 import { conductScoreService } from "@/services/conduct-scores";
 import { eventService, semesterService } from "@/services/events";
 import { conductScoreMessages } from "@/i18n";
+import { extractServerErrorMessage } from "@/hooks/api/useApi";
+import { selectDefaultSemester } from "@/lib/semester-selection";
 
 function useConductScoreMutation<TVariables>(
   studentId: string,
@@ -30,20 +32,21 @@ function useConductScoreMutation<TVariables>(
         client.invalidateQueries({ queryKey: queryKeys.dashboardAll }),
       ]);
     },
-    onError: () => showToast(mutationMessage.updateError, "error"),
+    onError: (error) =>
+      showToast(extractServerErrorMessage(error, mutationMessage.updateError), "error"),
   });
 }
 
 export function useConductScoreDetail(studentId: string, requestedSemesterId: string) {
-  // Links without ?semesterId (e.g. from the global search) fall back to the same default
-  // semester as the conduct score list: the first one returned by the API.
+  // Direct links use the same date-based default as the conduct score list.
   const semesters = useQuery({
-    queryKey: queryKeys.semesters.list(),
-    queryFn: () => semesterService.list(1, 100),
+    queryKey: queryKeys.conductScores.semesters,
+    queryFn: semesterService.options,
     staleTime: 10 * 60_000,
     enabled: !requestedSemesterId,
   });
-  const semesterId = requestedSemesterId || semesters.data?.data[0]?.id || "";
+  const semesterId =
+    requestedSemesterId || selectDefaultSemester(semesters.data?.data ?? [])?.id || "";
   const query = useQuery({
     queryKey: queryKeys.conductScores.detail(studentId, semesterId),
     queryFn: () =>
@@ -68,5 +71,13 @@ export function useConductScoreDetail(studentId: string, requestedSemesterId: st
     queryFn: () => eventService.criteria(1),
     staleTime: 10 * 60_000,
   });
-  return { query, adjust, finalize, reopen, criteria };
+  return {
+    query,
+    adjust,
+    finalize,
+    reopen,
+    criteria,
+    semesterId,
+    semesters,
+  };
 }
