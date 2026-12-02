@@ -32,6 +32,7 @@ export interface SheetTableSelection {
   onToggleAll: () => void;
   selectAllLabel: string;
   selectRowLabel?: (id: string) => string;
+  isRowSelectable?: (id: string) => boolean;
 }
 
 export interface SheetTableProps<T> {
@@ -178,11 +179,15 @@ export function SheetTable<T>({
                         className="w-10 px-3 py-2.5 text-center"
                         onClick={(e) => e.stopPropagation()}
                       >
-                        <SelectionCheckbox
-                          checked={rowSelection.selectedIds.has(id)}
-                          onChange={() => rowSelection.onToggleRow(id)}
-                          label={rowSelection.selectRowLabel ? rowSelection.selectRowLabel(id) : id}
-                        />
+                        {rowSelection.isRowSelectable?.(id) !== false ? (
+                          <SelectionCheckbox
+                            checked={rowSelection.selectedIds.has(id)}
+                            onChange={() => rowSelection.onToggleRow(id)}
+                            label={
+                              rowSelection.selectRowLabel ? rowSelection.selectRowLabel(id) : id
+                            }
+                          />
+                        ) : null}
                       </td>
                     ) : null}
                     <td className="w-12 whitespace-nowrap px-3 py-2.5 text-center text-[12px] tabular-nums text-slate-400">
