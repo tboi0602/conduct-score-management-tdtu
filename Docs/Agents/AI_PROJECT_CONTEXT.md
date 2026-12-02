@@ -64,6 +64,10 @@ data, Redis refresh sessions, RabbitMQ infrastructure, and the Admin client are 
 - Admin conduct-score lists and detail links without an explicit semester select the semester
   containing today's Vietnam calendar date, including both boundary dates. Otherwise they select
   the most recently ended semester. An explicit `semesterId` takes precedence.
+- Conduct-score details gate adjustment, finalization, and reopening with their respective
+  permissions. Adjustment uses a side panel; reopening collects the audited reason in its
+  confirmation dialog. The shared report keeps the full ledger for managers and aggregates
+  current event awards for the student view.
 - Admin event and criteria management lives at `/admin/events` and `/admin/criteria`.
   These screens reuse shared tables, modals, selects and bilingual labels, and gate actions
   with permissions from `/auth/me`. Event forms use paginated criterion/semester lookups.

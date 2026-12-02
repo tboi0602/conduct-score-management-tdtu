@@ -51,6 +51,8 @@ export interface SheetTableProps<T> {
   rowSelection?: SheetTableSelection;
   emptyTitle?: string;
   emptyDescription?: string;
+  ordinalLabel?: string;
+  autoHeight?: boolean;
   toolbar?: ReactNode;
 }
 
@@ -70,6 +72,8 @@ export function SheetTable<T>({
   rowSelection,
   emptyTitle,
   emptyDescription,
+  ordinalLabel = "#",
+  autoHeight = false,
   toolbar,
 }: SheetTableProps<T>) {
   const { t } = useAdminTranslations();
@@ -77,7 +81,7 @@ export function SheetTable<T>({
   const { zoom, scrollRef, hoveredRef } = useSheetTableZoom();
 
   return (
-    <div className="flex h-full w-full flex-col bg-white">
+    <div className={`flex w-full flex-col bg-white ${autoHeight ? "h-auto" : "h-full"}`}>
       {toolbar}
       <div
         ref={scrollRef}
@@ -87,7 +91,7 @@ export function SheetTable<T>({
         onMouseLeave={() => {
           hoveredRef.current = false;
         }}
-        className="min-h-0 flex-1 overflow-auto border-t border-slate-200/80"
+        className={`overflow-auto border-t border-slate-200/80 ${autoHeight ? "flex-none" : "min-h-0 flex-1"}`}
       >
         <table
           ref={tableRef}
@@ -106,7 +110,9 @@ export function SheetTable<T>({
                   />
                 </th>
               ) : null}
-              <th className="w-12 px-3 py-3 text-center font-bold text-slate-700">#</th>
+              <th className="w-12 px-3 py-3 text-center font-bold text-slate-700">
+                {ordinalLabel}
+              </th>
               {columns.map((col) => {
                 const align = ALIGN_CLASS[col.align ?? "left"];
                 const weight = WEIGHT_CLASS[col.headerWeight ?? "bold"];

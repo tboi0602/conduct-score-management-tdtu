@@ -53,7 +53,7 @@ export type ConductScoreListItem = {
 };
 export type ConductScoreDetail = {
   student: ConductScoreStudent;
-  criteriaCatalog: Array<{ id: string; title: string; maxPoints: number }>;
+  criteriaCatalog: Array<{ id: string; title: string; maxPoints: number; defaultPoints: number }>;
   score:
     | (ConductScoreSummary & {
         semester: Pick<Semester, "id" | "year" | "type">;

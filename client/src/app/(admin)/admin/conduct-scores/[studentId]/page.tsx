@@ -1,4 +1,5 @@
 import { ConductScoreDetails } from "@/components/admin/conduct-scores/ConductScoreDetails";
+import { AdminResourceAccess } from "@/components/admin/AdminResourceAccess";
 
 export default function ConductScoreDetailPage({
   params,
@@ -9,10 +10,13 @@ export default function ConductScoreDetailPage({
 }) {
   return (
     <div className="h-full min-w-0 overflow-y-auto px-4 py-6 sm:px-7 lg:px-10 lg:py-8">
-      <ConductScoreDetails
-        studentId={params.studentId}
-        semesterId={searchParams.semesterId ?? ""}
-      />
+      <AdminResourceAccess permission="conduct-score.read">
+        <ConductScoreDetails
+          key={`${params.studentId}:${searchParams.semesterId ?? ""}`}
+          studentId={params.studentId}
+          semesterId={searchParams.semesterId ?? ""}
+        />
+      </AdminResourceAccess>
     </div>
   );
 }
