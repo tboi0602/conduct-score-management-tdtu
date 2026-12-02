@@ -32,6 +32,7 @@ export interface SheetTableSelection {
   onToggleAll: () => void;
   selectAllLabel: string;
   selectRowLabel?: (id: string) => string;
+  isRowSelectable?: (id: string) => boolean;
 }
 
 export interface SheetTableProps<T> {
@@ -99,17 +100,13 @@ export function SheetTable<T>({
                 <th className="w-10 px-3 py-3 text-center">
                   <SelectionCheckbox
                     checked={rowSelection.isAllSelected}
-                    indeterminate={
-                      !rowSelection.isAllSelected && rowSelection.selectedIds.size > 0
-                    }
+                    indeterminate={!rowSelection.isAllSelected && rowSelection.selectedIds.size > 0}
                     onChange={rowSelection.onToggleAll}
                     label={rowSelection.selectAllLabel}
                   />
                 </th>
               ) : null}
-              <th className="w-12 px-3 py-3 text-center font-bold text-slate-700">
-                #
-              </th>
+              <th className="w-12 px-3 py-3 text-center font-bold text-slate-700">#</th>
               {columns.map((col) => {
                 const align = ALIGN_CLASS[col.align ?? "left"];
                 const weight = WEIGHT_CLASS[col.headerWeight ?? "bold"];
@@ -178,17 +175,21 @@ export function SheetTable<T>({
                         className="w-10 px-3 py-2.5 text-center"
                         onClick={(e) => e.stopPropagation()}
                       >
-                        <SelectionCheckbox
-                          checked={rowSelection.selectedIds.has(id)}
-                          onChange={() => rowSelection.onToggleRow(id)}
-                          label={
-                            rowSelection.selectRowLabel ? rowSelection.selectRowLabel(id) : id
-                          }
-                        />
+                        {rowSelection.isRowSelectable?.(id) !== false ? (
+                          <SelectionCheckbox
+                            checked={rowSelection.selectedIds.has(id)}
+                            onChange={() => rowSelection.onToggleRow(id)}
+                            label={
+                              rowSelection.selectRowLabel ? rowSelection.selectRowLabel(id) : id
+                            }
+                          />
+                        ) : null}
                       </td>
                     ) : null}
                     <td className="w-12 whitespace-nowrap px-3 py-2.5 text-center text-[12px] tabular-nums text-slate-400">
-                      {pagination ? (pagination.page - 1) * pagination.limit + index + 1 : index + 1}
+                      {pagination
+                        ? (pagination.page - 1) * pagination.limit + index + 1
+                        : index + 1}
                     </td>
                     {columns.map((col, colIndex) => {
                       const isCellActive =
