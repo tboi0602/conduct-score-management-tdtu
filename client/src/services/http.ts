@@ -78,6 +78,17 @@ export async function http<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 export async function authHttp<T>(path: string, init?: RequestInit): Promise<T> {
+  return parseResponse<T>(await authFetch(path, init));
+}
+
+/** Authenticated download of a binary response; errors are parsed like `authHttp`. */
+export async function authBlob(path: string, init?: RequestInit): Promise<Blob> {
+  const response = await authFetch(path, init);
+  if (!response.ok) return parseResponse<Blob>(response);
+  return response.blob();
+}
+
+async function authFetch(path: string, init?: RequestInit): Promise<Response> {
   const session = getAuthSession();
   if (!session) throw new HttpError(401, "Authentication required");
 
@@ -95,7 +106,7 @@ export async function authHttp<T>(path: string, init?: RequestInit): Promise<T> 
   let response = session.accessToken
     ? await request(session.accessToken)
     : new Response(null, { status: 401 });
-  if (response.status !== 401) return parseResponse<T>(response);
+  if (response.status !== 401) return response;
 
   let refreshedToken: string;
   try {
@@ -108,6 +119,5 @@ export async function authHttp<T>(path: string, init?: RequestInit): Promise<T> 
     }
     throw new HttpError(401, "Session expired");
   }
-  response = await request(refreshedToken);
-  return parseResponse<T>(response);
+  return request(refreshedToken);
 }

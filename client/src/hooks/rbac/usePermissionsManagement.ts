@@ -16,14 +16,20 @@ import { queryKeys } from "@/lib/query-keys";
 import { useAdminTranslations } from "@/hooks/layout/useAdminTranslations";
 import { useDebounce } from "@/hooks/shared/useDebounce";
 import { useApi } from "@/hooks/api/useApi";
+import { useAdminAccess } from "@/hooks/auth/useAdminAccess";
 
 export function usePermissionsManagement(search = "") {
   const { t } = useAdminTranslations();
+  const access = useAdminAccess();
+  const canEdit = access.can("permission.update");
   const { execute, isLoading: isSaving, error: actionError, clearError } = useApi();
   const debouncedSearch = useDebounce(search, 500);
   const effectiveSearch = debouncedSearch.trim().length > 2 ? debouncedSearch.trim() : "";
-  const list = usePaginatedData([...queryKeys.permissions.all, effectiveSearch], (page, limit) =>
-    adminService.listPermissions(page, limit, effectiveSearch),
+  const list = usePaginatedData(
+    [...queryKeys.permissions.all, effectiveSearch],
+    (page, limit) => adminService.listPermissions(page, limit, effectiveSearch),
+    50,
+    { enabled: !access.isLoading && access.can("permission.read") },
   );
   const queryClient = useQueryClient();
   const [editing, setEditing] = useState<Permission | null>(null);
@@ -32,11 +38,12 @@ export function usePermissionsManagement(search = "") {
 
   const openEditFromParam = useCallback(
     (item: Permission) => {
+      if (!canEdit || isSaving) return;
       setEditing(item);
       clearError();
       setModalOpen(true);
     },
-    [clearError],
+    [canEdit, clearError, isSaving],
   );
   const [openId, setOpenId] = useUrlQueryState("open");
   useEffect(() => {
@@ -49,7 +56,7 @@ export function usePermissionsManagement(search = "") {
   const submit = useCallback(
     async (event: FormEvent<HTMLFormElement>) => {
       event.preventDefault();
-      if (!editing) return;
+      if (!editing || !canEdit || isSaving) return;
       const form = new FormData(event.currentTarget);
       const payload = {
         permission: String(form.get("permission") ?? ""),
@@ -65,7 +72,7 @@ export function usePermissionsManagement(search = "") {
         },
       });
     },
-    [editing, execute, queryClient, t.permissionSaved],
+    [canEdit, editing, execute, isSaving, queryClient, t.permissionSaved],
   );
 
   const confirmDelete = useCallback(async () => {
@@ -79,6 +86,7 @@ export function usePermissionsManagement(search = "") {
     setOpenParam(null);
   };
   const openEdit = (item: Permission) => {
+    if (!canEdit || isSaving) return;
     openEditFromParam(item);
     setOpenParam(item.id);
   };
@@ -92,6 +100,7 @@ export function usePermissionsManagement(search = "") {
   };
   return {
     ...list,
+    canEdit,
     actionError,
     closeModal,
     confirmDelete,

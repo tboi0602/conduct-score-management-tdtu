@@ -1,6 +1,6 @@
 "use client";
 
-import { Pencil, Plus, RotateCw, Trash2 } from "lucide-react";
+import { Pencil, Plus, Trash2 } from "lucide-react";
 import { BulkActionBar } from "@/components/admin/BulkActionBar";
 import { SemesterForm } from "@/components/admin/semesters/SemesterForm";
 import { Button } from "@/components/ui/Button";
@@ -153,13 +153,6 @@ export function SemestersManagement() {
                 onToggleColumn={toggleColumn}
                 actions={
                   <>
-                    <IconButton
-                      label={t.refreshData}
-                      onClick={() => void state.reload()}
-                      disabled={state.isFetching}
-                    >
-                      <RotateCw size={14} />
-                    </IconButton>
                     {state.canCreate ? (
                       <Button size="sm" onClick={state.openCreate}>
                         <Plus size={14} />

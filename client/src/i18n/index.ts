@@ -23,6 +23,9 @@ export {
   appealFailureMessages,
 } from "./management-messages";
 export { reportMessages } from "./report-messages";
+export { routeTitleMessages } from "./route-title-messages";
+export { scoreGapMessages } from "./score-gap-messages";
+export { facultyKpiMessages } from "./faculty-kpi-messages";
 
 import { adminMessages } from "./admin-messages";
 import { attendanceMessages } from "./attendance-messages";

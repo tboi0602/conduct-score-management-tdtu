@@ -60,6 +60,11 @@ export function useConductScoreAdjustment({
     setOpen(true);
   }
 
+  function reset() {
+    setOpen(false);
+    request.clearError();
+  }
+
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!valid || request.isLoading) return;
@@ -87,6 +92,7 @@ export function useConductScoreAdjustment({
     open,
     openForm,
     close,
+    reset,
     submit,
     criteria,
     criteriaId,

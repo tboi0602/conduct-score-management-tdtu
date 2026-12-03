@@ -7,7 +7,13 @@ import { conductScoreMessages } from "@/i18n/conduct-score-messages";
 import type { ConductScoreEntry } from "@/lib/conduct-score-report";
 import { formatDate } from "@/lib/event-form";
 
-export function ConductScoreEntriesTable({ entries }: { entries: ConductScoreEntry[] }) {
+export function ConductScoreEntriesTable({
+  entries,
+  dense = false,
+}: {
+  entries: ConductScoreEntry[];
+  dense?: boolean;
+}) {
   const { locale } = useLanguage();
   const t = conductScoreMessages[locale];
   const hasDeduction = entries.some(
@@ -30,7 +36,7 @@ export function ConductScoreEntriesTable({ entries }: { entries: ConductScoreEnt
     {
       key: "activity",
       title: t.activity,
-      minWidth: 240,
+      minWidth: dense ? 180 : 240,
       render: (entry) => (
         <div className="whitespace-normal break-words">
           <p className="font-medium">
@@ -46,7 +52,7 @@ export function ConductScoreEntriesTable({ entries }: { entries: ConductScoreEnt
     {
       key: "result",
       title: t.result,
-      minWidth: 140,
+      minWidth: dense ? 110 : 140,
       render: (entry) => (
         <span className="whitespace-normal break-words">{resultLabel(entry)}</span>
       ),
@@ -54,7 +60,7 @@ export function ConductScoreEntriesTable({ entries }: { entries: ConductScoreEnt
     {
       key: "points",
       title: t.point,
-      width: 90,
+      width: dense ? 60 : 90,
       align: "center",
       render: (entry) => (
         <span
@@ -69,12 +75,16 @@ export function ConductScoreEntriesTable({ entries }: { entries: ConductScoreEnt
   const { visibleColumns } = useColumns(definitions);
   if (!entries.length)
     return (
-      <p className="rounded-xl border border-[#cfdaea] px-4 py-5 text-center text-sm text-[#718096]">
+      <p
+        className={`border border-[#cfdaea] text-center text-[#718096] ${dense ? "rounded-lg px-3 py-2 text-xs" : "rounded-xl px-4 py-5 text-sm"}`}
+      >
         {t.noActivities}
       </p>
     );
   return (
-    <div className="overflow-hidden rounded-xl border border-[#cfdaea]">
+    <div
+      className={`overflow-hidden border border-[#cfdaea] ${dense ? "rounded-lg [&_td]:!py-1.5 [&_td]:!text-xs [&_th]:!py-1.5" : "rounded-xl"}`}
+    >
       <SheetTable
         columns={visibleColumns}
         data={entries}

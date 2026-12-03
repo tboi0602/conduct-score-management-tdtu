@@ -9,7 +9,6 @@ import {
   MapPin,
   Pencil,
   Plus,
-  RotateCw,
   Trash2,
   Users,
   ScanLine,
@@ -302,14 +301,6 @@ export function EventsManagement() {
                 }}
                 actions={
                   <div className="flex items-center gap-2">
-                    <IconButton
-                      label={t.refreshData}
-                      tooltipSide="bottom"
-                      onClick={() => void state.reload()}
-                      disabled={state.isFetching}
-                    >
-                      <RotateCw size={16} />
-                    </IconButton>
                     {can("event.create") ? (
                       <Button
                         type="button"

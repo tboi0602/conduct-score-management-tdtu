@@ -40,28 +40,32 @@ export function PermissionsManagement() {
           <span className="text-[#52647d]">{item.description ?? t.noDescription}</span>
         ),
       },
-      {
-        key: "actions",
-        title: t.actions,
-        width: 72,
-        align: "center",
-        sticky: "right",
-        render: (item) => (
-          <div className="flex justify-center">
-            <IconButton
-              label={t.edit}
-              tone="brand"
-              className="!h-7 !w-7 !rounded-lg"
-              onClick={(e) => {
-                e.stopPropagation();
-                state.openEdit(item);
-              }}
-            >
-              <Pencil size={13} />
-            </IconButton>
-          </div>
-        ),
-      },
+      ...(state.canEdit
+        ? [
+            {
+              key: "actions",
+              title: t.actions,
+              width: 72,
+              align: "center" as const,
+              sticky: "right" as const,
+              render: (item: Permission) => (
+                <div className="flex justify-center">
+                  <IconButton
+                    label={t.edit}
+                    tone="brand"
+                    className="!h-7 !w-7 !rounded-lg"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      state.openEdit(item);
+                    }}
+                  >
+                    <Pencil size={13} />
+                  </IconButton>
+                </div>
+              ),
+            },
+          ]
+        : []),
     ],
     [state, t],
   );
@@ -72,7 +76,7 @@ export function PermissionsManagement() {
   );
 
   return (
-    <section className="flex h-full w-full overflow-hidden">
+    <section aria-label={t.permissionTitle} className="flex h-full w-full overflow-hidden">
       <div className="min-w-0 flex-1 overflow-hidden">
         <SheetTable
           columns={visibleColumns}
@@ -82,7 +86,7 @@ export function PermissionsManagement() {
           error={state.error}
           pagination={state.pagination}
           onPageChange={state.setPage}
-          onRowClick={(item) => state.openEdit(item)}
+          onRowClick={state.canEdit ? (item) => state.openEdit(item) : undefined}
           activeRowId={state.isModalOpen ? state.editing?.id : null}
           toolbar={
             <SheetToolbar
@@ -103,9 +107,10 @@ export function PermissionsManagement() {
         title={t.editPermission}
         subtitle={state.editing?.permission}
         storageKey="ops.drawer.width.permissions"
+        fullWidthOnMobile
         footer={
           <>
-            <Button variant="secondary" onClick={state.closeModal}>
+            <Button variant="secondary" disabled={state.isSaving} onClick={state.closeModal}>
               {t.cancel}
             </Button>
             <Button type="submit" form="permission-edit-form" loading={state.isSaving}>
@@ -118,6 +123,7 @@ export function PermissionsManagement() {
           id="permission-edit-form"
           key={state.editing?.id ?? "edit"}
           onSubmit={state.submit}
+          aria-busy={state.isSaving}
           className="space-y-4"
         >
           <Input
@@ -131,12 +137,13 @@ export function PermissionsManagement() {
           <Textarea
             label={t.description}
             name="description"
+            disabled={state.isSaving}
             defaultValue={state.editing?.description ?? ""}
             rows={5}
             className="resize-none"
           />
           {state.actionError ? (
-            <p className="rounded-lg bg-[#fff1f2] px-3 py-2 text-xs text-[#b72e3f]">
+            <p role="alert" className="rounded-lg bg-[#fff1f2] px-3 py-2 text-xs text-[#b72e3f]">
               {state.actionError}
             </p>
           ) : null}
