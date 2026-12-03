@@ -16,6 +16,7 @@ import { ManagementError } from "@/components/admin/ManagementFeedback";
 import { inputClass, primaryButton, secondaryButton } from "@/components/admin/management-styles";
 import { useAdminTranslations } from "@/hooks/layout/useAdminTranslations";
 import { useAdminAccess } from "@/hooks/auth/useAdminAccess";
+import type { EventPrefill } from "@/hooks/events/useEventPrefill";
 import type { EventReference } from "@/hooks/events/useEventOptions";
 import { localDateTime } from "@/lib/event-form";
 import { queryKeys } from "@/lib/query-keys";
@@ -29,18 +30,25 @@ export function EventForm({
   error,
   onSubmit,
   onCancel,
+  prefill,
 }: {
   event: ManagedEvent | null;
   saving: boolean;
   error: unknown;
   onSubmit: (event: FormEvent<HTMLFormElement>) => void;
   onCancel: () => void;
+  /** Starting values of a new event suggested by event planning. */
+  prefill?: EventPrefill | null;
 }) {
   const { t } = useAdminTranslations();
   const [imageError, setImageError] = useState<string | null>(null);
   const { profile } = useAdminAccess();
-  const [criterion, setCriterion] = useState<EventReference | null>(event?.criteria ?? null);
-  const [semester, setSemester] = useState<EventReference | null>(event?.semester ?? null);
+  const [criterion, setCriterion] = useState<EventReference | null>(
+    event?.criteria ?? prefill?.criteria ?? null,
+  );
+  const [semester, setSemester] = useState<EventReference | null>(
+    event?.semester ?? prefill?.semester ?? null,
+  );
   const [selectedFacultyId, setSelectedFacultyId] = useState<string>(() => {
     return event?.organizer?.facultyId ?? profile?.effectiveFaculty?.id ?? "";
   });
@@ -373,7 +381,7 @@ export function EventForm({
               min={0}
               max={2147483647}
               step={1}
-              defaultValue={event?.points ?? 0}
+              defaultValue={event?.points ?? prefill?.points ?? 0}
             />
             {deliveryMode === "OFFLINE" ? (
               <>
@@ -384,7 +392,7 @@ export function EventForm({
                   min={1}
                   max={2147483647}
                   step={1}
-                  defaultValue={event?.capacity ?? ""}
+                  defaultValue={event?.capacity ?? prefill?.capacity ?? ""}
                   placeholder={t.unlimited}
                 />
                 <Input

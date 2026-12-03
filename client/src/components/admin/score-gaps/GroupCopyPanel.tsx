@@ -43,7 +43,7 @@ export function GroupCopyPanel({
         />
       ))}
       {!groups.data.data.length ? (
-        <p className="p-10 text-center text-sm text-[#66758a]">{t.noData}</p>
+        <p className="p-10 text-center text-sm text-[#66758a]">{t.noUpcomingGroups}</p>
       ) : null}
       <GroupStudentsModal group={viewing} onClose={() => setViewing(null)} />
     </div>

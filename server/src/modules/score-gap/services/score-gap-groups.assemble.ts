@@ -10,7 +10,7 @@ export type GroupStudentInput = {
   criteria: CriterionGap[];
 };
 
-export type GroupEventInput = {
+export type GroupEvent = {
   id: string;
   name: string;
   criteriaId: string;
@@ -27,87 +27,73 @@ export type GroupEventInput = {
 };
 
 export type GroupStudent = Omit<GroupStudentInput, "criteria"> & {
-  /** Matching events this student is already registered for. */
-  registeredEventIds: string[];
-};
-
-export type GroupEvent = GroupEventInput & {
-  /** Students of the group still to be invited (not registered yet). */
-  pendingStudentCount: number;
-  /** Pending students beyond the remaining seats; 0 when everyone fits. */
-  shortfall: number;
+  /** Points still missing on the criterion of the group's event. */
+  missing: number;
+  registered: boolean;
 };
 
 export type ScoreGapGroup = {
   key: string;
-  criteria: Array<{ id: string; title: string }>;
+  criterion: { id: string; title: string };
+  event: GroupEvent;
   studentCount: number;
+  /** Students still to be invited (not registered yet). */
+  pendingStudentCount: number;
+  /** Pending students beyond the remaining seats; 0 when everyone fits. */
+  shortfall: number;
   students: GroupStudent[];
-  events: GroupEvent[];
 };
-
-/** Students missing the same set of criteria share one message, so they form one group. */
-export function missingCriteriaKey(student: GroupStudentInput): string {
-  return missingCriteriaIds(student).sort().join(",");
-}
 
 export function missingCriteriaIds(student: GroupStudentInput): string[] {
   return student.criteria.filter((item) => item.missing > 0).map((item) => item.criteriaId);
 }
 
 /**
- * Pure grouping step: one group per set of missing criteria, each with the events of those
- * criteria, which of its students are already registered, and the seat shortfall.
+ * Pure grouping step: events keep their order, each with the students missing points on its
+ * criterion, largest gap first. Events nobody needs are left out.
  */
 export function assembleGroups(
   students: GroupStudentInput[],
-  events: GroupEventInput[],
+  events: GroupEvent[],
   registrations: Array<{ eventId: string; studentId: string }>,
   criteria: Array<{ id: string; title: string }>,
 ): ScoreGapGroup[] {
-  const registeredByStudent = new Map<string, Set<string>>();
-  for (const { studentId, eventId } of registrations) {
-    const set = registeredByStudent.get(studentId) ?? new Set<string>();
-    set.add(eventId);
-    registeredByStudent.set(studentId, set);
-  }
+  const registered = new Set(registrations.map((item) => `${item.eventId}:${item.studentId}`));
   const titleById = new Map(criteria.map((item) => [item.id, item.title]));
-  const byKey = new Map<string, GroupStudentInput[]>();
-  for (const student of students) {
-    const key = missingCriteriaKey(student);
-    if (!key) continue;
-    byKey.set(key, [...(byKey.get(key) ?? []), student]);
-  }
 
-  return [...byKey.entries()]
-    .map(([key, members]): ScoreGapGroup => {
-      const ids = key.split(",");
-      const matching = events.filter((event) => ids.includes(event.criteriaId));
-      const groupStudents = members.map(({ criteria: _criteria, ...member }): GroupStudent => ({
-        ...member,
-        registeredEventIds: matching
-          .filter((event) => registeredByStudent.get(member.studentId)?.has(event.id))
-          .map((event) => event.id),
-      }));
-      return {
-        key,
-        criteria: ids.map((id) => ({ id, title: titleById.get(id) ?? id })),
-        studentCount: groupStudents.length,
-        students: groupStudents,
-        events: matching.map((event): GroupEvent => {
-          const pendingStudentCount = groupStudents.filter(
-            (student) => !student.registeredEventIds.includes(event.id),
-          ).length;
-          return {
-            ...event,
-            pendingStudentCount,
-            shortfall:
-              event.remainingSlots === null
-                ? 0
-                : Math.max(0, pendingStudentCount - event.remainingSlots),
-          };
-        }),
-      };
-    })
-    .sort((a, b) => b.studentCount - a.studentCount || a.key.localeCompare(b.key));
+  return events.flatMap((event) => {
+    const members = students
+      .flatMap(({ criteria: gaps, ...student }): GroupStudent[] => {
+        const missing = gaps.find((item) => item.criteriaId === event.criteriaId)?.missing ?? 0;
+        return missing > 0
+          ? [
+              {
+                ...student,
+                missing,
+                registered: registered.has(`${event.id}:${student.studentId}`),
+              },
+            ]
+          : [];
+      })
+      .sort((a, b) => b.missing - a.missing || a.studentCode.localeCompare(b.studentCode));
+    if (!members.length) return [];
+    const pendingStudentCount = members.filter((student) => !student.registered).length;
+    return [
+      {
+        key: event.id,
+        criterion: {
+          id: event.criteriaId,
+          title: titleById.get(event.criteriaId) ?? event.criteriaId,
+        },
+        event,
+        studentCount: members.length,
+        pendingStudentCount,
+        shortfall:
+          event.remainingSlots === null
+            ? 0
+            : Math.max(0, pendingStudentCount - event.remainingSlots),
+        students: members,
+      },
+    ];
+  });
 }

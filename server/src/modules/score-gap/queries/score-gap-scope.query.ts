@@ -10,6 +10,7 @@ function scopeConditions(
   const conditions: Prisma.Sql[] = [];
   if (scopeFacultyId) conditions.push(Prisma.sql`fac."id" = ${scopeFacultyId}::uuid`);
   if (filters.facultyId) conditions.push(Prisma.sql`fac."id" = ${filters.facultyId}::uuid`);
+  if (filters.noFaculty) conditions.push(Prisma.sql`fac."id" IS NULL`);
   if (filters.majorId) conditions.push(Prisma.sql`mj."id" = ${filters.majorId}::uuid`);
   if (filters.classId) conditions.push(Prisma.sql`cl."id" = ${filters.classId}::uuid`);
   const search = filters.search?.trim();
@@ -138,7 +139,8 @@ export function scoreGapCtes(
       CROSS JOIN "criteria" cr
       LEFT JOIN "conduct_score_criterion_totals" tot
         ON tot."conductScoreId" = ss."scoreId" AND tot."criteriaId" = cr."id"
-      WHERE cr."maxPoints" > 0
+      -- Bonus criteria are never "missing", and a full total has nothing left to make up.
+      WHERE cr."maxPoints" > 0 AND NOT cr."isBonus" AND ss."totalScore" < 100
     ),
     per_student AS (
       SELECT

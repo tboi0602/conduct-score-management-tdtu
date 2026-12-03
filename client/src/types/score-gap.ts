@@ -6,6 +6,7 @@ export type ScoreGapFilters = {
   facultyId?: string;
   majorId?: string;
   classId?: string;
+  noFaculty?: boolean;
   ranking?: ConductScoreRanking;
   criteriaId?: string;
   target?: ConductScoreRanking;
@@ -47,17 +48,36 @@ export type CriterionDemand = {
   avgMissing: number;
   maxMissing: number;
   distribution: { low: number; medium: number; high: number };
-  suggestedCapacity: number;
+  upcomingEvents: number;
+  events: Array<{
+    id: string;
+    name: string;
+    location: string;
+    timeStart: string;
+    points: number;
+    capacity: number | null;
+    registeredCount: number;
+  }>;
+  coveredStudents: number;
+  shortStudents: number;
   suggestedPoints: number;
+  suggestedCapacity: number;
 };
 
 export type ScoreGapDemand = {
   totalStudents: number;
   studentsWithGap: number;
+  studentsShort: number;
   criteria: CriterionDemand[];
+  byClass: Array<{
+    classId: string;
+    classCode: string;
+    criteriaId: string;
+    studentsMissing: number;
+  }>;
   byFaculty: Array<{
-    facultyId: string;
-    facultyName: string;
+    facultyId: string | null;
+    facultyName: string | null;
     criteriaId: string;
     studentsMissing: number;
   }>;
@@ -68,7 +88,8 @@ export type ScoreGapGroupStudent = {
   studentCode: string;
   name: string;
   email: string;
-  registeredEventIds: string[];
+  missing: number;
+  registered: boolean;
 };
 
 export type ScoreGapGroupEvent = {
@@ -83,14 +104,14 @@ export type ScoreGapGroupEvent = {
   remainingSlots: number | null;
   registrationOpen: boolean;
   requiresRegistration: boolean;
-  pendingStudentCount: number;
-  shortfall: number;
 };
 
 export type ScoreGapGroup = {
   key: string;
-  criteria: Array<{ id: string; title: string }>;
+  criterion: { id: string; title: string };
+  event: ScoreGapGroupEvent;
   studentCount: number;
+  pendingStudentCount: number;
+  shortfall: number;
   students: ScoreGapGroupStudent[];
-  events: ScoreGapGroupEvent[];
 };

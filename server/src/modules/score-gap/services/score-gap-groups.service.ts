@@ -25,9 +25,8 @@ export const GROUP_STUDENT_LIMIT = 5_000;
 const GROUP_EVENT_LIMIT = 300;
 
 /**
- * Groups students by the set of criteria they still miss and, for each group, lists the
- * upcoming events of those criteria with how many students still need an invitation. It only
- * proposes; nothing is registered or sent.
+ * One group per event that has not ended: the students still missing points on its criterion,
+ * and who of them is already registered. It only proposes; nothing is registered or sent.
  */
 export async function getScoreGapGroups(
   userId: string,
@@ -59,7 +58,7 @@ export async function getScoreGapGroups(
     prisma.event.findMany({
       where: {
         semesterId: filters.semesterId,
-        criteriaId: { in: criteriaIds },
+        criteriaId: filters.criteriaId ?? { in: criteriaIds },
         timeEnd: { gt: new Date() },
       },
       select: {

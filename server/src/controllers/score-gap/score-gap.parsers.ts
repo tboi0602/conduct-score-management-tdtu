@@ -25,6 +25,7 @@ export function parseScopeFilters(query: Request["query"]): ScoreGapScopeFilters
     facultyId: optionalQuery(query.facultyId, (value) => uuidInput(value, "facultyId")),
     majorId: optionalQuery(query.majorId, (value) => uuidInput(value, "majorId")),
     classId: optionalQuery(query.classId, (value) => uuidInput(value, "classId")),
+    noFaculty: query.noFaculty === "true" || undefined,
   };
 }
 

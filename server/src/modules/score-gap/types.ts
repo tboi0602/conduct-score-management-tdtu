@@ -7,6 +7,8 @@ export type ScoreGapScopeFilters = {
   facultyId?: string;
   majorId?: string;
   classId?: string;
+  /** Only students whose class leads to no faculty. */
+  noFaculty?: boolean;
 };
 
 export type ScoreGapFilters = ScoreGapScopeFilters & {
