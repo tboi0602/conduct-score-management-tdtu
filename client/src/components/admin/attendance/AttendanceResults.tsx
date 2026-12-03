@@ -1,9 +1,6 @@
 "use client";
 
-import { useId, useMemo } from "react";
-import { Search } from "lucide-react";
-import { Input } from "@/components/ui/Input";
-import { Button } from "@/components/ui/Button";
+import { useMemo } from "react";
 import { SheetTable } from "@/components/ui/SheetTable";
 import { SheetToolbar } from "@/components/ui/SheetToolbar";
 import { StatusTag } from "@/components/ui/StatusTag";
@@ -15,8 +12,6 @@ import { attendanceMessages } from "@/i18n/attendance-messages";
 import { formatDate } from "@/lib/event-form";
 import type { AttendanceRequest } from "@/types/attendance";
 
-const directions = ["ALL", "CHECK_IN", "CHECK_OUT"] as const;
-
 export function AttendanceResults({
   state,
   twoWay,
@@ -26,9 +21,10 @@ export function AttendanceResults({
 }) {
   const { locale, t: admin } = useAdminTranslations();
   const t = attendanceMessages[locale];
-  const searchHintId = useId();
   const searchLength = state.searchTerm.trim().length;
   const showSearchHint = searchLength > 0 && searchLength < 3;
+  const { listDirection, setListDirection } = state;
+  const directionFilter = listDirection === "ALL" ? "" : listDirection;
   const definitions = useMemo<ColumnDef<AttendanceRequest>[]>(
     () => [
       {
@@ -45,6 +41,16 @@ export function AttendanceResults({
       {
         key: "direction",
         title: t.direction,
+        filter: twoWay
+          ? {
+              value: directionFilter,
+              options: [
+                { value: "CHECK_IN", label: t.checkIn },
+                { value: "CHECK_OUT", label: t.checkOut },
+              ],
+              onChange: setListDirection,
+            }
+          : undefined,
         render: (item) => (item.direction === "CHECK_IN" ? t.checkIn : t.checkOut),
       },
       { key: "source", title: t.source, render: (item) => t[item.source] },
@@ -69,20 +75,16 @@ export function AttendanceResults({
         render: (item) => formatDate(item.createdAt, locale),
       },
     ],
-    [locale, t],
+    [directionFilter, locale, setListDirection, t, twoWay],
   );
   const { visibleColumns, allColumns, hiddenKeys, toggleColumn } = useColumns(
     definitions,
     "sheet.columns.attendanceResults",
   );
   const { requests } = state;
-  const directionLabels = { ALL: t.all, CHECK_IN: t.checkIn, CHECK_OUT: t.checkOut };
 
   return (
-    <section
-      aria-label={t.result}
-      className="h-[min(70dvh,52rem)] min-h-80 min-w-0 overflow-hidden rounded-[22px] border border-[#d9e3ee]"
-    >
+    <section aria-label={t.result} className="h-full min-w-0 overflow-hidden">
       <SheetTable
         columns={visibleColumns}
         data={requests.items}
@@ -99,45 +101,31 @@ export function AttendanceResults({
         onPageChange={requests.setPage}
         toolbar={
           <>
-            {twoWay ? (
-              <div className="flex flex-wrap gap-1 px-3 pt-2">
-                {directions.map((direction) => (
-                  <Button
-                    key={direction}
-                    size="sm"
-                    variant={state.listDirection === direction ? "primary" : "ghost"}
-                    aria-pressed={state.listDirection === direction}
-                    onClick={() => state.setListDirection(direction === "ALL" ? "" : direction)}
-                  >
-                    {directionLabels[direction]}
-                  </Button>
-                ))}
-              </div>
-            ) : null}
             <SheetToolbar
-              filters={
-                <div className="w-full min-w-0 max-w-72">
-                  <Input
-                    type="search"
-                    aria-label={t.search}
-                    aria-describedby={showSearchHint ? searchHintId : undefined}
-                    placeholder={t.search}
-                    prefixIcon={<Search size={14} />}
-                    value={state.searchTerm}
-                    onChange={(input) => state.setSearchTerm(input.target.value)}
-                  />
-                </div>
+              collapsibleFiltersOnMobile
+              search={state.searchTerm}
+              onSearchChange={state.setSearchTerm}
+              searchPlaceholder={t.search}
+              activeFilters={
+                directionFilter
+                  ? [
+                      {
+                        key: "direction",
+                        label: `${t.direction}: ${directionFilter === "CHECK_IN" ? t.checkIn : t.checkOut}`,
+                      },
+                    ]
+                  : []
               }
+              onClearFilters={() => {
+                state.setSearchTerm("");
+                setListDirection("");
+              }}
               columns={allColumns}
               hiddenColumnKeys={hiddenKeys}
               onToggleColumn={toggleColumn}
             />
             {showSearchHint ? (
-              <p
-                id={searchHintId}
-                role="status"
-                className="bg-[#f7f9fc] px-3 pb-2 text-xs text-[#52647d]"
-              >
+              <p role="status" className="bg-[#f7f9fc] px-3 pb-2 text-xs text-[#52647d]">
                 {admin.searchHint}
               </p>
             ) : null}
