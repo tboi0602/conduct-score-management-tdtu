@@ -96,7 +96,6 @@ export function ReportsManagement() {
                   search={state.search}
                   onSearchChange={state.setSearch}
                   searchPlaceholder={t.search}
-                  compactSearch
                   filters={<StudentReportFilters state={state} />}
                   activeFilters={activeFilters}
                   onClearFilters={state.clearFilters}

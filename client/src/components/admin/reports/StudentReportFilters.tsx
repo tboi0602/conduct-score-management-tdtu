@@ -11,6 +11,7 @@ export function StudentReportFilters({ state }: { state: ReturnType<typeof useSt
   return (
     <>
       <CustomSelect
+        className="w-44 shrink-0"
         value={state.effectiveSemesterId}
         onChange={state.setSemesterId}
         placeholder={t.semester}
@@ -23,6 +24,7 @@ export function StudentReportFilters({ state }: { state: ReturnType<typeof useSt
       />
       {state.showFaculty ? (
         <CustomSelect
+          className="w-44 shrink-0"
           value={filters.facultyId ?? ""}
           onChange={state.setFacultyId}
           placeholder={t.allFaculties}
@@ -35,6 +37,7 @@ export function StudentReportFilters({ state }: { state: ReturnType<typeof useSt
         />
       ) : null}
       <CustomSelect
+        className="w-44 shrink-0"
         value={filters.majorId ?? ""}
         onChange={state.setMajorId}
         placeholder={t.allMajors}
@@ -46,6 +49,7 @@ export function StudentReportFilters({ state }: { state: ReturnType<typeof useSt
         }))}
       />
       <CustomSelect
+        className="w-44 shrink-0"
         value={filters.classId ?? ""}
         onChange={state.setClassId}
         placeholder={t.allClasses}
@@ -57,6 +61,7 @@ export function StudentReportFilters({ state }: { state: ReturnType<typeof useSt
         }))}
       />
       <CustomSelect
+        className="w-44 shrink-0"
         value={filters.ranking ?? ""}
         onChange={state.setRanking}
         placeholder={t.allRanks}
