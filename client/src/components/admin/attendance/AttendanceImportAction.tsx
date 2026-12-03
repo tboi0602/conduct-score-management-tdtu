@@ -2,6 +2,7 @@
 
 import { FileSpreadsheet, Upload } from "lucide-react";
 import { AttendanceImportPreview } from "@/components/admin/attendance/AttendanceImportPreview";
+import { AttendanceImportTemplate } from "@/components/admin/attendance/AttendanceImportTemplate";
 import { Button } from "@/components/ui/Button";
 import { CustomSelect } from "@/components/ui/CustomSelect";
 import { Modal } from "@/components/ui/Modal";
@@ -74,6 +75,8 @@ export function AttendanceImportAction({
             className="sr-only"
           />
         </label>
+
+        {state.hasRows ? null : <AttendanceImportTemplate passingScore={onlinePassingScore} />}
 
         {state.fileError ? (
           <p role="alert" className="mt-3 rounded-xl bg-red-50 p-3 text-sm text-red-700">

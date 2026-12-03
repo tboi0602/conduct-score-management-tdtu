@@ -45,11 +45,15 @@ function normalizeIdentifier(value: string): string | null {
 }
 
 function normalizeHeader(value: string): string {
-  return value
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .trim()
-    .toLowerCase();
+  return (
+    value
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .trim()
+      .toLowerCase()
+      // "đ" has no NFD decomposition.
+      .replace(/đ/g, "d")
+  );
 }
 
 function findColumn(row: string[], candidates: string[]): number {

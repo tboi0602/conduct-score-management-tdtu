@@ -49,7 +49,7 @@ export function useAttendanceWorkspace(eventId: string) {
     enabled: eventQuery.data?.deliveryMode === "OFFLINE",
     refetchInterval: 15_000,
   });
-  const attendanceWindow = eventQuery.data
+  const attendanceWindow: "NOT_STARTED" | "OPEN" | "ENDED" = eventQuery.data
     ? clock < new Date(eventQuery.data.timeStart).getTime()
       ? "NOT_STARTED"
       : clock >= new Date(eventQuery.data.timeEnd).getTime()

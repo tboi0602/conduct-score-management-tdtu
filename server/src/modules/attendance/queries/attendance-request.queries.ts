@@ -29,15 +29,11 @@ export async function listRequests(
   direction?: AttendanceDirection,
 ) {
   await managedEvent(eventId, access);
-  const requestWhere: Prisma.AttendanceScanRequestWhereInput = {
+  // Records are the source of truth: approved appeals and seeded data have no scan request.
+  const where: Prisma.AttendanceRecordWhereInput = {
     eventId,
     direction,
-    status: "ACCEPTED",
-    attendanceRecord: {
-      is: {
-        status: { in: ["ATTENDED", "LATE"] },
-      },
-    },
+    status: { in: ["ATTENDED", "LATE"] },
     OR: search
       ? [
           { student: { studentCode: { contains: search, mode: "insensitive" } } },
@@ -46,31 +42,48 @@ export async function listRequests(
         ]
       : undefined,
   };
-  const [total, requests] = await prisma.$transaction([
-    prisma.attendanceScanRequest.count({ where: requestWhere }),
-    prisma.attendanceScanRequest.findMany({
-      where: requestWhere,
+  const [total, records] = await prisma.$transaction([
+    prisma.attendanceRecord.count({ where }),
+    prisma.attendanceRecord.findMany({
+      where,
       select: {
         id: true,
         direction: true,
-        source: true,
-        requestedStatus: true,
         status: true,
-        rejectionReason: true,
-        processedAt: true,
+        timeChecking: true,
         createdAt: true,
-        attendanceRecord: { select: { id: true, status: true } },
+        scanRequest: {
+          select: { source: true, rejectionReason: true, processedAt: true, createdAt: true },
+        },
         student: {
           select: { id: true, studentCode: true, user: { select: { name: true, email: true } } },
         },
       },
-      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      orderBy: [
+        { timeChecking: { sort: "desc", nulls: "last" } },
+        { createdAt: "desc" },
+        { id: "desc" },
+      ],
       skip: params.skip,
       take: params.limit,
     }),
   ]);
   return {
-    items: requests,
+    items: records.map(({ scanRequest, ...record }) => {
+      const recordedAt = record.timeChecking ?? record.createdAt;
+      return {
+        id: record.id,
+        direction: record.direction,
+        source: scanRequest?.source ?? "SYSTEM",
+        requestedStatus: record.status,
+        status: "ACCEPTED" as const,
+        rejectionReason: scanRequest?.rejectionReason ?? null,
+        processedAt: scanRequest?.processedAt ?? recordedAt,
+        createdAt: scanRequest?.createdAt ?? recordedAt,
+        attendanceRecord: { id: record.id, status: record.status },
+        student: record.student,
+      };
+    }),
     pagination: createPaginationMeta(total, params),
   };
 }
