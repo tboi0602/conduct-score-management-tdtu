@@ -50,22 +50,9 @@
 
 ## Kiến trúc hệ thống
 
-```mermaid
-flowchart LR
-    U[Web / PWA] --> N[Nginx]
-    N --> C[Next.js Client]
-    N --> API[Express API x2]
-
-    API -->|đọc, ghi, Outbox| P[(PostgreSQL)]
-    API <--> R[(Redis)]
-    API -->|phát sự kiện Outbox| Q[RabbitMQ]
-    Q --> W[Attendance Worker x2]
-    W -->|ghi kết quả| P
-    W <--> R
-    API -. SSE .-> U
-
-    linkStyle default stroke:#8a9ab0,stroke-width:1.5px
-```
+<p align="center">
+  <img src="Docs/architecture.svg" alt="Kiến trúc hệ thống" width="912" />
+</p>
 
 Luồng điểm danh QR được tiếp nhận nhanh bằng HTTP `202`. API ghi `AttendanceScanRequest` và `OutboxEvent` trong cùng transaction; worker sau đó kiểm tra QR, đăng ký, GPS và idempotency trước khi ghi `AttendanceRecord` và phát kết quả realtime.
 
