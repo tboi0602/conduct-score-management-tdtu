@@ -12,6 +12,7 @@ export type PrintableStudentReport = {
   metadata: StudentReportMetadata;
   rows: StudentReportRow[];
   locale: "vi" | "en";
+  columnKeys: string[];
 };
 
 export function useStudentReportExport(
@@ -35,7 +36,7 @@ export function useStudentReportExport(
     };
   }, [printReport]);
 
-  async function exportReport(mode: "CSV" | "PRINT") {
+  async function exportReport(mode: "CSV" | "PRINT", columnKeys: string[]) {
     if (!metadata?.semester || inFlight.current || printReport) return;
     inFlight.current = true;
     // Pin the semester and filters for every page, even if the user changes the screen.
@@ -51,10 +52,10 @@ export function useStudentReportExport(
         }
         const { items: _items, pagination: _pagination, ...reportMetadata } = first;
         if (mode === "PRINT") {
-          setPrintReport({ metadata: reportMetadata, rows, locale });
+          setPrintReport({ metadata: reportMetadata, rows, locale, columnKeys });
           return;
         }
-        const csv = createStudentReportCsv(rows, Boolean(first.canManageAllFaculties), t);
+        const csv = createStudentReportCsv(rows, columnKeys, t);
         const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
         try {
           const link = document.createElement("a");
@@ -74,7 +75,7 @@ export function useStudentReportExport(
     printReport,
     exportError,
     exportBusy: isLoading || Boolean(printReport),
-    downloadCsv: () => exportReport("CSV"),
-    printAll: () => exportReport("PRINT"),
+    downloadCsv: (columnKeys: string[]) => exportReport("CSV", columnKeys),
+    printAll: (columnKeys: string[]) => exportReport("PRINT", columnKeys),
   };
 }

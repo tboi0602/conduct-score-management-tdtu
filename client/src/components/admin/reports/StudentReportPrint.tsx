@@ -9,7 +9,7 @@ import styles from "./StudentReportPrint.module.css";
 
 export function StudentReportPrint({ report }: { report: PrintableStudentReport | null }) {
   if (!report) return null;
-  const { metadata, rows, locale } = report;
+  const { metadata, rows, locale, columnKeys } = report;
   const semester = metadata.semester;
   if (!semester) return null;
   const t = reportMessages[locale];
@@ -20,7 +20,9 @@ export function StudentReportPrint({ report }: { report: PrintableStudentReport 
         {t.studentList} · {semester.year} {semester.type} · {rows.length} {t.records}
       </p>
       <SheetTable
-        columns={studentReportColumns(t, Boolean(metadata.canManageAllFaculties))}
+        columns={studentReportColumns(t, Boolean(metadata.canManageAllFaculties)).filter((column) =>
+          columnKeys.includes(column.key),
+        )}
         data={rows}
         rowKey={(row) => row.id}
         ordinalLabel={t.ordinal}

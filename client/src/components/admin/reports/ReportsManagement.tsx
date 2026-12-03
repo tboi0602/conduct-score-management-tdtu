@@ -107,7 +107,9 @@ export function ReportsManagement() {
                   actions={
                     <div className="flex max-w-[calc(100vw-5.5rem)] flex-wrap items-center justify-end gap-2 md:max-w-none">
                       <Button
-                        onClick={() => void state.downloadCsv()}
+                        onClick={() =>
+                          void state.downloadCsv(visibleColumns.map((column) => column.key))
+                        }
                         disabled={state.exportDisabled}
                       >
                         <Download size={16} />
@@ -115,7 +117,9 @@ export function ReportsManagement() {
                       </Button>
                       <Button
                         variant="secondary"
-                        onClick={() => void state.printAll()}
+                        onClick={() =>
+                          void state.printAll(visibleColumns.map((column) => column.key))
+                        }
                         disabled={state.exportDisabled}
                       >
                         <Printer size={16} />
