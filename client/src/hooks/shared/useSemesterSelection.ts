@@ -8,16 +8,18 @@ import { selectDefaultSemester } from "@/lib/semester-selection";
 import { semesterService } from "@/services/events";
 
 /** Semester picker state, defaulting to the same semester as the conduct score screens. */
-export function useSemesterSelection(initial = "") {
+export function useSemesterSelection(initial = "", enabled = true) {
   const [chosen, setSemesterId] = useState(initial);
   const semesters = useQuery({
     queryKey: queryKeys.conductScores.semesters,
     queryFn: semesterService.options,
     staleTime: 10 * 60_000,
+    enabled,
   });
   const items = semesters.data?.data ?? [];
   const semesterId = chosen || selectDefaultSemester(items)?.id || "";
   return {
+    semesters,
     semesterId,
     setSemesterId,
     semesterOptions: items.map((item) => ({

@@ -10,9 +10,11 @@ import { formatDate } from "@/lib/event-form";
 export function ConductScoreEntriesTable({
   entries,
   dense = false,
+  fitOnMobile = false,
 }: {
   entries: ConductScoreEntry[];
   dense?: boolean;
+  fitOnMobile?: boolean;
 }) {
   const { locale } = useLanguage();
   const t = conductScoreMessages[locale];
@@ -91,6 +93,7 @@ export function ConductScoreEntriesTable({
         rowKey={(entry) => entry.id}
         ordinalLabel={t.ordinal}
         autoHeight
+        fitOnMobile={fitOnMobile}
       />
     </div>
   );

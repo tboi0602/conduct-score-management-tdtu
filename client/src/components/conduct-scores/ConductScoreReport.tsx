@@ -133,7 +133,7 @@ export function ConductScoreReport({
                   {totalByCriteria.get(criteria.id) ?? 0}/{criteria.maxPoints}
                 </span>
               </div>
-              <ConductScoreEntriesTable entries={entries} />
+              <ConductScoreEntriesTable entries={entries} fitOnMobile />
             </section>
           );
         })}

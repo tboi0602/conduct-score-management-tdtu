@@ -57,6 +57,8 @@ export interface SheetTableProps<T> {
   emptyDescription?: string;
   ordinalLabel?: string;
   autoHeight?: boolean;
+  /** Fit the initial table zoom to a mobile viewport; manual zoom remains available. */
+  fitOnMobile?: boolean;
   toolbar?: ReactNode;
 }
 
@@ -79,11 +81,12 @@ export function SheetTable<T>({
   emptyDescription,
   ordinalLabel = "#",
   autoHeight = false,
+  fitOnMobile = false,
   toolbar,
 }: SheetTableProps<T>) {
   const { t } = useAdminTranslations();
   const { selection, setSelection, draggingRef, tableRef } = useSheetTableSelection();
-  const { zoom, scrollRef, hoveredRef } = useSheetTableZoom();
+  const { zoom, scrollRef, hoveredRef } = useSheetTableZoom(fitOnMobile);
 
   return (
     <div className={`flex w-full flex-col bg-white ${autoHeight ? "h-auto" : "h-full"}`}>
