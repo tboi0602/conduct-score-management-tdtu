@@ -1,5 +1,8 @@
 export const studentEventMessages = {
   vi: {
+    institution: "TDTU",
+    eventsAccessDenied: "Bạn không có quyền xem sự kiện.",
+    myEventsAccessDenied: "Bạn không có quyền xem danh sách sự kiện của mình.",
     brand: "Điểm rèn luyện TDTU",
     overview: "Tổng quan",
     studentInformation: "Thông tin sinh viên",
@@ -164,6 +167,9 @@ export const studentEventMessages = {
       "Bạn hiện có {score} điểm, thấp hơn ngưỡng {threshold}. Hãy kiểm tra các hoạt động còn thiếu trước khi học kỳ kết thúc.",
   },
   en: {
+    institution: "TDTU",
+    eventsAccessDenied: "You do not have permission to view events.",
+    myEventsAccessDenied: "You do not have permission to view your events.",
     brand: "TDTU Conduct Score",
     overview: "Overview",
     studentInformation: "Student information",

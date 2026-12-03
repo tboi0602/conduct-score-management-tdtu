@@ -22,6 +22,7 @@ export const queryKeys = {
     all: ["student", "events"] as const,
     listAll: ["student", "events", "list"] as const,
     mineAll: ["student", "events", "mine"] as const,
+    recommendedAll: ["student", "events", "recommended"] as const,
     list: (filters: StudentEventFilters) => ["student", "events", "list", filters] as const,
     recommended: (filters: StudentEventFilters) =>
       ["student", "events", "recommended", filters] as const,
