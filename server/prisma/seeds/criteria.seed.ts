@@ -42,12 +42,14 @@ export async function seedTrainingCriteria(prisma: PrismaClient): Promise<void> 
         title: criterion.title,
         maxPoints: 20,
         defaultPoints: criterion.defaultPoints,
+        isBonus: criterion.title === "Điểm thưởng",
       },
       create: {
         id: criterion.id,
         title: criterion.title,
         maxPoints: 20,
         defaultPoints: criterion.defaultPoints,
+        isBonus: criterion.title === "Điểm thưởng",
       },
     });
   }

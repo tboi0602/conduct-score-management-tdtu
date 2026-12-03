@@ -67,7 +67,12 @@ export function criteriaPayload(form: FormData): CriteriaPayload {
   const maxPoints = pointsInput(form, "maxPoints");
   const defaultPoints = pointsInput(form, "defaultPoints");
   if (defaultPoints > maxPoints) throw new FormValidationError("defaultPointsExceedMax");
-  return { title: requiredText(form, "title"), maxPoints, defaultPoints };
+  return {
+    title: requiredText(form, "title"),
+    maxPoints,
+    defaultPoints,
+    isBonus: form.get("isBonus") === "on",
+  };
 }
 
 export function eventPayload(form: FormData): EventPayload {

@@ -61,6 +61,15 @@ export function CriteriaForm({ state }: { state: ReturnType<typeof useCriteriaMa
               required
               defaultValue={editing?.defaultPoints ?? 0}
             />
+            <label className="flex items-start gap-2 text-sm text-[#263b58]">
+              <input
+                type="checkbox"
+                name="isBonus"
+                defaultChecked={editing?.isBonus ?? false}
+                className="mt-0.5 h-4 w-4 accent-[#154a9b]"
+              />
+              <span>{t.bonusCriteria}</span>
+            </label>
           </fieldset>
           {state.actionError ? (
             <p role="alert" className="rounded-lg bg-[#fff1f2] px-3 py-2 text-sm text-[#b72e3f]">

@@ -5,7 +5,12 @@ import { t } from "../../../i18n";
 import { mapCrudError } from "@utils/crudError";
 import { createPaginationMeta, type PaginationParams } from "@utils/pagination";
 
-export type CriteriaInput = { title: string; maxPoints: number; defaultPoints: number };
+export type CriteriaInput = {
+  title: string;
+  maxPoints: number;
+  defaultPoints: number;
+  isBonus: boolean;
+};
 export type CriteriaFilters = { search?: string };
 
 const criteriaSelect = {
@@ -13,6 +18,7 @@ const criteriaSelect = {
   title: true,
   maxPoints: true,
   defaultPoints: true,
+  isBonus: true,
   createdAt: true,
   updatedAt: true,
 } satisfies Prisma.CriteriaSelect;

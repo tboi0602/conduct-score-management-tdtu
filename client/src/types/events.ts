@@ -44,10 +44,11 @@ export type Criteria = {
   title: string;
   maxPoints: number;
   defaultPoints: number;
+  isBonus: boolean;
   createdAt: string;
   updatedAt: string;
 };
-export type CriteriaPayload = Pick<Criteria, "title" | "maxPoints" | "defaultPoints">;
+export type CriteriaPayload = Pick<Criteria, "title" | "maxPoints" | "defaultPoints" | "isBonus">;
 export type CriteriaFilters = { search?: string };
 export type EventPayload = {
   name: string;

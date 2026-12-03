@@ -26,6 +26,7 @@ function parseInput(req: Request): criteria.CriteriaInput {
     title: textInput(body.title, "title"),
     maxPoints,
     defaultPoints,
+    isBonus: body.isBonus === true,
   };
 }
 
