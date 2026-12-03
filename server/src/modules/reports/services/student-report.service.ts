@@ -5,6 +5,7 @@ import { getEventAccess } from "@services/events/event-access.service";
 import { ApiError } from "@utils/ApiError";
 import { t } from "../../../i18n";
 import { createPaginationMeta, type PaginationParams } from "@utils/pagination";
+import { findStudentReportSemester } from "./student-report-semester";
 
 const rankings = Object.values(Ranking);
 
@@ -31,17 +32,9 @@ export async function getStudentReport(
     ? filters.facultyId || undefined
     : access.facultyId!;
 
-  const semester = requestedSemesterId
-    ? await prisma.semester.findUnique({
-        where: { id: requestedSemesterId },
-        select: { id: true, year: true, type: true },
-      })
-    : await prisma.semester.findFirst({
-        orderBy: [{ year: "desc" }, { type: "asc" }],
-        select: { id: true, year: true, type: true },
-      });
-  if (!semester) throw new ApiError(404, t("reports.semesterNotFound"));
-  const semesterId = semester.id;
+  const semester = await findStudentReportSemester(requestedSemesterId);
+  if (requestedSemesterId && !semester) throw new ApiError(404, t("reports.semesterNotFound"));
+  const semesterId = semester?.id;
 
   const classFilter: Prisma.ClassWhereInput = {
     ...(targetFacultyId || filters.majorId
@@ -77,38 +70,40 @@ export async function getStudentReport(
         ? { conductScores: { some: { semesterId, ranking: filters.ranking as Ranking } } }
         : {}),
   };
-  const [total, students] = await prisma.$transaction([
-    prisma.student.count({ where }),
-    prisma.student.findMany({
-      where,
-      select: {
-        id: true,
-        studentCode: true,
-        user: { select: { name: true } },
-        class: {
+  const [total, students] = semester
+    ? await prisma.$transaction([
+        prisma.student.count({ where }),
+        prisma.student.findMany({
+          where,
           select: {
             id: true,
-            code: true,
-            major: {
+            studentCode: true,
+            user: { select: { name: true } },
+            class: {
               select: {
                 id: true,
-                name: true,
-                faculty: { select: { id: true, name: true } },
+                code: true,
+                major: {
+                  select: {
+                    id: true,
+                    name: true,
+                    faculty: { select: { id: true, name: true } },
+                  },
+                },
               },
             },
+            conductScores: {
+              where: { semesterId },
+              select: { totalScore: true, ranking: true },
+              take: 1,
+            },
           },
-        },
-        conductScores: {
-          where: { semesterId },
-          select: { totalScore: true, ranking: true },
-          take: 1,
-        },
-      },
-      orderBy: [{ studentCode: "asc" }, { id: "asc" }],
-      skip: pagination.skip,
-      take: pagination.limit,
-    }),
-  ]);
+          orderBy: [{ studentCode: "asc" }, { id: "asc" }],
+          skip: pagination.skip,
+          take: pagination.limit,
+        }),
+      ])
+    : ([0, []] as const);
 
   const [semesters, faculties, majors, classes] = await Promise.all([
     prisma.semester.findMany({

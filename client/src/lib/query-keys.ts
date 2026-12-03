@@ -109,8 +109,8 @@ export const queryKeys = {
   dashboardAll: ["admin", "dashboard"] as const,
   dashboard: (semesterId?: string) => ["admin", "dashboard", semesterId] as const,
   reports: {
-    students: (filters: StudentReportFilter, page: number) =>
-      ["reports", "students", filters, page] as const,
+    all: ["reports"] as const,
+    students: (filters: StudentReportFilter) => ["reports", "students", filters] as const,
   },
   schedules: {
     all: ["student", "schedules"] as const,

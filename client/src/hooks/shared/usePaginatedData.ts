@@ -19,12 +19,14 @@ const emptyPagination: PaginationMeta = {
   hasPreviousPage: false,
 };
 
-export function usePaginatedData<T>(
+type PageResponse<T, TMetadata> = PaginatedResponse<T> & { metadata?: TMetadata };
+
+export function usePaginatedData<T, TMetadata = undefined>(
   baseQueryKey: readonly unknown[],
-  fetcher: (page: number, limit: number) => Promise<PaginatedResponse<T>>,
+  fetcher: (page: number, limit: number) => Promise<PageResponse<T, TMetadata>>,
   limit = 50,
   options: Pick<
-    UseQueryOptions<PaginatedResponse<T>>,
+    UseQueryOptions<PageResponse<T, TMetadata>>,
     "refetchOnMount" | "refetchOnWindowFocus" | "refetchInterval" | "staleTime"
   > & { enabled?: boolean } = {},
 ) {
@@ -85,6 +87,7 @@ export function usePaginatedData<T>(
     isLoading: query.isPending,
     isFetching: query.isFetching,
     items: query.data?.data ?? [],
+    metadata: query.data?.metadata,
     page,
     pagination: query.data?.pagination ?? { ...emptyPagination, page, limit },
     reload,
