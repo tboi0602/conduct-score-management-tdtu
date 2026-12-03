@@ -1,5 +1,7 @@
 "use client";
 
+import { Check } from "lucide-react";
+
 import { useLanguage } from "@/components/i18n/LanguageProvider";
 import { Modal } from "@/components/ui/Modal";
 import { SheetTable } from "@/components/ui/SheetTable";
@@ -16,7 +18,6 @@ export function GroupStudentsModal({
 }) {
   const { locale } = useLanguage();
   const t = scoreGapMessages[locale];
-  const eventNames = new Map(group?.events.map((event) => [event.id, event.name]));
   const columns: ColumnDef<ScoreGapGroupStudent>[] = [
     { key: "code", title: t.studentCode, render: (row) => row.studentCode },
     { key: "name", title: t.student, render: (row) => row.name },
@@ -24,9 +25,9 @@ export function GroupStudentsModal({
     {
       key: "registered",
       title: t.registered,
-      render: (row) =>
-        row.registeredEventIds.map((id) => eventNames.get(id) ?? id).join(", ") || "—",
+      render: (row) => (row.registered ? <Check size={16} aria-label={t.registered} /> : "—"),
     },
+    { key: "missing", title: t.totalMissing, align: "center", render: (row) => row.missing },
   ];
   return (
     <Modal open={Boolean(group)} onClose={onClose} title={t.groupListTitle} size="xl">

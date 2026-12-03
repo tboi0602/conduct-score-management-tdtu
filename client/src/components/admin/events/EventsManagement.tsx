@@ -35,6 +35,7 @@ import { OpsDetailDrawer } from "@/components/ui/OpsDetailDrawer";
 import { EventCardGallery } from "@/components/ui/EventCardGallery";
 import { useAdminTranslations } from "@/hooks/layout/useAdminTranslations";
 import { useAdminAccess } from "@/hooks/auth/useAdminAccess";
+import { useEventPrefill } from "@/hooks/events/useEventPrefill";
 import { useEventManagement } from "@/hooks/events/useEventManagement";
 import { usePageSelection } from "@/hooks/shared/usePageSelection";
 import {
@@ -136,6 +137,16 @@ export function EventsManagement() {
   const criteriaQuery = useEventOptions("criteria");
   const semesterQuery = useEventOptions("semesters");
   const organizerQuery = useEventOrganizerOptions(null, () => undefined);
+
+  const { prefill, clearPrefill } = useEventPrefill({
+    criteria: criteriaQuery.data?.data ?? [],
+    semesters: semesterQuery.data?.data ?? [],
+    enabled: can("event.create"),
+    onReady: () => {
+      pushDrawer("form");
+      state.openCreate();
+    },
+  });
 
   const criteriaOptions = (criteriaQuery.data?.data ?? []).map((c) => ({
     value: c.id,
@@ -306,6 +317,7 @@ export function EventsManagement() {
                         type="button"
                         size="sm"
                         onClick={() => {
+                          clearPrefill();
                           pushDrawer("form");
                           state.openCreate();
                         }}
@@ -337,6 +349,7 @@ export function EventsManagement() {
         open={state.isModalOpen && topDrawer === "form"}
         onClose={() => {
           popDrawer("form");
+          clearPrefill();
           state.closeModal();
         }}
         title={state.editing ? t.editEvent : t.addEvent}
@@ -344,11 +357,13 @@ export function EventsManagement() {
         <EventForm
           key={state.editing?.id ?? "new"}
           event={state.editing}
+          prefill={state.editing ? null : prefill}
           saving={state.isSaving}
           error={state.actionError}
           onSubmit={state.submit}
           onCancel={() => {
             popDrawer("form");
+            clearPrefill();
             state.closeModal();
           }}
         />

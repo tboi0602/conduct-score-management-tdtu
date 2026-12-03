@@ -1,6 +1,6 @@
 "use client";
 
-import { Award, BarChart3, FileText, ListChecks, Target, Users } from "lucide-react";
+import { Award, FileText, ListChecks, Target, Users } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 
@@ -27,7 +27,7 @@ export function ConductScoreNavGroup({
 }) {
   const { t } = useAdminTranslations();
   const { can } = useAdminAccess();
-  const tab = useSearchParams().get("tab") ?? "matrix";
+  const tab = useSearchParams().get("tab") ?? "demand";
   const [open, setOpen] = useState(true);
   const canReadScores = can("conduct-score.read");
   const canReadReports = can("dashboard.read");
@@ -36,10 +36,9 @@ export function ConductScoreNavGroup({
   const onList = pathname.startsWith(LIST_PATH);
   const onGaps = pathname === GAPS_PATH;
   const gapViews = [
-    { tab: "matrix", href: GAPS_PATH, label: t.navStatistics, icon: <BarChart3 size={16} /> },
     {
       tab: "demand",
-      href: `${GAPS_PATH}?tab=demand`,
+      href: GAPS_PATH,
       label: t.navDemand,
       icon: <Target size={16} />,
     },

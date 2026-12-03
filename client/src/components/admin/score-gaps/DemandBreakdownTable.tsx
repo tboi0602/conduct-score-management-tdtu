@@ -10,10 +10,12 @@ export function DemandBreakdownTable({
   ownerTitle,
   rows,
   criteria,
+  onOpen,
 }: {
   ownerTitle: string;
   rows: PivotRow[];
   criteria: Array<{ id: string; title: string }>;
+  onOpen: (row: PivotRow) => void;
 }) {
   const { locale } = useLanguage();
   const t = scoreGapMessages[locale];
@@ -34,6 +36,7 @@ export function DemandBreakdownTable({
       rowKey={(row) => row.id}
       emptyTitle={t.noData}
       autoHeight
+      onRowClick={onOpen}
     />
   );
 }

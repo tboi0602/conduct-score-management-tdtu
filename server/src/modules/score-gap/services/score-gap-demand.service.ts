@@ -3,10 +3,22 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "@config/prisma";
 import { facultyScope } from "@modules/conduct-score/services/conduct-score-access.service";
 import { scoreGapCtes } from "@modules/score-gap/queries/score-gap-scope.query";
+import {
+  coverCriterion,
+  type Coverage,
+  type CoverageEvent,
+  type CoverageStudent,
+} from "@modules/score-gap/services/score-gap-coverage";
 import type { ScoreGapFilters } from "@modules/score-gap/types";
 
 /** Extra seats offered on top of the number of students missing points on a criterion. */
 const CAPACITY_BUFFER = 1.1;
+
+export type DemandEvent = CoverageEvent & {
+  name: string;
+  location: string;
+  timeStart: Date;
+};
 
 export type CriterionDemand = {
   criteriaId: string;
@@ -17,9 +29,15 @@ export type CriterionDemand = {
   maxMissing: number;
   /** Students missing 1-5, 6-10 and more than 10 points on this criterion. */
   distribution: { low: number; medium: number; high: number };
-  /** Hints for the events to organize: seats with a small buffer, and typical points. */
-  suggestedCapacity: number;
+  /** Events of this criterion that have not ended yet. */
+  upcomingEvents: number;
+  events: DemandEvent[];
+  /** Students who can, or still cannot, get their missing points from those events. */
+  coveredStudents: number;
+  shortStudents: number;
+  /** Hints for the next event: points closing every remaining gap, seats with a small buffer. */
   suggestedPoints: number;
+  suggestedCapacity: number;
 };
 
 export type DemandBreakdownRow = {
@@ -27,7 +45,11 @@ export type DemandBreakdownRow = {
   studentsMissing: number;
 };
 
-export type FacultyDemand = DemandBreakdownRow & { facultyId: string; facultyName: string };
+export type FacultyDemand = DemandBreakdownRow & {
+  /** Null for students whose class leads to no faculty. */
+  facultyId: string | null;
+  facultyName: string | null;
+};
 export type ClassDemand = DemandBreakdownRow & {
   classId: string;
   classCode: string;
@@ -37,6 +59,8 @@ export type ClassDemand = DemandBreakdownRow & {
 export type ScoreGapDemand = {
   totalStudents: number;
   studentsWithGap: number;
+  /** Students whom the planned events cannot bring to the maximum on some criterion. */
+  studentsShort: number;
   criteria: CriterionDemand[];
   byFaculty: FacultyDemand[];
   byClass: ClassDemand[];
@@ -56,7 +80,10 @@ type CriterionRow = {
 
 const MISSING = Prisma.sql`(g."maxPoints" - g."score")`;
 
-function toCriterionDemand(row: CriterionRow): CriterionDemand {
+type UpcomingEvent = DemandEvent & { criteriaId: string };
+type StudentGap = CoverageStudent & { criteriaId: string };
+
+function toCriterionDemand(row: CriterionRow, events: UpcomingEvent[], coverage: Coverage) {
   return {
     criteriaId: row.criteriaId,
     title: row.title,
@@ -65,9 +92,13 @@ function toCriterionDemand(row: CriterionRow): CriterionDemand {
     avgMissing: row.avgMissing,
     maxMissing: row.maxMissing,
     distribution: { low: row.low, medium: row.medium, high: row.high },
-    suggestedCapacity: Math.ceil(row.studentsMissing * CAPACITY_BUFFER),
-    suggestedPoints: Math.min(row.maxMissing, Math.ceil(row.avgMissing)),
-  };
+    upcomingEvents: events.length,
+    events: events.map(({ criteriaId: _criteriaId, ...event }) => event),
+    coveredStudents: coverage.coveredStudents,
+    shortStudents: coverage.shortStudents,
+    suggestedPoints: Math.max(0, ...coverage.remaining.map((item) => item.points)),
+    suggestedCapacity: Math.ceil(coverage.shortStudents * CAPACITY_BUFFER),
+  } satisfies CriterionDemand;
 }
 
 /**
@@ -114,7 +145,7 @@ export async function getScoreGapDemand(
         COUNT(*)::integer AS "studentsMissing"
       FROM gap g
       INNER JOIN student_scope ss ON ss."studentId" = g."studentId"
-      WHERE ${MISSING} > 0 AND ss."facultyId" IS NOT NULL
+      WHERE ${MISSING} > 0
       GROUP BY ss."facultyId", ss."facultyName", g."criteriaId"
       ORDER BY ss."facultyName" ASC, g."criteriaId" ASC
     `),
@@ -133,10 +164,52 @@ export async function getScoreGapDemand(
       ORDER BY ss."classCode" ASC, g."criteriaId" ASC
     `),
   ]);
+  const [upcoming, gaps] = await Promise.all([
+    prisma.event.findMany({
+      where: { semesterId: filters.semesterId, timeEnd: { gt: new Date() } },
+      select: {
+        id: true,
+        criteriaId: true,
+        name: true,
+        location: true,
+        timeStart: true,
+        points: true,
+        capacity: true,
+        registeredCount: true,
+      },
+      orderBy: [{ timeStart: "asc" }, { id: "asc" }],
+    }),
+    prisma.$queryRaw<StudentGap[]>(Prisma.sql`
+      WITH ${ctes}
+      SELECT g."studentId" AS "studentId", g."criteriaId" AS "criteriaId",
+        ${MISSING}::integer AS "missing"
+      FROM gap g
+      WHERE ${MISSING} > 0
+    `),
+  ]);
+  const registrations = upcoming.length
+    ? await prisma.eventRegistration.findMany({
+        where: { status: "REGISTERED", eventId: { in: upcoming.map((event) => event.id) } },
+        select: { eventId: true, studentId: true },
+      })
+    : [];
+  const registered = new Set(registrations.map((item) => `${item.eventId}:${item.studentId}`));
+  const studentsShort = new Set<string>();
+  const demand = criteria.map((row) => {
+    const events = upcoming.filter((event) => event.criteriaId === row.criteriaId);
+    const coverage = coverCriterion(
+      gaps.filter((item) => item.criteriaId === row.criteriaId),
+      events,
+      registered,
+    );
+    coverage.remaining.forEach((item) => studentsShort.add(item.studentId));
+    return toCriterionDemand(row, events, coverage);
+  });
   return {
     totalStudents: totals[0]?.totalStudents ?? 0,
     studentsWithGap: totals[0]?.studentsWithGap ?? 0,
-    criteria: criteria.map(toCriterionDemand),
+    studentsShort: studentsShort.size,
+    criteria: demand,
     byFaculty: faculties,
     byClass: classes,
   };
