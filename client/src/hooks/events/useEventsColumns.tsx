@@ -95,7 +95,7 @@ export function useEventsColumns({
       title: t.points,
       width: 90,
       align: "center",
-      render: (event) => event.points,
+      render: (event) => <span className="font-bold text-[#154a9b]">{event.points}</span>,
     },
     {
       key: "registeredCount",
