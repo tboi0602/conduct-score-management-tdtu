@@ -10,9 +10,11 @@ import { formatDate } from "@/lib/event-form";
 export function ConductScoreEntriesTable({
   entries,
   dense = false,
+  fitOnMobile = false,
 }: {
   entries: ConductScoreEntry[];
   dense?: boolean;
+  fitOnMobile?: boolean;
 }) {
   const { locale } = useLanguage();
   const t = conductScoreMessages[locale];
@@ -36,7 +38,7 @@ export function ConductScoreEntriesTable({
     {
       key: "activity",
       title: t.activity,
-      minWidth: dense ? 180 : 240,
+      minWidth: dense ? 180 : fitOnMobile ? 140 : 240,
       render: (entry) => (
         <div className="whitespace-normal break-words">
           <p className="font-medium">
@@ -52,7 +54,7 @@ export function ConductScoreEntriesTable({
     {
       key: "result",
       title: t.result,
-      minWidth: dense ? 110 : 140,
+      minWidth: dense ? 110 : fitOnMobile ? 90 : 140,
       render: (entry) => (
         <span className="whitespace-normal break-words">{resultLabel(entry)}</span>
       ),
@@ -60,7 +62,7 @@ export function ConductScoreEntriesTable({
     {
       key: "points",
       title: t.point,
-      width: dense ? 60 : 90,
+      width: dense || fitOnMobile ? 60 : 90,
       align: "center",
       render: (entry) => (
         <span
@@ -91,6 +93,7 @@ export function ConductScoreEntriesTable({
         rowKey={(entry) => entry.id}
         ordinalLabel={t.ordinal}
         autoHeight
+        fitOnMobile={fitOnMobile}
       />
     </div>
   );
