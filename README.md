@@ -44,18 +44,9 @@
 - **Kiểm tra vị trí:** GPS, độ chính xác thiết bị và công thức Haversine.
 - **Realtime:** Server-Sent Events cập nhật kết quả điểm danh cho sinh viên và Ban tổ chức.
 - **Conduct Score ledger:** bút toán sự kiện, điều chỉnh, đảo điểm, giới hạn tiêu chí, chốt và mở lại bảng điểm.
-- **RBAC theo phạm vi:** bốn vai trò, permission chi tiết và giới hạn dữ liệu theo khoa.
+- **RBAC động:** vai trò và permission được cấu hình trong hệ thống, dữ liệu giới hạn theo khoa.
 - **Song ngữ và PWA:** giao diện Việt/Anh, responsive, manifest, service worker và hàng đợi sự cố ngoại tuyến.
 - **Quan sát hệ thống:** health check, structured log, Prometheus metrics và Grafana.
-
-## Vai trò và phạm vi
-
-| Vai trò | Phạm vi chính |
-|---|---|
-| `ADMIN` | Toàn quyền hệ thống, dữ liệu toàn trường và RBAC |
-| `STUDENT_AFFAIRS` | Sự kiện, điểm danh, sinh viên, lớp, nhân sự tổ chức và điểm rèn luyện trong khoa |
-| `EVENT_ORGANIZER` | Quản lý sự kiện, đăng ký và điểm danh trong khoa được gán |
-| `STUDENT` | Hồ sơ cá nhân, sự kiện, đăng ký, điểm danh, khiếu nại và điểm rèn luyện cá nhân |
 
 ## Kiến trúc hệ thống
 
@@ -63,31 +54,17 @@
 flowchart LR
     U[Web / PWA] --> N[Nginx]
     N --> C[Next.js Client]
-    N --> A1[Express API 1]
-    N --> A2[Express API 2]
+    N --> API[Express API x2]
 
-    A1 --> P[(PostgreSQL)]
-    A2 --> P
-    A1 <--> R[(Redis)]
-    A2 <--> R
+    API -->|đọc, ghi, Outbox| P[(PostgreSQL)]
+    API <--> R[(Redis)]
+    API -->|phát sự kiện Outbox| Q[RabbitMQ]
+    Q --> W[Attendance Worker x2]
+    W -->|ghi kết quả| P
+    W <--> R
+    API -. SSE .-> U
 
-    A1 --> O[Transactional Outbox]
-    A2 --> O
-    O --> Q[RabbitMQ]
-    Q --> W1[Attendance Worker]
-    Q --> W2[Attendance Worker]
-    W1 --> P
-    W2 --> P
-    W1 --> R
-    W2 --> R
-
-    A1 -. SSE .-> U
-    A2 -. SSE .-> U
-    A1 --> M[Prometheus]
-    A2 --> M
-    W1 --> M
-    W2 --> M
-    M --> G[Grafana]
+    linkStyle default stroke:#8a9ab0,stroke-width:1.5px
 ```
 
 Luồng điểm danh QR được tiếp nhận nhanh bằng HTTP `202`. API ghi `AttendanceScanRequest` và `OutboxEvent` trong cùng transaction; worker sau đó kiểm tra QR, đăng ký, GPS và idempotency trước khi ghi `AttendanceRecord` và phát kết quả realtime.
@@ -105,23 +82,30 @@ Luồng điểm danh QR được tiếp nhận nhanh bằng HTTP `202`. API ghi 
 | Observability | Prometheus, Grafana, structured logging |
 | Testing | Vitest, k6, PostgreSQL/Redis/RabbitMQ thật trong Docker |
 
-## Quick start với Docker
+## Chuẩn bị chung
 
-### Yêu cầu
+- Docker Desktop (Docker Compose v2) đang chạy.
+- Node.js 20 trở lên và npm (chỉ cần cho chế độ phát triển).
 
-- Docker Desktop đang chạy.
-- Docker Compose v2.
-- Các cổng `80`, `443`, `5432`, `6379`, `5672`, `15672`, `3001` và `9090` chưa bị dịch vụ khác chiếm, hoặc đã được đổi trong `.env.docker`.
+Các lệnh bên dưới chạy trong PowerShell, tại thư mục gốc của repository trừ khi có `cd`.
 
-### Khởi động toàn bộ bằng một lệnh
+Tạo file `.env.docker` (không được commit) rồi thay các mật khẩu và secret mẫu:
 
-Kiểm tra `.env.docker`, thay các secret mẫu khi cần, sau đó chạy:
+```powershell
+Copy-Item .env.example .env.docker
+```
+
+> Khi đổi `POSTGRES_PASSWORD`, `REDIS_PASSWORD` hoặc `RABBITMQ_PASSWORD`, sửa luôn mật khẩu nằm trong `DATABASE_URL`, `REDIS_URL`, `RABBITMQ_URL` cho khớp.
+
+Chọn **một** trong hai cách chạy dưới đây.
+
+## Cách 1: Chạy toàn bộ bằng Docker
 
 ```powershell
 docker compose --env-file .env.docker up -d --build
 ```
 
-Compose sẽ khởi động PostgreSQL, Redis, RabbitMQ, migration/seed, hai API, worker, client, Nginx, Prometheus và Grafana.
+Compose khởi động PostgreSQL, Redis, RabbitMQ, chạy migration và seed dữ liệu mẫu, sau đó chạy hai API, worker, client, Nginx, Prometheus và Grafana.
 
 | Dịch vụ | Địa chỉ mặc định |
 |---|---|
@@ -131,10 +115,13 @@ Compose sẽ khởi động PostgreSQL, Redis, RabbitMQ, migration/seed, hai API
 | Prometheus | <http://localhost:9090> |
 | Grafana | <http://localhost:3001> |
 
-Kiểm tra trạng thái:
+Các cổng `80`, `443`, `5432`, `6379`, `5672`, `15672`, `3001` và `9090` phải còn trống, hoặc được đổi trong `.env.docker`.
 
 ```powershell
 docker compose --env-file .env.docker ps
+```
+
+```powershell
 docker compose --env-file .env.docker logs -f api worker client
 ```
 
@@ -146,90 +133,104 @@ docker compose --env-file .env.docker down
 
 > Chỉ thêm `-v` khi chủ động muốn xóa toàn bộ Docker volume và dữ liệu.
 
-## Chạy local để phát triển
+## Cách 2: Chạy để phát triển
 
-Ở chế độ này, **PostgreSQL chạy trực tiếp trên máy**, không dùng container. Redis và RabbitMQ có thể chạy bằng Docker.
+PostgreSQL, Redis và RabbitMQ chạy bằng Docker; API, worker và client chạy trực tiếp trên máy.
 
-### 1. Chuẩn bị
+### 1. Khởi động hạ tầng
 
-- Node.js 20 trở lên và npm.
-- PostgreSQL 16 local.
-- Docker Desktop nếu dùng Redis/RabbitMQ container.
-
-Tạo database:
-
-```sql
-CREATE DATABASE conduct_score_db;
+```powershell
+docker compose --env-file .env.docker up -d postgres redis rabbitmq
 ```
 
-Tạo file môi trường:
+> Nếu máy đã có PostgreSQL chiếm cổng `5432`, đặt `POSTGRES_PORT=5433` trong `.env.docker` và dùng cổng đó trong `DATABASE_URL`.
+
+### 2. Tạo file môi trường cho server và client
 
 ```powershell
 Copy-Item server/.env.example server/.env
+```
+
+```powershell
 Copy-Item client/.env.example client/.env.local
 ```
 
-Các URL local quan trọng:
+Trong `server/.env`, sửa các giá trị sau cho khớp với `.env.docker`:
 
 ```dotenv
-# server/.env
-DATABASE_URL=postgresql://postgres:<password>@127.0.0.1:5432/conduct_score_db?schema=public
-REDIS_URL=redis://:<redis-password>@127.0.0.1:6379
-RABBITMQ_URL=amqp://<rabbit-user>:<rabbit-password>@127.0.0.1:5672/
+DATABASE_URL=postgresql://<POSTGRES_USER>:<POSTGRES_PASSWORD>@127.0.0.1:<POSTGRES_PORT>/<POSTGRES_DB>?schema=public
+REDIS_URL=redis://:<REDIS_PASSWORD>@127.0.0.1:6379
+RABBITMQ_URL=amqp://<RABBITMQ_USER>:<RABBITMQ_PASSWORD>@127.0.0.1:5672
 CLIENT_ORIGIN=http://localhost:3001
-JWT_SECRET=<random-secret>
-ATTENDANCE_QR_SECRET=<random-secret-at-least-32-characters>
+JWT_SECRET=<chuỗi ngẫu nhiên>
+ATTENDANCE_QR_SECRET=<chuỗi ngẫu nhiên, tối thiểu 32 ký tự>
 ```
 
-```dotenv
-# client/.env.local
-NEXT_PUBLIC_API_BASE_URL=http://localhost:3000
-NEXT_PUBLIC_APP_URL=http://localhost:3001
-```
+`client/.env.local` dùng được ngay với `NEXT_PUBLIC_API_BASE_URL=http://localhost:3000`.
 
-Không commit `.env`, `.env.local` hoặc secret thật.
+Đăng nhập Google là tùy chọn: đặt `GOOGLE_CLIENT_ID` trong `server/.env` và `NEXT_PUBLIC_GOOGLE_CLIENT_ID` trong `client/.env.local`.
 
-### 2. Khởi động hạ tầng hỗ trợ
-
-```powershell
-docker compose --env-file .env.docker up -d redis rabbitmq
-```
-
-### 3. Cài dependency và chuẩn bị database
+### 3. Cài đặt và chuẩn bị database (lần đầu)
 
 ```powershell
 cd server
 npm.cmd install
 npm.cmd run prisma:generate
-npm.cmd run prisma:migrate:local
+npm.cmd run prisma:deploy
 npm.cmd run seed:local
-
 cd ../client
 npm.cmd install
 cd ..
 ```
 
-### 4. Chạy ba tiến trình
+Seed tạo dữ liệu học vụ, sự kiện, sinh viên mẫu và tài khoản quản trị `admin@tdtu.edu.vn`; mật khẩu mẫu xem trong `server/prisma/seeds/auth.seed.ts`. Seed lỗi vẫn kết thúc bình thường, nên kiểm tra log có dòng `All seed data completed successfully`.
+
+### 4. Chạy ba tiến trình, mỗi tiến trình một terminal
+
+API, cổng 3000:
 
 ```powershell
-# Terminal 1 — API, port 3000
-cd server
-npm.cmd run dev
+cd server; npm.cmd run dev
 ```
 
-```powershell
-# Terminal 2 — Attendance Worker
-cd server
-npm.cmd run dev:worker
-```
+Worker điểm danh:
 
 ```powershell
-# Terminal 3 — Next.js, port 3001
-cd client
-npm.cmd run dev
+cd server; npm.cmd run dev:worker
+```
+
+Client, cổng 3001:
+
+```powershell
+cd client; npm.cmd run dev
 ```
 
 Mở <http://localhost:3001>.
+
+### Sau khi kéo code mới
+
+Dừng API và worker, rồi chạy:
+
+```powershell
+cd server
+npm.cmd install
+npm.cmd run prisma:generate
+npm.cmd run prisma:deploy
+cd ../client
+npm.cmd install
+cd ..
+```
+
+Khi tự thay đổi schema Prisma, tạo migration mới bằng `npm.cmd run prisma:migrate:local` trong `server`.
+
+### Lỗi thường gặp
+
+| Hiện tượng | Cách xử lý |
+|---|---|
+| `EPERM` khi chạy `prisma:generate` | API hoặc worker đang giữ file engine của Prisma: dừng chúng rồi chạy lại |
+| Không kết nối được database, Redis hoặc RabbitMQ | Kiểm tra container đang chạy và mật khẩu, cổng trong `server/.env` khớp `.env.docker` |
+| Cổng `3001` đã bị chiếm | Grafana của cách 1 cũng dùng cổng này: dừng cụm Docker hoặc đổi `GRAFANA_PORT` |
+| Client báo `Cannot find module` sau khi build | Dừng `npm run dev`, xóa thư mục `client/.next` rồi chạy lại |
 
 ## Kiểm thử điểm danh và hiệu suất
 
@@ -265,7 +266,7 @@ docker compose --env-file .env.docker `
 
 * **Trường hợp C — Dừng toàn bộ cụm Docker**:
   ```powershell
-  docker compose down
+  docker compose --env-file .env.docker down
   ```
 
 ### 3. Xuất báo cáo nghiệm thu `.docx`
@@ -275,8 +276,6 @@ Mỗi lần chạy script `run-attendance-tests.cmd` sẽ tự động đối so
 ```text
 Docs/testing-results/<run-id>/ATTENDANCE_TEST_REPORT.docx
 ```
-
-Xem chi tiết tại [Kịch bản kiểm thử](Docs/Kichban.md).
 
 ## Kiểm tra mã nguồn
 
@@ -313,19 +312,15 @@ smart-conduct-score-management-system/
 │   └── tests/attendance/    # Unit, integration và k6
 ├── docker/                  # Nginx, PostgreSQL, Redis, Prometheus, Grafana
 ├── scripts/                 # Test runner và script vận hành
-├── Docs/                    # Kiến trúc, ERD/RDM, sequence và báo cáo
+├── Docs/                    # Báo cáo kiểm thử được sinh ra
 └── docker-compose.yml       # Topology hệ thống đầy đủ
 ```
 
 ## Tài liệu kỹ thuật
 
-- [Kiến trúc Server](Docs/Agents/SERVER_ARCHITECTURE.md)
-- [Tài liệu kỹ thuật Server](Docs/Agents/SERVER_TECHNICAL_DOCUMENTATION_VI.md)
-- [Kịch bản kiểm thử điểm danh](Docs/Kichban.md)
-- [Sequence Diagram](Docs/Sequence/plantuml/README.md)
-- [ERD và RDM](Docs/ERD/)
-- [API Event và Criteria](Docs/Agents/EVENT_CRITERIA_API.md)
-- [Lưu trữ bằng chứng khiếu nại](Docs/Agents/AWS_S3_APPEAL_EVIDENCE.md)
+- [Quy tắc chung của repository](AGENTS.md)
+- [Quy tắc phía server](server/AGENTS.md)
+- [Quy tắc phía client](client/AGENTS.md)
 
 ## Nguyên tắc dữ liệu và bảo mật
 
