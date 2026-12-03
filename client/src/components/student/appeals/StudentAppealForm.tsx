@@ -132,7 +132,7 @@ export function StudentAppealForm({ state }: { state: ReturnType<typeof useStude
           </p>
         ) : null}
         <div className="flex flex-wrap justify-end gap-2 border-t border-[#e6ebf2] pt-4">
-          <Button variant="secondary" disabled={form.isSubmitting} onClick={form.closeForm}>
+          <Button variant="secondary" disabled={form.isSubmitting} onClick={form.discardForm}>
             {t.cancel}
           </Button>
           <Button

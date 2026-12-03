@@ -67,6 +67,45 @@ export async function eligibleEvents(userId: string) {
       registrations: { some: { studentId: student.id, status: "REGISTERED" } },
       attendanceAppealAttempts: { none: { studentId: student.id, totalCount: { gte: 3 } } },
       attendanceAppeals: { none: { studentId: student.id, status: "PENDING" } },
+      OR: [
+        {
+          checkInMode: "ONE_WAY",
+          attendanceRecords: {
+            none: {
+              studentId: student.id,
+              direction: "CHECK_IN",
+              status: { in: ["ATTENDED", "LATE"] },
+            },
+          },
+        },
+        {
+          checkInMode: "TWO_WAY",
+          AND: [
+            {
+              OR: [
+                {
+                  attendanceRecords: {
+                    none: {
+                      studentId: student.id,
+                      direction: "CHECK_IN",
+                      status: { in: ["ATTENDED", "LATE"] },
+                    },
+                  },
+                },
+                {
+                  attendanceRecords: {
+                    none: {
+                      studentId: student.id,
+                      direction: "CHECK_OUT",
+                      status: { in: ["ATTENDED", "LATE"] },
+                    },
+                  },
+                },
+              ],
+            },
+          ],
+        },
+      ],
     },
     select: eventView,
     orderBy: { timeEnd: "desc" },
@@ -111,9 +150,21 @@ export async function createAppeal(userId: string, input: CreateAppealInput) {
       timeEnd: { lte: now, gte: cutoff },
       registrations: { some: { studentId: student.id, status: "REGISTERED" } },
     },
-    select: { id: true },
+    select: {
+      id: true,
+      checkInMode: true,
+      attendanceRecords: {
+        where: { studentId: student.id, status: { in: ["ATTENDED", "LATE"] } },
+        select: { direction: true },
+      },
+    },
   });
   if (!event) throw new ApiError(409, t("appeals.eventNotEligible"));
+  const completedDirections = new Set(event.attendanceRecords.map((item) => item.direction));
+  const attendanceComplete =
+    completedDirections.has("CHECK_IN") &&
+    (event.checkInMode === "ONE_WAY" || completedDirections.has("CHECK_OUT"));
+  if (attendanceComplete) throw new ApiError(409, t("appeals.attendanceAlreadyComplete"));
   try {
     return await prisma.$transaction(
       async (tx) => {

@@ -136,7 +136,11 @@ export function useStudentAppealForm(canCreate: boolean) {
         setOpen(true);
       }
     },
+    // Escape or a backdrop click only hides the form, so the draft survives an accidental close.
     closeForm: () => {
+      if (!inFlight.current) setOpen(false);
+    },
+    discardForm: () => {
       if (!inFlight.current) {
         reset();
         setOpen(false);
