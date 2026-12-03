@@ -1,15 +1,18 @@
 "use client";
 
 import { ChevronLeft, ChevronRight } from "lucide-react";
+import { IconButton } from "@/components/ui/IconButton";
 import { useAdminTranslations } from "@/hooks/layout/useAdminTranslations";
 import type { PaginationMeta } from "@/types/admin";
 
 export function SheetTablePagination({
   pagination,
   onPageChange,
+  disabled = false,
 }: {
   pagination: PaginationMeta;
   onPageChange: (page: number) => void;
+  disabled?: boolean;
 }) {
   const { t } = useAdminTranslations();
   return (
@@ -19,22 +22,22 @@ export function SheetTablePagination({
         {Math.max(1, pagination.totalPages)}
       </span>
       <div className="flex items-center gap-1">
-        <button
-          type="button"
-          disabled={pagination.page <= 1}
+        <IconButton
+          label={t.previous}
+          disabled={disabled || pagination.page <= 1}
           onClick={() => onPageChange(pagination.page - 1)}
-          className="grid h-7 w-7 place-items-center rounded-full text-slate-600 transition hover:bg-[#e8eefa] hover:text-[#154a9b] disabled:opacity-30 disabled:hover:bg-transparent"
+          className="h-7 w-7 rounded-full"
         >
           <ChevronLeft size={13} />
-        </button>
-        <button
-          type="button"
-          disabled={pagination.page >= Math.max(1, pagination.totalPages)}
+        </IconButton>
+        <IconButton
+          label={t.next}
+          disabled={disabled || pagination.page >= Math.max(1, pagination.totalPages)}
           onClick={() => onPageChange(pagination.page + 1)}
-          className="grid h-7 w-7 place-items-center rounded-full text-slate-600 transition hover:bg-[#e8eefa] hover:text-[#154a9b] disabled:opacity-30 disabled:hover:bg-transparent"
+          className="h-7 w-7 rounded-full"
         >
           <ChevronRight size={13} />
-        </button>
+        </IconButton>
       </div>
     </div>
   );
