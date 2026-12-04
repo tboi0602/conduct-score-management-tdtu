@@ -77,6 +77,7 @@ export const queryKeys = {
     me: ["auth", "me"] as const,
   },
   attendance: {
+    qrAttempts: (userId: string) => ["student", "attendance", "qr-attempts", userId] as const,
     events: (search: string) => [...queryKeys.events.all, "attendance", search] as const,
     session: (eventId: string) => ["admin", "attendance", eventId, "session"] as const,
     qr: (eventId: string) => ["admin", "attendance", eventId, "qr"] as const,
@@ -114,6 +115,7 @@ export const queryKeys = {
     students: (filters: StudentReportFilter) => ["reports", "students", filters] as const,
   },
   schedules: {
+    weeks: (semesterId: string) => ["student", "schedules", semesterId, "week"] as const,
     all: ["student", "schedules"] as const,
     mine: (semesterId: string) => ["student", "schedules", semesterId] as const,
     week: (semesterId: string, weekStart: string) =>
