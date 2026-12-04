@@ -12,28 +12,30 @@ import {
   Save,
   UserRound,
 } from "lucide-react";
-import type { ReactNode } from "react";
+import { Button } from "@/components/ui/Button";
+import { Input } from "@/components/ui/Input";
+import { extractServerErrorMessage } from "@/hooks/api/useApi";
 import { useLanguage } from "@/components/i18n/LanguageProvider";
 import { PageLoadingSkeleton } from "@/components/ui/PageLoadingSkeleton";
 import { useAdminAccess } from "@/hooks/auth/useAdminAccess";
 import { useStudentProfile } from "@/hooks/users/useStudentProfile";
 import { studentEventMessages } from "@/i18n/student-event-messages";
 
-const inputClass =
-  "h-11 w-full rounded-xl border border-[#cdd9e7] px-3 text-sm text-[#263b58] outline-none transition focus:border-[#154a9b] focus:ring-4 focus:ring-[#154a9b]/10";
-
 export function StudentProfile() {
   const { locale } = useLanguage();
   const t = studentEventMessages[locale];
-  const { profile, isLoading, error } = useAdminAccess();
+  const { profile, isLoading, error, retry } = useAdminAccess();
   const form = useStudentProfile();
   if (isLoading) return <PageLoadingSkeleton />;
   const student = profile?.student;
   if (error || !student || !profile) {
     return (
-      <p role="alert" className="rounded-2xl bg-red-50 p-4 text-sm text-red-700">
-        {t.profileError}
-      </p>
+      <div role="alert" className="space-y-3 rounded-2xl bg-red-50 p-4 text-sm text-red-700">
+        <p>{error ? extractServerErrorMessage(error, t.profileLoadError) : t.profileLoadError}</p>
+        <Button variant="secondary" onClick={() => void retry()}>
+          {t.retry}
+        </Button>
+      </div>
     );
   }
   const academic = [
@@ -77,7 +79,7 @@ export function StudentProfile() {
                 {profile.name.charAt(0).toUpperCase()}
               </span>
               <div className="min-w-0">
-                <h2 className="text-xl font-bold tracking-tight">{profile.name}</h2>
+                <h2 className="break-words text-xl font-bold tracking-tight">{profile.name}</h2>
                 <p className="mt-1 flex items-center gap-2 truncate text-sm text-white/75">
                   <Mail size={15} /> {profile.email}
                 </p>
@@ -111,7 +113,7 @@ export function StudentProfile() {
               <div key={label} className="rounded-2xl bg-[#f3f7fb] p-4">
                 <Icon size={19} className="text-[#154a9b]" />
                 <dt className="mt-3 text-xs font-semibold text-[#718096]">{label}</dt>
-                <dd className="mt-1 text-sm font-bold text-[#263b58]">
+                <dd className="mt-1 break-words text-sm font-bold text-[#263b58]">
                   {value || t.dashboardNotUpdated}
                 </dd>
                 {code ? <p className="mt-1 text-xs text-[#718096]">{code}</p> : null}
@@ -122,6 +124,8 @@ export function StudentProfile() {
       </div>
 
       <form
+        key={`${profile.id}:${form.version}`}
+        noValidate
         onSubmit={form.submit}
         className="mt-6 rounded-[26px] border border-[#d9e3ee] bg-white p-6 shadow-[0_20px_48px_-42px_rgba(16,42,80,.55)]"
       >
@@ -135,64 +139,70 @@ export function StudentProfile() {
           </div>
         </div>
         <div className="mt-5 grid gap-5 sm:grid-cols-2">
-          <Field label={t.fullName}>
-            <input
-              required
-              maxLength={100}
-              name="name"
-              defaultValue={profile.name}
-              className={inputClass}
-            />
-          </Field>
-          <Field label={t.phone}>
-            <div className="relative">
-              <Phone size={17} className="absolute left-3 top-3 text-[#718096]" />
-              <input
-                name="phone"
-                defaultValue={student.phone ?? ""}
-                maxLength={20}
-                className={`${inputClass} pl-10`}
-              />
-            </div>
-          </Field>
-          <Field label={t.dateOfBirth}>
-            <input
-              type="date"
-              name="dateOfBirth"
-              defaultValue={student.dateOfBirth?.slice(0, 10) ?? ""}
-              max={new Date().toISOString().slice(0, 10)}
-              className={inputClass}
-            />
-          </Field>
-          <Field label={t.address}>
-            <div className="relative">
-              <MapPin size={17} className="absolute left-3 top-3 text-[#718096]" />
-              <input
-                name="address"
-                defaultValue={student.address ?? ""}
-                maxLength={255}
-                className={`${inputClass} pl-10`}
-              />
-            </div>
-          </Field>
+          <Input
+            label={t.fullName}
+            required
+            maxLength={100}
+            name="name"
+            autoComplete="name"
+            defaultValue={profile.name}
+            disabled={form.isSaving}
+            error={form.fieldErrors.name}
+            aria-invalid={Boolean(form.fieldErrors.name)}
+            onChange={() => form.clearFieldError("name")}
+          />
+          <Input
+            label={t.phone}
+            type="tel"
+            name="phone"
+            autoComplete="tel"
+            defaultValue={student.phone ?? ""}
+            maxLength={20}
+            prefixIcon={<Phone size={17} />}
+            disabled={form.isSaving}
+            error={form.fieldErrors.phone}
+            aria-invalid={Boolean(form.fieldErrors.phone)}
+            onChange={() => form.clearFieldError("phone")}
+          />
+          <Input
+            label={t.dateOfBirth}
+            type="date"
+            name="dateOfBirth"
+            autoComplete="bday"
+            defaultValue={student.dateOfBirth?.slice(0, 10) ?? ""}
+            max={form.maxBirthDate}
+            disabled={form.isSaving}
+            error={form.fieldErrors.dateOfBirth}
+            aria-invalid={Boolean(form.fieldErrors.dateOfBirth)}
+            onChange={() => form.clearFieldError("dateOfBirth")}
+          />
+          <Input
+            label={t.address}
+            name="address"
+            autoComplete="street-address"
+            defaultValue={student.address ?? ""}
+            maxLength={255}
+            prefixIcon={<MapPin size={17} />}
+            disabled={form.isSaving}
+            error={form.fieldErrors.address}
+            aria-invalid={Boolean(form.fieldErrors.address)}
+            onChange={() => form.clearFieldError("address")}
+          />
         </div>
-        <button
+        {form.actionError ? (
+          <p role="alert" className="mt-4 rounded-lg bg-red-50 p-3 text-sm text-red-700">
+            {form.actionError}
+          </p>
+        ) : null}
+        <Button
           type="submit"
-          disabled={form.mutation.isPending}
-          className="mt-6 inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#154a9b] px-5 text-sm font-bold text-white transition hover:bg-[#103f85] active:scale-[.98] disabled:opacity-50"
+          loading={form.isSaving}
+          className="mt-6 h-auto min-h-11 w-full whitespace-normal py-2.5 sm:w-auto"
         >
-          <Save size={17} /> {form.mutation.isPending ? t.saving : t.save}
-        </button>
+          {!form.isSaving ? <Save size={17} /> : null}
+          {form.isSaving ? t.saving : t.save}
+        </Button>
       </form>
     </section>
-  );
-}
-
-function Field({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <label className="block text-sm font-semibold text-[#40546f]">
-      <span className="mb-2 block">{label}</span>
-      {children}
-    </label>
   );
 }
