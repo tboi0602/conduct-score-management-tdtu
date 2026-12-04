@@ -1,7 +1,7 @@
 "use client";
 
 import { Skeleton } from "boneyard-js/react";
-import { AlertTriangle, Camera, CameraOff, QrCode, Trash2 } from "lucide-react";
+import { AlertTriangle, CameraOff, LoaderCircle, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { IconButton } from "@/components/ui/IconButton";
@@ -48,15 +48,8 @@ export function StudentQrScanner() {
 
   return (
     <section className="mx-auto max-w-4xl">
-      <header className="border-b border-[#e6d9dc] pb-6">
-        <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-[.16em] text-[#154a9b]">
-          <QrCode size={17} /> {t.studentPortal}
-        </div>
-        <h1 className="mt-3 text-3xl font-bold text-[#102a50]">{t.scannerTitle}</h1>
-        <p className="mt-2 text-sm text-[#66758a]">{t.scannerDescription}</p>
-      </header>
-
-      <div className="mt-7 overflow-hidden rounded-3xl border border-[#d9e3ee] bg-white p-5 shadow-[0_20px_48px_-40px_rgba(16,42,80,.6)] sm:p-7">
+      <h1 className="sr-only">{t.scannerTitle}</h1>
+      <div className="overflow-hidden rounded-3xl border border-[#d9e3ee] bg-white p-5 shadow-[0_20px_48px_-40px_rgba(16,42,80,.6)] sm:p-7">
         <div className="mx-auto w-full max-w-lg">
           <div className="relative aspect-square w-full overflow-hidden rounded-2xl bg-[#171717]">
             <video
@@ -69,34 +62,30 @@ export function StudentQrScanner() {
             {cameraActive ? (
               <>
                 <div className="pointer-events-none absolute inset-[15%] rounded-2xl border-2 border-white/80 shadow-[0_0_0_999px_rgba(0,0,0,.3)]" />
-                <Camera
-                  className="absolute bottom-4 left-1/2 -translate-x-1/2 text-white/80"
-                  size={28}
-                />
+                {cameraStarting ? (
+                  <p
+                    role="status"
+                    className="absolute inset-0 flex items-center justify-center gap-2 text-sm font-semibold text-white"
+                  >
+                    <LoaderCircle className="animate-spin" size={18} />
+                    {t.scannerOpeningCamera}
+                  </p>
+                ) : null}
               </>
             ) : (
               <div className="absolute inset-0 grid place-items-center bg-[#101826] px-6 text-center text-white">
                 <div>
                   <CameraOff className="mx-auto text-white/70" size={42} />
                   <p className="mt-3 text-sm text-white/70">{t.scannerCameraInactive}</p>
+                  {cameraError ? (
+                    <Button variant="secondary" className="mt-4" onClick={camera.retryCamera}>
+                      {t.retry}
+                    </Button>
+                  ) : null}
                 </div>
               </div>
             )}
           </div>
-          <Button
-            variant={cameraActive ? "danger" : "primary"}
-            loading={cameraStarting}
-            disabled={cameraStarting}
-            onClick={camera.toggleCamera}
-            className="mt-4 h-auto min-h-11 w-full whitespace-normal py-2.5"
-          >
-            {cameraStarting ? null : cameraActive ? <CameraOff size={18} /> : <Camera size={18} />}
-            {cameraStarting
-              ? t.scannerOpeningCamera
-              : cameraActive
-                ? t.scannerCloseCamera
-                : t.scannerOpenCamera}
-          </Button>
           {cameraError ? (
             <p
               role="alert"

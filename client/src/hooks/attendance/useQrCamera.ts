@@ -19,7 +19,8 @@ export function useQrCamera(enabled: boolean) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const controlsRef = useRef<IScannerControls | null>(null);
   const scanHandledRef = useRef(false);
-  const [cameraActive, setCameraActive] = useState(false);
+  // The camera opens as soon as the page is shown; it only turns off after an error or a scan.
+  const [cameraActive, setCameraActive] = useState(true);
   const [cameraStarting, setCameraStarting] = useState(false);
   const [cameraError, setCameraError] = useState("");
 
@@ -30,7 +31,6 @@ export function useQrCamera(enabled: boolean) {
       controlsRef.current = null;
       stopVideoStream(video);
       setCameraStarting(false);
-      if (!enabled) setCameraActive(false);
       return;
     }
     if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
@@ -49,65 +49,70 @@ export function useQrCamera(enabled: boolean) {
     scanHandledRef.current = false;
     setCameraError("");
     setCameraStarting(true);
-    void reader
-      .decodeFromConstraints(
-        {
-          audio: false,
-          video: {
-            facingMode: { ideal: "environment" },
-            width: { ideal: 1280 },
-            height: { ideal: 720 },
-          },
-        },
-        video ?? undefined,
-        (result) => {
-          if (!result || cancelled || scanHandledRef.current) return;
-          try {
-            const url = new URL(result.getText(), window.location.origin);
-            if (url.pathname !== "/events/check-in" || !url.searchParams.get("token")) {
-              setCameraError(t.scannerInvalidQr);
+    const startTimer = window.setTimeout(
+      () =>
+        void reader
+          .decodeFromConstraints(
+            {
+              audio: false,
+              video: {
+                facingMode: { ideal: "environment" },
+                width: { ideal: 1280 },
+                height: { ideal: 720 },
+              },
+            },
+            video ?? undefined,
+            (result) => {
+              if (!result || cancelled || scanHandledRef.current) return;
+              try {
+                const url = new URL(result.getText(), window.location.origin);
+                if (url.pathname !== "/events/check-in" || !url.searchParams.get("token")) {
+                  setCameraError(t.scannerInvalidQr);
+                  return;
+                }
+                scanHandledRef.current = true;
+                controlsRef.current?.stop();
+                stopVideoStream(video);
+                setCameraStarting(false);
+                setCameraActive(false);
+                router.push(`${url.pathname}${url.search}`);
+              } catch {
+                setCameraError(t.scannerReadError);
+              }
+            },
+          )
+          .then((controls) => {
+            sessionControls = controls;
+            if (cancelled) {
+              controls.stop();
               return;
             }
-            scanHandledRef.current = true;
-            controlsRef.current?.stop();
-            stopVideoStream(video);
+            controlsRef.current = controls;
+            setCameraStarting(false);
+          })
+          .catch((error: unknown) => {
+            if (cancelled) {
+              stopVideoStream(video);
+              return;
+            }
+            const name = error instanceof DOMException || error instanceof Error ? error.name : "";
+            setCameraError(
+              name === "NotAllowedError" || name === "SecurityError"
+                ? t.scannerCameraPermissionDenied
+                : name === "NotFoundError" || name === "OverconstrainedError"
+                  ? t.scannerCameraNotFound
+                  : name === "NotReadableError" || name === "AbortError"
+                    ? t.scannerCameraBusy
+                    : t.scannerCameraError,
+            );
             setCameraStarting(false);
             setCameraActive(false);
-            router.push(`${url.pathname}${url.search}`);
-          } catch {
-            setCameraError(t.scannerReadError);
-          }
-        },
-      )
-      .then((controls) => {
-        sessionControls = controls;
-        if (cancelled) {
-          controls.stop();
-          return;
-        }
-        controlsRef.current = controls;
-        setCameraStarting(false);
-      })
-      .catch((error: unknown) => {
-        if (cancelled) {
-          stopVideoStream(video);
-          return;
-        }
-        const name = error instanceof DOMException || error instanceof Error ? error.name : "";
-        setCameraError(
-          name === "NotAllowedError" || name === "SecurityError"
-            ? t.scannerCameraPermissionDenied
-            : name === "NotFoundError" || name === "OverconstrainedError"
-              ? t.scannerCameraNotFound
-              : name === "NotReadableError" || name === "AbortError"
-                ? t.scannerCameraBusy
-                : t.scannerCameraError,
-        );
-        setCameraStarting(false);
-        setCameraActive(false);
-      });
+          }),
+      0,
+    );
     return () => {
       cancelled = true;
+      window.clearTimeout(startTimer);
       sessionControls?.stop();
       if (controlsRef.current === sessionControls) controlsRef.current = null;
       stopVideoStream(video);
@@ -130,11 +135,10 @@ export function useQrCamera(enabled: boolean) {
     cameraActive,
     cameraStarting,
     cameraError,
-    toggleCamera: () => {
-      if (!enabled || cameraStarting) return;
-      scanHandledRef.current = cameraActive;
+    retryCamera: () => {
+      if (!enabled) return;
       setCameraError("");
-      setCameraActive((active) => !active);
+      setCameraActive(true);
     },
   };
 }
