@@ -4,11 +4,21 @@ import { useMemo, useState } from "react";
 import type { SelectOption } from "@/components/ui/CustomSelect";
 import { useDebounce } from "@/hooks/shared/useDebounce";
 import { useUrlQueryState } from "@/hooks/shared/useUrlQueryState";
-import type { EventDeliveryMode, EventType, StudentEventFilters } from "@/types/events";
+import type { CheckInMode, EventDeliveryMode, StudentEventFilters } from "@/types/events";
 
 export type StudentEventTab = "all" | "recommended" | "mine";
 export const studentEventViews = ["", "UPCOMING", "ATTENDED", "ABSENT", "CANCELLED"] as const;
 export type StudentEventView = (typeof studentEventViews)[number];
+
+export interface StudentEventSearchValues {
+  term: string;
+  status?: StudentEventFilters["status"];
+  deliveryMode?: EventDeliveryMode;
+  checkInMode?: CheckInMode;
+  organizer: SelectOption | null;
+  /** Also drop URL-only filters (type, criteria, dates) that have no field in the dialog. */
+  resetHidden: boolean;
+}
 
 export function useStudentEventFilters() {
   const [rawTab, setTab] = useUrlQueryState("tab", "all");
@@ -24,9 +34,6 @@ export function useStudentEventFilters() {
   const [startsFrom, setStartsFrom] = useUrlQueryState("startsFrom");
   const [startsTo, setStartsTo] = useUrlQueryState("startsTo");
   const [organizerTerm, setOrganizerTerm] = useState("");
-  const [filtersOpen, setFiltersOpen] = useState(
-    Boolean(status || deliveryMode || organizerId || type || criteriaId || startsFrom || startsTo),
-  );
   const search = useDebounce(term.trim(), 500);
   const organizerSearch = useDebounce(organizerTerm.trim(), 500);
   const tab: StudentEventTab = rawTab === "recommended" || rawTab === "mine" ? rawTab : "all";
@@ -51,13 +58,20 @@ export function useStudentEventFilters() {
     () => ({ ...filters, search: search.length >= 3 ? search : undefined }),
     [filters, search],
   );
-  function updateFilters(update: (current: StudentEventFilters) => StudentEventFilters) {
-    const next = update(filters);
-    setStatus(next.status ?? "");
-    setCheckInMode(next.checkInMode ?? "");
-    setCriteriaId(next.criteriaId ?? "");
-    setStartsFrom(next.startsFrom ?? "");
-    setStartsTo(next.startsTo ?? "");
+  function applySearch(values: StudentEventSearchValues) {
+    setTerm(values.term.trim());
+    setStatus(values.status ?? "");
+    setDeliveryMode(values.deliveryMode ?? "");
+    setCheckInMode(values.deliveryMode === "OFFLINE" ? (values.checkInMode ?? "") : "");
+    setOrganizerId(values.organizer?.value ?? "");
+    setOrganizerName(values.organizer?.label ?? "");
+    setOrganizerTerm("");
+    if (values.resetHidden) {
+      setType("");
+      setCriteriaId("");
+      setStartsFrom("");
+      setStartsTo("");
+    }
   }
   return {
     tab,
@@ -65,47 +79,13 @@ export function useStudentEventFilters() {
     view,
     setView,
     term,
-    setTerm,
     filters,
     appliedFilters,
     organizerId,
     organizerName,
     organizerTerm,
     organizerSearch,
-    filtersOpen,
-    setFiltersOpen,
-    updateFilters,
-    updateEventType: (value: EventType | undefined) => {
-      setType(value ?? "");
-      setOrganizerId("");
-      setOrganizerName("");
-      setOrganizerTerm("");
-    },
-    updateDeliveryMode: (value: EventDeliveryMode | undefined) => {
-      setDeliveryMode(value ?? "");
-      if (value !== "OFFLINE") setCheckInMode("");
-    },
-    updateOrganizerSearch: (value: string) => {
-      setOrganizerTerm(value);
-      setOrganizerId("");
-      setOrganizerName("");
-    },
-    selectOrganizer: (option: SelectOption | null) => {
-      setOrganizerId(option?.value ?? "");
-      setOrganizerName(option?.label ?? "");
-      setOrganizerTerm("");
-    },
-    clearFilters: () => {
-      setStatus("");
-      setDeliveryMode("");
-      setCheckInMode("");
-      setType("");
-      setOrganizerId("");
-      setOrganizerName("");
-      setCriteriaId("");
-      setStartsFrom("");
-      setStartsTo("");
-      setOrganizerTerm("");
-    },
+    setOrganizerTerm,
+    applySearch,
   };
 }

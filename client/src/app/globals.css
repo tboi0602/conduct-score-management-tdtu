@@ -193,3 +193,13 @@ textarea {
   outline: 3px solid color-mix(in srgb, var(--accent) 35%, transparent);
   outline-offset: 2px;
 }
+
+@keyframes qr-scan {
+  0%,
+  100% {
+    top: 14px;
+  }
+  50% {
+    top: calc(100% - 16px);
+  }
+}

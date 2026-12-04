@@ -13,6 +13,7 @@ import {
   ShieldCheck,
   Users,
 } from "lucide-react";
+import { StudentEventInfo } from "@/components/student/events/StudentEventInfo";
 import { Button } from "@/components/ui/Button";
 import { PageLoadingSkeleton } from "@/components/ui/PageLoadingSkeleton";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
@@ -89,14 +90,14 @@ export function StudentEventDetail({ slug }: { slug: string }) {
         : "border border-emerald-200 bg-emerald-50 text-emerald-700";
 
   return (
-    <div className="mx-auto max-w-5xl space-y-6 pb-12">
+    <div className="mx-auto max-w-6xl space-y-3 pb-6">
       <nav className="flex min-w-0 items-center gap-2 text-sm text-[#66758a]">
         <Link
           href="/events"
           className="inline-flex shrink-0 items-center gap-1.5 font-semibold transition hover:text-[#154a9b] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#154a9b]"
         >
           <ArrowLeft size={16} />
-          {t.all}
+          {t.eventList}
         </Link>
         <span>/</span>
         <span aria-current="page" className="truncate font-medium text-[#263b58]">
@@ -104,9 +105,9 @@ export function StudentEventDetail({ slug }: { slug: string }) {
         </span>
       </nav>
 
-      <div className="overflow-hidden rounded-[28px] border border-[#d9e3ee] bg-white p-6 shadow-sm md:p-8">
-        <div className="flex flex-col gap-6 lg:flex-row lg:items-start lg:justify-between">
-          <div className="min-w-0 space-y-4">
+      <div className="overflow-hidden rounded-xl border border-[#d9e3ee] bg-white p-4 shadow-sm md:p-5">
+        <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+          <div className="min-w-0 space-y-2">
             <div className="flex flex-wrap items-center gap-2">
               <span className="rounded-lg bg-[#edf4fc] px-3 py-1 text-xs font-bold text-[#154a9b]">
                 {eventData.points} {t.points}
@@ -124,7 +125,7 @@ export function StudentEventDetail({ slug }: { slug: string }) {
               ) : null}
             </div>
 
-            <h1 className="break-words text-2xl font-bold tracking-tight text-[#102a50] md:text-3xl">
+            <h1 className="break-words text-xl font-bold tracking-tight text-[#102a50] md:text-2xl">
               {eventData.name}
             </h1>
 
@@ -140,14 +141,7 @@ export function StudentEventDetail({ slug }: { slug: string }) {
             )}
           </div>
 
-          <div className="flex shrink-0 flex-col items-stretch gap-3 rounded-2xl bg-[#f8fafc] p-4 sm:flex-row lg:flex-col">
-            <div className="rounded-xl bg-white px-5 py-3 text-center shadow-sm">
-              <strong className="block text-3xl font-extrabold text-[#154a9b]">
-                {eventData.points}
-              </strong>
-              <span className="text-xs font-semibold text-[#64748b]">{t.points}</span>
-            </div>
-
+          <div className="flex shrink-0 flex-col items-stretch lg:min-w-44">
             <div className="flex flex-col gap-2">
               {online ? (
                 state.canOpenGoogleForm && eventData.googleFormUrl ? (
@@ -155,13 +149,13 @@ export function StudentEventDetail({ slug }: { slug: string }) {
                     href={eventData.googleFormUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#154a9b] px-6 py-3 text-sm font-bold text-white shadow-[0_10px_24px_-16px_rgba(21,74,155,.8)] transition hover:bg-[#103f85] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#154a9b]"
+                    className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#154a9b] px-6 py-2 text-sm font-bold text-white shadow-[0_10px_24px_-16px_rgba(21,74,155,.8)] transition hover:bg-[#103f85] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#154a9b]"
                   >
                     <ExternalLink size={17} />
                     {t.openGoogleForm}
                   </a>
                 ) : (
-                  <Button disabled className="h-auto min-h-9 whitespace-normal py-2.5">
+                  <Button disabled className="h-auto whitespace-normal px-6 py-2 font-bold">
                     {now < startTime
                       ? t.googleFormNotOpen
                       : now >= endTime
@@ -171,7 +165,7 @@ export function StudentEventDetail({ slug }: { slug: string }) {
                 )
               ) : isRegistered ? (
                 <div className="flex flex-col gap-2">
-                  <div className="flex items-center justify-center gap-1.5 rounded-xl bg-[#ecfdf5] px-4 py-2.5 text-xs font-bold text-[#047857]">
+                  <div className="flex items-center justify-center gap-1.5 rounded-lg bg-[#ecfdf5] px-4 py-2 text-xs font-bold text-[#047857]">
                     <CheckCircle2 size={16} />
                     {t.registered}
                   </div>
@@ -179,7 +173,7 @@ export function StudentEventDetail({ slug }: { slug: string }) {
                     variant="danger"
                     disabled={!state.canCancel || state.busy}
                     onClick={state.openCancel}
-                    className="h-auto min-h-9 whitespace-normal py-2.5"
+                    className="h-auto whitespace-normal px-6 py-2 font-bold"
                   >
                     {t.cancelRegistration}
                   </Button>
@@ -189,7 +183,7 @@ export function StudentEventDetail({ slug }: { slug: string }) {
                   disabled={!state.canRegister || !isRegOpen || isFull || state.busy}
                   loading={state.pendingAction === "register"}
                   onClick={() => void state.register()}
-                  className="h-auto min-h-9 whitespace-normal py-2.5"
+                  className="h-auto whitespace-normal px-6 py-2 font-bold"
                 >
                   {isFull
                     ? t.full
@@ -204,70 +198,44 @@ export function StudentEventDetail({ slug }: { slug: string }) {
           </div>
         </div>
 
-        <dl className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          <div className="rounded-2xl border border-[#e1e8f0] bg-white p-4">
-            <CalendarClock size={18} className="text-[#154a9b]" />
-            <dt className="mt-3 text-xs font-semibold text-[#718096]">{t.starts}</dt>
-            <dd className="mt-1 font-bold text-[#263b58]">
-              {formatDate(eventData.timeStart, locale)}
-            </dd>
-          </div>
-          <div className="rounded-2xl border border-[#e1e8f0] bg-white p-4">
-            <CalendarDays size={18} className="text-[#154a9b]" />
-            <dt className="mt-3 text-xs font-semibold text-[#718096]">{t.ends}</dt>
-            <dd className="mt-1 font-bold text-[#263b58]">
-              {formatDate(eventData.timeEnd, locale)}
-            </dd>
-          </div>
+        <dl className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+          <StudentEventInfo icon={CalendarClock} label={t.starts}>
+            {formatDate(eventData.timeStart, locale)}
+          </StudentEventInfo>
+          <StudentEventInfo icon={CalendarDays} label={t.ends}>
+            {formatDate(eventData.timeEnd, locale)}
+          </StudentEventInfo>
           {!online ? (
-            <div className="rounded-2xl border border-[#e1e8f0] bg-white p-4">
-              <Users size={18} className="text-[#154a9b]" />
-              <dt className="mt-3 text-xs font-semibold text-[#718096]">{t.capacity}</dt>
-              <dd className="mt-1 font-bold text-[#263b58]">
-                {eventData.capacity === null
-                  ? t.unlimited
-                  : `${eventData.registeredCount}/${eventData.capacity} (${eventData.remainingSlots} ${t.remaining})`}
-              </dd>
-            </div>
+            <StudentEventInfo icon={Users} label={t.capacity}>
+              {eventData.capacity === null
+                ? t.unlimited
+                : `${eventData.registeredCount}/${eventData.capacity} (${eventData.remainingSlots} ${t.remaining})`}
+            </StudentEventInfo>
           ) : null}
-          <div className="rounded-2xl border border-[#e1e8f0] bg-white p-4">
-            <Building2 size={18} className="text-[#154a9b]" />
-            <dt className="mt-3 text-xs font-semibold text-[#718096]">{t.organizer}</dt>
-            <dd className="mt-1 font-bold text-[#263b58]">
-              {eventData.organizer ? organizerLabel(eventData.organizer) : t.institution}
-            </dd>
-          </div>
-          <div className="rounded-2xl border border-[#e1e8f0] bg-white p-4">
-            <ShieldCheck size={18} className="text-[#154a9b]" />
-            <dt className="mt-3 text-xs font-semibold text-[#718096]">{t.criterion}</dt>
-            <dd className="mt-1 font-bold text-[#263b58]">{eventData.criteria.title}</dd>
-          </div>
-          <div className="rounded-2xl border border-[#e1e8f0] bg-white p-4">
-            <CalendarDays size={18} className="text-[#154a9b]" />
-            <dt className="mt-3 text-xs font-semibold text-[#718096]">{t.semester}</dt>
-            <dd className="mt-1 font-bold text-[#263b58]">
-              {eventData.semester.type} · {eventData.semester.year}
-            </dd>
-          </div>
-        </dl>
-
-        {!online && eventData.registrationStart && eventData.registrationEnd ? (
-          <div className="mt-6 rounded-2xl border border-[#e1e8f0] bg-[#fbfcfd] p-4">
-            <p className="text-xs font-semibold text-[#718096]">{t.registrationTime}</p>
-            <p className="mt-2 text-sm font-semibold text-[#263b58]">
+          <StudentEventInfo icon={Building2} label={t.organizer}>
+            {eventData.organizer ? organizerLabel(eventData.organizer) : t.institution}
+          </StudentEventInfo>
+          <StudentEventInfo icon={ShieldCheck} label={t.criterion}>
+            {eventData.criteria.title}
+          </StudentEventInfo>
+          <StudentEventInfo icon={CalendarDays} label={t.semester}>
+            {eventData.semester.type} · {eventData.semester.year}
+          </StudentEventInfo>
+          {!online && eventData.registrationStart && eventData.registrationEnd ? (
+            <StudentEventInfo icon={CalendarClock} label={t.registrationTime}>
               {formatDate(eventData.registrationStart, locale)} –{" "}
               {formatDate(eventData.registrationEnd, locale)}
-            </p>
-          </div>
-        ) : null}
+            </StudentEventInfo>
+          ) : null}
+        </dl>
 
         {cleanedHtml.trim() || allImages.length > 0 ? (
-          <div className="mt-8 space-y-6 border-t border-[#e8edf3] pt-6">
-            <h2 className="text-lg font-bold text-[#102a50]">{t.eventDetails}</h2>
+          <div className="mt-5 space-y-4 border-t border-[#e8edf3] pt-4">
+            <h2 className="text-base font-bold text-[#102a50]">{t.eventDetails}</h2>
             {allImages.length > 0 ? <FacebookImageGallery images={allImages} /> : null}
             {cleanedHtml.trim() ? (
               <div
-                className="event-rich-content rounded-2xl border border-[#e1e8f0] bg-white p-6"
+                className="event-rich-content rounded-lg border border-[#e1e8f0] bg-white p-4"
                 dangerouslySetInnerHTML={{ __html: cleanedHtml }}
               />
             ) : null}
