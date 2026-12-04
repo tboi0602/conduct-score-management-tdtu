@@ -303,12 +303,6 @@ smart-conduct-score-management-system/
 └── docker-compose.yml       # Topology hệ thống đầy đủ
 ```
 
-## Tài liệu kỹ thuật
-
-- [Quy tắc chung của repository](AGENTS.md)
-- [Quy tắc phía server](server/AGENTS.md)
-- [Quy tắc phía client](client/AGENTS.md)
-
 ## Nguyên tắc dữ liệu và bảo mật
 
 - PostgreSQL là nguồn dữ liệu chuẩn; Redis không thay thế dữ liệu nghiệp vụ lâu dài.

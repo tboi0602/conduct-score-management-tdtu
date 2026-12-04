@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Design-rule checker for the client (see client/AGENTS.md and root AGENTS.md).
+ * Design-rule checker for the client.
  *
  * Usage:
  *   node scripts/check-design-rules.mjs                 # scan src/
@@ -37,7 +37,7 @@ const METADATA_FILES = new Set(["src/app/layout.tsx", "src/app/manifest.ts"]);
 const RULES = {
   "hardcoded-text": {
     severity: "error",
-    doc: "User-facing text must come from src/i18n (AGENTS.md).",
+    doc: "User-facing text must come from src/i18n.",
   },
   "locale-ternary": {
     severity: "error",
