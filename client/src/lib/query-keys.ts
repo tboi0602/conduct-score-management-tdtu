@@ -115,6 +115,7 @@ export const queryKeys = {
     students: (filters: StudentReportFilter) => ["reports", "students", filters] as const,
   },
   schedules: {
+    weeks: (semesterId: string) => ["student", "schedules", semesterId, "week"] as const,
     all: ["student", "schedules"] as const,
     mine: (semesterId: string) => ["student", "schedules", semesterId] as const,
     week: (semesterId: string, weekStart: string) =>

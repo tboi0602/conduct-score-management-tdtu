@@ -1,7 +1,10 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useLanguage } from "@/components/i18n/LanguageProvider";
+import { useApi } from "@/hooks/api/useApi";
+import { scheduleMessages } from "@/i18n/schedule-messages";
 import { queryKeys } from "@/lib/query-keys";
 import { semesterService } from "@/services/events";
 import { scheduleService } from "@/services/schedules";
@@ -44,6 +47,11 @@ const weekForSemester = (semester: SemesterDateRange) => {
 
 export function useStudentSchedule() {
   const client = useQueryClient();
+  const { locale } = useLanguage();
+  const t = scheduleMessages[locale];
+  const defaultAction = useApi();
+  const weekAction = useApi();
+  const saving = useRef(false);
   const [semesterId, setSemesterId] = useState("");
   const [weekStart, setWeekStart] = useState(mondayOf(new Date()));
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -92,31 +100,51 @@ export function useStudentSchedule() {
       new Map(week.data.exceptions.map((item) => [`${item.date}:${item.classSessionId}`, item])),
     );
   }, [week.data, weekDirty]);
-  const saveDefault = useMutation({
-    mutationFn: () =>
-      scheduleService.replace(
-        semesterId,
-        [...selected].map((key) => {
-          const [dayOfWeek, classSessionId] = key.split(":");
-          return { dayOfWeek: Number(dayOfWeek), classSessionId };
-        }),
-      ),
-    onSuccess: async () => {
-      setDefaultDirty(false);
-      setWeekDirty(false);
-      await client.invalidateQueries({ queryKey: queryKeys.schedules.all });
-      await client.invalidateQueries({ queryKey: queryKeys.studentEvents.all });
-    },
-  });
-  const saveWeek = useMutation({
-    mutationFn: () => scheduleService.replaceWeek(semesterId, weekStart, [...exceptions.values()]),
-    onSuccess: async () => {
-      setWeekDirty(false);
-      await client.invalidateQueries({ queryKey: queryKeys.schedules.week(semesterId, weekStart) });
-      await client.invalidateQueries({ queryKey: queryKeys.studentEvents.all });
-    },
-  });
+  async function saveDefault() {
+    if (saving.current || !semesterId || !defaultDirty) return;
+    saving.current = true;
+    await defaultAction.execute(
+      () =>
+        scheduleService.replace(
+          semesterId,
+          [...selected].map((key) => {
+            const [dayOfWeek, classSessionId] = key.split(":");
+            return { dayOfWeek: Number(dayOfWeek), classSessionId };
+          }),
+        ),
+      {
+        fallbackMessage: t.saveError,
+        onSuccess: async ({ data }) => {
+          client.setQueryData(queryKeys.schedules.mine(semesterId), data);
+          setDefaultDirty(false);
+          setWeekDirty(false);
+          await Promise.all([
+            client.invalidateQueries({ queryKey: queryKeys.schedules.weeks(semesterId) }),
+            client.invalidateQueries({ queryKey: queryKeys.studentEvents.all }),
+          ]);
+        },
+      },
+    );
+    saving.current = false;
+  }
+  async function saveWeek() {
+    if (saving.current || !semesterId || !weekDirty || defaultDirty) return;
+    saving.current = true;
+    await weekAction.execute(
+      () => scheduleService.replaceWeek(semesterId, weekStart, [...exceptions.values()]),
+      {
+        fallbackMessage: t.saveError,
+        onSuccess: async ({ data }) => {
+          client.setQueryData(queryKeys.schedules.week(semesterId, weekStart), data);
+          setWeekDirty(false);
+          await client.invalidateQueries({ queryKey: queryKeys.studentEvents.all });
+        },
+      },
+    );
+    saving.current = false;
+  }
   const changeSemester = (value: string) => {
+    if (saving.current) return;
     if (defaultDirty || weekDirty) {
       setPendingNavigation({ type: "semester", value });
       return;
@@ -128,6 +156,7 @@ export function useStudentSchedule() {
     if (semester) setWeekStart(weekForSemester(semester));
   };
   const changeWeek = (amount: number) => {
+    if (saving.current) return;
     if (weekDirty) {
       setPendingNavigation({ type: "week", value: amount });
       return;
@@ -149,7 +178,12 @@ export function useStudentSchedule() {
     weekDirty,
     saveDefault,
     saveWeek,
+    isSavingDefault: defaultAction.isLoading,
+    isSavingWeek: weekAction.isLoading,
+    saveDefaultError: defaultAction.error,
+    saveWeekError: weekAction.error,
     toggleDefault: (dayOfWeek: number, sessionId: string) => {
+      if (saving.current) return;
       setSelected((current) => {
         const next = new Set(current);
         const key = `${dayOfWeek}:${sessionId}`;
@@ -159,6 +193,7 @@ export function useStudentSchedule() {
       setDefaultDirty(true);
     },
     toggleException: (date: string, dayOfWeek: number, sessionId: string) => {
+      if (saving.current) return;
       const key = `${date}:${sessionId}`;
       setExceptions((current) => {
         const next = new Map(current);
