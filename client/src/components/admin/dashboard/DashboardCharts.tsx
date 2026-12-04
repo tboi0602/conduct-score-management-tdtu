@@ -1,151 +1,127 @@
 "use client";
 
 import {
+  Area,
+  AreaChart,
   Bar,
   BarChart,
   CartesianGrid,
-  Cell,
-  Legend,
-  Line,
-  LineChart,
-  Pie,
-  PieChart,
+  LabelList,
   ResponsiveContainer,
   Tooltip,
   XAxis,
   YAxis,
 } from "recharts";
+import { DashboardChartTooltip } from "@/components/admin/dashboard/DashboardChartTooltip";
+import { DashboardEmpty, DashboardPanel } from "@/components/admin/dashboard/DashboardPanel";
+import { DASHBOARD_COLORS } from "@/components/admin/dashboard/dashboardColors";
+import { useDashboardText } from "@/hooks/dashboard/useDashboardText";
 import type { DashboardSummary } from "@/types/attendance";
 
-const colors = ["#154a9b", "#2f7cc0", "#e6a23c", "#2f855a", "#b33b4b"];
-const card =
-  "rounded-[24px] border border-[#d9e3ee] bg-white p-5 shadow-[0_20px_48px_-42px_rgba(16,42,80,.55)] sm:p-6";
+const axisProps = {
+  stroke: "#8a9ab0",
+  fontSize: 11,
+  tickLine: false,
+  axisLine: false,
+} as const;
 
-type Labels = {
-  trend: string;
-  lifecycle: string;
-  attendance: string;
-  rankings: string;
-  comparison: string;
-  registrations: string;
-  attended: string;
-  upcoming: string;
-  ongoing: string;
-  completed: string;
-};
-
-export function DashboardCharts({ data, labels }: { data: DashboardSummary; labels: Labels }) {
-  const lifecycle = [
-    { name: labels.upcoming, value: data.totals.events.upcoming },
-    { name: labels.ongoing, value: data.totals.events.ongoing },
-    { name: labels.completed, value: data.totals.events.completed },
-  ];
-  const attendance = [
-    { name: labels.attended, value: data.attendance.attended },
-    { name: "Late", value: data.attendance.late },
-    { name: "Absent", value: data.attendance.absent },
-  ];
+function LegendDot({ color, label }: { color: string; label: string }) {
   return (
-    <div className="mt-5 grid gap-5 xl:grid-cols-2">
-      <article className={`${card} xl:col-span-2`}>
-        <h2 className="font-bold text-[#102a50]">{labels.trend}</h2>
-        <div className="mt-5 h-72" aria-label={labels.trend}>
+    <span className="inline-flex items-center gap-1.5 text-xs text-[#52647d]">
+      <span className="h-2 w-2 rounded-full" style={{ backgroundColor: color }} />
+      {label}
+    </span>
+  );
+}
+
+export function DashboardTrendChart({ trend }: { trend: DashboardSummary["trend"] }) {
+  const { t } = useDashboardText();
+  const hasData = trend.some((item) => item.registrations > 0 || item.attendance > 0);
+  return (
+    <DashboardPanel
+      title={t.trendTitle}
+      description={t.trendHint}
+      className="xl:col-span-2"
+      action={
+        <div className="hidden shrink-0 items-center gap-4 sm:flex">
+          <LegendDot color={DASHBOARD_COLORS.brand} label={t.registrationsShort} />
+          <LegendDot color={DASHBOARD_COLORS.success} label={t.attendedShort} />
+        </div>
+      }
+    >
+      {hasData ? (
+        <div className="h-64" aria-label={t.trendTitle}>
           <ResponsiveContainer width="100%" height="100%">
-            <LineChart data={data.trend}>
-              <CartesianGrid stroke="#e8edf4" vertical={false} />
-              <XAxis dataKey="label" stroke="#718096" fontSize={12} />
-              <YAxis stroke="#718096" fontSize={12} allowDecimals={false} />
-              <Tooltip />
-              <Legend />
-              <Line
+            <AreaChart data={trend} margin={{ top: 8, right: 8, bottom: 0, left: -16 }}>
+              <CartesianGrid stroke="#eef2f7" vertical={false} />
+              <XAxis dataKey="label" {...axisProps} dy={6} />
+              <YAxis {...axisProps} allowDecimals={false} />
+              <Tooltip
+                content={<DashboardChartTooltip />}
+                cursor={{ stroke: "#c3d4e9", strokeDasharray: "4 4" }}
+              />
+              <Area
                 type="monotone"
                 dataKey="registrations"
-                name={labels.registrations}
-                stroke="#154a9b"
-                strokeWidth={3}
-                dot={false}
+                name={t.registrationsShort}
+                stroke={DASHBOARD_COLORS.brand}
+                strokeWidth={2.5}
+                fill={DASHBOARD_COLORS.brand}
+                fillOpacity={0.08}
+                activeDot={{ r: 4 }}
               />
-              <Line
+              <Area
                 type="monotone"
                 dataKey="attendance"
-                name={labels.attended}
-                stroke="#2f855a"
-                strokeWidth={3}
-                dot={false}
+                name={t.attendedShort}
+                stroke={DASHBOARD_COLORS.success}
+                strokeWidth={2.5}
+                fill={DASHBOARD_COLORS.success}
+                fillOpacity={0.06}
+                activeDot={{ r: 4 }}
               />
-            </LineChart>
+            </AreaChart>
           </ResponsiveContainer>
         </div>
-      </article>
-      <article className={card}>
-        <h2 className="font-bold text-[#102a50]">{labels.lifecycle}</h2>
-        <div className="mt-4 h-64">
+      ) : (
+        <div className="h-64">
+          <DashboardEmpty message={t.noChartData} />
+        </div>
+      )}
+    </DashboardPanel>
+  );
+}
+
+export function DashboardRankingChart({ rankings }: { rankings: DashboardSummary["rankings"] }) {
+  const { t } = useDashboardText();
+  const hasData = rankings.some((item) => item.value > 0);
+  return (
+    <DashboardPanel title={t.classificationTitle}>
+      {hasData ? (
+        <div className="h-full min-h-60" aria-label={t.classificationTitle}>
           <ResponsiveContainer width="100%" height="100%">
-            <PieChart>
-              <Pie
-                data={lifecycle}
+            <BarChart data={rankings} margin={{ top: 18, right: 8, bottom: 0, left: -16 }}>
+              <CartesianGrid stroke="#eef2f7" vertical={false} />
+              <XAxis dataKey="name" {...axisProps} interval={0} dy={6} />
+              <YAxis {...axisProps} allowDecimals={false} />
+              <Tooltip content={<DashboardChartTooltip />} cursor={{ fill: "#f3f7fc" }} />
+              <Bar
                 dataKey="value"
-                nameKey="name"
-                innerRadius={58}
-                outerRadius={88}
-                paddingAngle={3}
+                name={t.studentsLower}
+                fill={DASHBOARD_COLORS.brand}
+                radius={[6, 6, 0, 0]}
+                maxBarSize={40}
               >
-                {lifecycle.map((item, index) => (
-                  <Cell key={item.name} fill={colors[index]} />
-                ))}
-              </Pie>
-              <Tooltip />
-              <Legend />
-            </PieChart>
-          </ResponsiveContainer>
-        </div>
-      </article>
-      <article className={card}>
-        <h2 className="font-bold text-[#102a50]">{labels.attendance}</h2>
-        <div className="mt-4 h-64">
-          <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={attendance}>
-              <CartesianGrid stroke="#e8edf4" vertical={false} />
-              <XAxis dataKey="name" fontSize={12} />
-              <YAxis allowDecimals={false} fontSize={12} />
-              <Tooltip />
-              <Bar dataKey="value" radius={[8, 8, 0, 0]}>
-                {attendance.map((item, index) => (
-                  <Cell key={item.name} fill={colors[index]} />
-                ))}
+                <LabelList dataKey="value" position="top" fill="#40546f" fontSize={11} />
               </Bar>
             </BarChart>
           </ResponsiveContainer>
         </div>
-      </article>
-      <article className={card}>
-        <h2 className="font-bold text-[#102a50]">{labels.rankings}</h2>
-        <div className="mt-4 h-64">
-          <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={data.rankings}>
-              <CartesianGrid stroke="#e8edf4" vertical={false} />
-              <XAxis dataKey="name" fontSize={11} />
-              <YAxis allowDecimals={false} fontSize={12} />
-              <Tooltip />
-              <Bar dataKey="value" fill="#154a9b" radius={[8, 8, 0, 0]} />
-            </BarChart>
-          </ResponsiveContainer>
+      ) : (
+        <div className="h-60">
+          <DashboardEmpty message={t.noChartData} />
         </div>
-      </article>
-      <article className={card}>
-        <h2 className="font-bold text-[#102a50]">{labels.comparison}</h2>
-        <div className="mt-4 h-64">
-          <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={data.comparison.slice(0, 10)} layout="vertical">
-              <CartesianGrid stroke="#e8edf4" horizontal={false} />
-              <XAxis type="number" domain={[0, 100]} fontSize={12} />
-              <YAxis type="category" dataKey="name" width={150} fontSize={11} />
-              <Tooltip />
-              <Bar dataKey="averageScore" fill="#2f7cc0" radius={[0, 8, 8, 0]} />
-            </BarChart>
-          </ResponsiveContainer>
-        </div>
-      </article>
-    </div>
+      )}
+    </DashboardPanel>
   );
 }

@@ -1,10 +1,11 @@
 import type { Request, Response } from "express";
-import { CheckInMode, EventDeliveryMode, EventType } from "@prisma/client";
+import { CheckInMode, EventDeliveryMode } from "@prisma/client";
 import type { AuthContext } from "@middleware/auth.middleware";
 import { getEventAccess } from "@services/events/event-access.service";
 import { sanitizeEventDescription } from "@utils/eventDescription";
 import * as events from "@services/events/event.service";
 import { ApiError } from "@utils/ApiError";
+import { t } from "../../i18n";
 import { parsePagination } from "@utils/pagination";
 import {
   dateInput,
@@ -32,7 +33,7 @@ function parseInput(req: Request): events.EventInput {
     if (body.onlinePassingScore === undefined || body.onlinePassingScore === null) {
       throw new ApiError(
         400,
-        "onlinePassingScore is required for online events",
+        t("events.onlinePassingScoreRequired"),
         "ONLINE_PASSING_SCORE_REQUIRED",
       );
     }
@@ -41,7 +42,7 @@ function parseInput(req: Request): events.EventInput {
     } catch {
       throw new ApiError(
         400,
-        "onlinePassingScore must be a finite non-negative number",
+        t("events.invalidOnlinePassingScore"),
         "INVALID_ONLINE_PASSING_SCORE",
       );
     }
@@ -51,7 +52,7 @@ function parseInput(req: Request): events.EventInput {
       ? null
       : integerInput(body.capacity, "capacity");
   if (capacity !== null && capacity < 1)
-    throw new ApiError(400, "capacity must be a positive integer or null");
+    throw new ApiError(400, t("events.capacityPositiveOrNull"));
   const images = Array.isArray(body.images)
     ? (body.images as unknown[]).filter(
         (url): url is string => typeof url === "string" && url.trim().length > 0,
@@ -98,9 +99,6 @@ export async function listEvents(req: Request, res: Response): Promise<void> {
     semesterId: optionalQuery(req.query.semesterId, (value) => uuidInput(value, "semesterId")),
     organizerId: optionalQuery(req.query.organizerId, (value) => uuidInput(value, "organizerId")),
     facultyId: optionalQuery(req.query.facultyId, (value) => uuidInput(value, "facultyId")),
-    type: optionalQuery(req.query.type, (value) =>
-      enumInput(value, Object.values(EventType), "type"),
-    ),
     deliveryMode: optionalQuery(req.query.deliveryMode, (value) =>
       enumInput(value, Object.values(EventDeliveryMode), "deliveryMode"),
     ),
@@ -114,7 +112,7 @@ export async function listEvents(req: Request, res: Response): Promise<void> {
     startsTo: optionalQuery(req.query.startsTo, (value) => dateInput(value, "startsTo")),
   };
   if (filters.startsFrom && filters.startsTo && filters.startsFrom > filters.startsTo) {
-    throw new ApiError(400, "startsFrom must not be after startsTo");
+    throw new ApiError(400, t("events.startsFromAfterStartsTo"));
   }
   const result = await events.listEvents(
     parsePagination(req.query, { maxOffset: 10000 }),
@@ -140,7 +138,7 @@ export async function updateEvent(req: Request, res: Response): Promise<void> {
     body.confirmOnlineConversion !== undefined &&
     typeof body.confirmOnlineConversion !== "boolean"
   ) {
-    throw new ApiError(400, "confirmOnlineConversion must be a boolean");
+    throw new ApiError(400, t("events.confirmOnlineConversionBoolean"));
   }
   const access = await getEventAccess((res.locals.auth as AuthContext).sub);
   res.json({

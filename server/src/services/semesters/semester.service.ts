@@ -1,12 +1,12 @@
 import { Prisma, type SemesterType } from "@prisma/client";
 import { prisma } from "@config/prisma";
 import { ApiError } from "@utils/ApiError";
+import { t } from "../../i18n";
 import { runBulkAction } from "@utils/bulkAction";
 import { mapCrudError } from "@utils/crudError";
 import { createPaginationMeta, type PaginationParams } from "@utils/pagination";
 
 export type SemesterInput = { year: number; type: SemesterType; startDate: Date; endDate: Date };
-export type SemesterFilters = { year?: number; type?: SemesterType };
 
 const select = {
   id: true,
@@ -21,12 +21,10 @@ const select = {
   },
 } satisfies Prisma.SemesterSelect;
 
-export async function listSemesters(params: PaginationParams, filters: SemesterFilters) {
-  const where: Prisma.SemesterWhereInput = { year: filters.year, type: filters.type };
+export async function listSemesters(params: PaginationParams) {
   const [total, items] = await prisma.$transaction([
-    prisma.semester.count({ where }),
+    prisma.semester.count(),
     prisma.semester.findMany({
-      where,
       select,
       orderBy: [{ year: "desc" }, { type: "asc" }, { id: "asc" }],
       skip: params.skip,
@@ -38,17 +36,17 @@ export async function listSemesters(params: PaginationParams, filters: SemesterF
 
 export async function createSemester(input: SemesterInput) {
   if (!Number.isFinite(input.startDate.getTime()) || !Number.isFinite(input.endDate.getTime()))
-    throw new ApiError(400, "Semester dates are invalid");
+    throw new ApiError(400, t("semester.invalidDates"));
   if (input.endDate < input.startDate)
-    throw new ApiError(400, "endDate must not be before startDate");
+    throw new ApiError(400, t("semester.endDateBeforeStartDate"));
   return prisma.semester.create({ data: input, select }).catch(mapCrudError);
 }
 
 export async function updateSemester(id: string, input: SemesterInput) {
   if (!Number.isFinite(input.startDate.getTime()) || !Number.isFinite(input.endDate.getTime()))
-    throw new ApiError(400, "Semester dates are invalid");
+    throw new ApiError(400, t("semester.invalidDates"));
   if (input.endDate < input.startDate)
-    throw new ApiError(400, "endDate must not be before startDate");
+    throw new ApiError(400, t("semester.endDateBeforeStartDate"));
   return prisma.semester.update({ where: { id }, data: input, select }).catch(mapCrudError);
 }
 
@@ -69,14 +67,14 @@ export async function deleteSemester(id: string): Promise<void> {
           },
         },
       });
-      if (!semester) throw new ApiError(404, "Semester not found");
+      if (!semester) throw new ApiError(404, t("semester.notFound"));
       if (
         semester._count.events ||
         semester._count.conductScores ||
         semester._count.schedules ||
         semester._count.scheduleExceptions
       ) {
-        throw new ApiError(409, "Semester is in use and cannot be deleted");
+        throw new ApiError(409, t("semester.inUseCannotDelete"));
       }
       await tx.semester.delete({ where: { id }, select: { id: true } });
     })

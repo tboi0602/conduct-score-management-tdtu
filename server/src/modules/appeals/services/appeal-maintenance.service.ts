@@ -1,4 +1,5 @@
 ﻿import { prisma } from "@config/prisma";
+import { t } from "../../../i18n";
 import { syncEventConductScore } from "@modules/conduct-score";
 import { deleteEvidence } from "./evidence.service";
 
@@ -33,7 +34,7 @@ export async function reconcileApprovedAppealScores(): Promise<number> {
   for (const appeal of approved) {
     await syncEventConductScore(appeal.studentId, appeal.eventId, {
       allowFinalized: true,
-      reason: `Attendance restored after approved appeal ${appeal.id}`,
+      reason: t("appeals.attendanceRestoredReason", { appealId: appeal.id }),
     });
   }
 

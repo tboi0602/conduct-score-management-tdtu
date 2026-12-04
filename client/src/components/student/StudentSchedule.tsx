@@ -3,6 +3,11 @@
 import { CalendarDays, ChevronLeft, ChevronRight, Save } from "lucide-react";
 import { useState } from "react";
 import { useLanguage } from "@/components/i18n/LanguageProvider";
+import { Button } from "@/components/ui/Button";
+import { IconButton } from "@/components/ui/IconButton";
+import { extractServerErrorMessage } from "@/hooks/api/useApi";
+import { useAdminAccess } from "@/hooks/auth/useAdminAccess";
+import type { ClassSession } from "@/types/schedule";
 import { CustomSelect } from "@/components/ui/CustomSelect";
 import { PageLoadingSkeleton } from "@/components/ui/PageLoadingSkeleton";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
@@ -15,6 +20,10 @@ export function StudentSchedule() {
   const { locale } = useLanguage();
   const t = scheduleMessages[locale];
   const state = useStudentSchedule();
+  const access = useAdminAccess();
+  const canEdit = access.can("schedule.update-own");
+  const saving = state.isSavingDefault || state.isSavingWeek;
+  const loadError = state.semesters.error ?? state.schedule.error;
   const [editorMode, setEditorMode] = useState<"default" | "week">("default");
   const data = state.schedule.data;
   const semester = data?.semester;
@@ -26,7 +35,7 @@ export function StudentSchedule() {
       <header className="flex flex-col gap-4 border-b border-[#e2e8f0] pb-6 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-[.16em] text-[#154a9b]">
-            <CalendarDays size={17} /> TDTU Student
+            <CalendarDays size={17} /> {t.brand}
           </div>
           <h1 className="mt-3 text-3xl font-bold text-[#102a50]">{t.title}</h1>
           <p className="mt-2 text-sm text-[#60728a]">{t.subtitle}</p>
@@ -36,6 +45,8 @@ export function StudentSchedule() {
           value={state.semesterId}
           onChange={state.changeSemester}
           placeholder={t.semester}
+          ariaLabel={t.semester}
+          disabled={saving}
           options={(state.semesters.data?.data ?? []).map((item) => ({
             value: item.id,
             label: `${item.type} · ${item.year}`,
@@ -43,8 +54,22 @@ export function StudentSchedule() {
         />
       </header>
 
-      {state.schedule.error ? (
-        <p className="mt-6 rounded-xl bg-red-50 p-4 text-red-700">{t.loadError}</p>
+      {loadError ? (
+        <div role="alert" className="mt-6 space-y-3 rounded-xl bg-red-50 p-4 text-red-700">
+          <p>{extractServerErrorMessage(loadError, t.loadError)}</p>
+          <Button
+            variant="secondary"
+            onClick={() =>
+              void (state.semesters.error ? state.semesters.refetch() : state.schedule.refetch())
+            }
+          >
+            {t.retry}
+          </Button>
+        </div>
+      ) : !state.semesters.data?.data.length ? (
+        <p role="status" className="mt-6 rounded-xl border bg-white p-4 text-sm text-[#66758a]">
+          {t.noSemesters}
+        </p>
       ) : null}
       {data ? (
         <ScheduleCard title={t.editorTitle} hint={t.editorHint}>
@@ -52,14 +77,16 @@ export function StudentSchedule() {
             {(["default", "week"] as const).map((mode) => {
               const active = editorMode === mode;
               return (
-                <button
+                <Button
                   key={mode}
-                  type="button"
+                  variant={active ? "primary" : "ghost"}
+                  aria-pressed={active}
+                  disabled={saving}
                   onClick={() => setEditorMode(mode)}
-                  className={`min-h-10 rounded-lg px-3 text-sm font-bold transition ${active ? "bg-[#154a9b] text-white shadow-sm" : "text-[#52647d] hover:bg-white"}`}
+                  className="h-auto min-h-10 whitespace-normal py-2"
                 >
                   {mode === "default" ? t.defaultTitle : t.exceptionsTitle}
-                </button>
+                </Button>
               );
             })}
           </div>
@@ -70,43 +97,52 @@ export function StudentSchedule() {
 
           {editorMode === "week" ? (
             <div className="mb-4 flex items-center justify-between gap-3">
-              <button
-                type="button"
+              <IconButton
+                label={t.previousWeek}
+                disabled={saving}
                 onClick={() => state.changeWeek(-1)}
-                className="rounded-lg border p-2"
-                aria-label={t.previousWeek}
               >
-                <ChevronLeft />
-              </button>
-              <strong className="text-sm text-[#263b58]">
+                <ChevronLeft size={18} />
+              </IconButton>
+              <strong className="min-w-0 text-center text-sm text-[#263b58]">
                 {state.weekStart} – {state.days[6]}
               </strong>
-              <button
-                type="button"
-                onClick={() => state.changeWeek(1)}
-                className="rounded-lg border p-2"
-                aria-label={t.nextWeek}
-              >
-                <ChevronRight />
-              </button>
+              <IconButton label={t.nextWeek} disabled={saving} onClick={() => state.changeWeek(1)}>
+                <ChevronRight size={18} />
+              </IconButton>
             </div>
           ) : null}
 
           {editorMode === "week" && state.week.isPending ? <PageLoadingSkeleton /> : null}
+          {editorMode === "week" && state.week.error ? (
+            <div
+              role="alert"
+              className="mb-4 space-y-3 rounded-xl bg-red-50 p-4 text-sm text-red-700"
+            >
+              <p>{extractServerErrorMessage(state.week.error, t.loadError)}</p>
+              <Button variant="secondary" onClick={() => void state.week.refetch()}>
+                {t.retry}
+              </Button>
+            </div>
+          ) : null}
           {editorMode === "default" ? (
             <ScheduleGrid
               sessions={data.sessions}
               days={t.days.map((label, index) => ({ label, dayOfWeek: index + 2 }))}
-              cell={(day, sessionId) => {
-                const active = state.selected.has(`${day.dayOfWeek}:${sessionId}`);
+              cell={(day, session) => {
+                const active = state.selected.has(`${day.dayOfWeek}:${session.id}`);
                 return (
-                  <button
-                    type="button"
-                    onClick={() => state.toggleDefault(day.dayOfWeek, sessionId)}
-                    className={`min-h-14 w-full rounded-lg border px-2 text-xs font-bold transition ${active ? "border-[#154a9b] bg-[#eaf2fc] text-[#154a9b]" : "border-[#e1e8f0] bg-white text-[#718096] hover:border-[#a9bdd4]"}`}
+                  <Button
+                    size="sm"
+                    variant={active ? "primary" : "secondary"}
+                    aria-pressed={active}
+                    aria-label={`${day.label}, ${session.name}: ${active ? t.hasClass : t.empty}`}
+                    disabled={!canEdit || saving}
+                    onClick={() => state.toggleDefault(day.dayOfWeek, session.id)}
+                    className="h-auto min-h-14 w-full whitespace-normal py-2"
                   >
                     {active ? t.hasClass : t.empty}
-                  </button>
+                  </Button>
                 );
               }}
             />
@@ -118,11 +154,13 @@ export function StudentSchedule() {
                 dayOfWeek: index + 2,
                 date,
               }))}
-              cell={(day, sessionId) => {
-                const key = `${day.date}:${sessionId}`;
+              cell={(day, session) => {
+                const key = `${day.date}:${session.id}`;
                 const exception = state.exceptions.get(key);
-                const hasDefault = state.selected.has(`${day.dayOfWeek}:${sessionId}`);
+                const hasDefault = state.selected.has(`${day.dayOfWeek}:${session.id}`);
                 const disabled =
+                  !canEdit ||
+                  saving ||
                   state.defaultDirty ||
                   !day.date ||
                   day.date < (state.week.data?.today ?? "") ||
@@ -136,23 +174,26 @@ export function StudentSchedule() {
                       : hasDefault
                         ? t.hasClass
                         : t.empty;
-                const tone =
+                const variant =
                   exception?.status === "HAS_CLASS"
-                    ? "border-amber-500 bg-amber-50 text-amber-800"
+                    ? "warning"
                     : exception?.status === "NO_CLASS"
-                      ? "border-emerald-500 bg-emerald-50 text-emerald-800"
+                      ? "success"
                       : hasDefault
-                        ? "border-[#154a9b] bg-[#eaf2fc] text-[#154a9b]"
-                        : "border-[#e1e8f0] bg-white text-[#718096]";
+                        ? "primary"
+                        : "secondary";
                 return (
-                  <button
-                    type="button"
+                  <Button
+                    size="sm"
+                    variant={variant}
+                    aria-pressed={Boolean(exception)}
+                    aria-label={`${day.label}, ${session.name}: ${label}`}
                     disabled={disabled}
-                    onClick={() => state.toggleException(day.date!, day.dayOfWeek, sessionId)}
-                    className={`min-h-14 w-full rounded-lg border px-2 text-xs font-bold transition disabled:cursor-not-allowed disabled:opacity-45 ${tone}`}
+                    onClick={() => state.toggleException(day.date!, day.dayOfWeek, session.id)}
+                    className="h-auto min-h-14 w-full whitespace-normal py-2"
                   >
                     {label}
-                  </button>
+                  </Button>
                 );
               }}
             />
@@ -160,9 +201,10 @@ export function StudentSchedule() {
 
           {editorMode === "default" ? (
             <ActionButton
-              label={state.saveDefault.isPending ? t.saving : t.saveDefault}
-              disabled={!state.defaultDirty || state.saveDefault.isPending}
-              onClick={() => state.saveDefault.mutate()}
+              label={state.isSavingDefault ? t.saving : t.saveDefault}
+              disabled={!canEdit || !state.defaultDirty || saving}
+              loading={state.isSavingDefault}
+              onClick={() => void state.saveDefault()}
             />
           ) : (
             <>
@@ -170,17 +212,22 @@ export function StudentSchedule() {
                 <p className="mt-3 text-sm text-amber-700">{t.updateDefaultFirst}</p>
               ) : null}
               <ActionButton
-                label={state.saveWeek.isPending ? t.saving : t.saveWeek}
-                disabled={!state.weekDirty || state.defaultDirty || state.saveWeek.isPending}
-                onClick={() => state.saveWeek.mutate()}
+                label={state.isSavingWeek ? t.saving : t.saveWeek}
+                disabled={!canEdit || !state.weekDirty || state.defaultDirty || saving}
+                loading={state.isSavingWeek}
+                onClick={() => void state.saveWeek()}
               />
-              {state.saveWeek.error ? (
-                <p className="mt-3 text-sm text-red-700">{t.saveError}</p>
+              {state.saveWeekError ? (
+                <p role="alert" className="mt-3 text-sm text-red-700">
+                  {state.saveWeekError}
+                </p>
               ) : null}
             </>
           )}
-          {editorMode === "default" && state.saveDefault.error ? (
-            <p className="mt-3 text-sm text-red-700">{t.saveError}</p>
+          {editorMode === "default" && state.saveDefaultError ? (
+            <p role="alert" className="mt-3 text-sm text-red-700">
+              {state.saveDefaultError}
+            </p>
           ) : null}
         </ScheduleCard>
       ) : null}
@@ -220,21 +267,30 @@ function ScheduleGrid({
   days,
   cell,
 }: {
-  sessions: Array<{ id: string; name: string; startTime: string; endTime: string }>;
+  sessions: ClassSession[];
   days: Array<{ label: string; dayOfWeek: number; date?: string }>;
   cell: (
     day: { label: string; dayOfWeek: number; date?: string },
-    sessionId: string,
+    session: ClassSession,
   ) => React.ReactNode;
 }) {
+  const { locale } = useLanguage();
+  const t = scheduleMessages[locale];
   return (
     <div className="overflow-x-auto">
+      {/* design-ignore-next-line raw-table -- Weekly timetable grid with day/session headers, not a record list. */}
       <table className="w-full min-w-[900px] border-separate border-spacing-2">
         <thead>
           <tr>
-            <th className="w-32 text-left text-xs text-[#66758a]">{sessions.length} ca</th>
+            <th scope="col" className="w-32 text-left text-xs text-[#66758a]">
+              {t.sessionCount.replace("{count}", String(sessions.length))}
+            </th>
             {days.map((day) => (
-              <th key={day.label} className="text-center text-xs font-bold text-[#40546f]">
+              <th
+                key={day.label}
+                scope="col"
+                className="text-center text-xs font-bold text-[#40546f]"
+              >
                 {day.label}
               </th>
             ))}
@@ -243,14 +299,14 @@ function ScheduleGrid({
         <tbody>
           {sessions.map((session) => (
             <tr key={session.id}>
-              <th className="text-left">
+              <th scope="row" className="text-left">
                 <span className="block text-sm font-bold text-[#102a50]">{session.name}</span>
                 <span className="text-xs font-normal text-[#718096]">
                   {time(session.startTime)}–{time(session.endTime)}
                 </span>
               </th>
               {days.map((day) => (
-                <td key={day.label}>{cell(day, session.id)}</td>
+                <td key={day.label}>{cell(day, session)}</td>
               ))}
             </tr>
           ))}
@@ -263,21 +319,23 @@ function ScheduleGrid({
 function ActionButton({
   label,
   disabled,
+  loading,
   onClick,
 }: {
   label: string;
   disabled: boolean;
+  loading: boolean;
   onClick: () => void;
 }) {
   return (
-    <button
-      type="button"
+    <Button
       disabled={disabled}
+      loading={loading}
       onClick={onClick}
-      className="mt-5 inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#154a9b] px-5 text-sm font-bold text-white transition hover:bg-[#103f85] disabled:cursor-not-allowed disabled:opacity-50"
+      className="mt-5 h-auto min-h-11 w-full whitespace-normal py-2.5 sm:w-auto"
     >
-      <Save size={17} />
+      {!loading ? <Save size={17} /> : null}
       {label}
-    </button>
+    </Button>
   );
 }

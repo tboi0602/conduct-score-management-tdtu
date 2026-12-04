@@ -1,4 +1,5 @@
 import { authHttp } from "@/services/http";
+import { syncLocaleFromUser } from "@/lib/auth-storage";
 import type {
   AdminUser,
   CurrentUserProfile,
@@ -25,36 +26,13 @@ export const adminService = {
     });
     return authHttp<PaginatedResponse<AdminUser>>(`/api/v1/users?${query}`);
   },
-  listRoleAssignmentUsers: (page: number, search?: string, roleId?: string) => {
-    const query = new URLSearchParams({ page: String(page), limit: "20" });
-    if (search && search.length >= 3) query.set("search", search);
-    if (roleId) query.set("roleId", roleId);
-    return authHttp<{
-      ok: true;
-      data: {
-        items: AdminUser[];
-        roles: Array<{ id: string; name: string }>;
-        filterRoles: Array<{ id: string; name: string }>;
-        faculties: Array<{ id: string; name: string }>;
-        pagination: PaginatedResponse<AdminUser>["pagination"];
-      };
-    }>(`/api/v1/users/role-assignment?${query}`);
-  },
-  updateRoleAssignment: (
-    id: string,
-    payload: { roleIds: string[]; primaryFacultyId?: string | null },
-  ) =>
-    authHttp<{ ok: true; data: AdminUser }>(`/api/v1/users/${id}/role-assignment`, {
-      method: "PATCH",
-      headers: jsonHeaders,
-      body: JSON.stringify(payload),
-    }),
   createUser: (payload: UserPayload) =>
     authHttp<{ ok: true; data: AdminUser }>("/api/v1/users", {
       method: "POST",
       headers: jsonHeaders,
       body: JSON.stringify(payload),
     }),
+  getUser: (id: string) => authHttp<{ ok: true; data: AdminUser }>(`/api/v1/users/${id}`),
   updateUser: (id: string, payload: UserPayload) =>
     authHttp<{ ok: true; data: AdminUser }>(`/api/v1/users/${id}`, {
       method: "PUT",
@@ -81,17 +59,19 @@ export const adminService = {
     });
     return authHttp<PaginatedResponse<AdminUser>>(`/api/v1/faculty-users?${query}`);
   },
+  listAssignableRoles: () =>
+    authHttp<{ ok: true; data: Role[] }>("/api/v1/faculty-users/assignable-roles"),
   createFacultyUser: (payload: UserPayload) =>
     authHttp<{ ok: true; data: AdminUser }>("/api/v1/faculty-users", {
       method: "POST",
       headers: jsonHeaders,
-      body: JSON.stringify({ ...payload, roleName: payload.roleIds[0] }),
+      body: JSON.stringify(payload),
     }),
   updateFacultyUser: (id: string, payload: UserPayload) =>
     authHttp<{ ok: true; data: AdminUser }>(`/api/v1/faculty-users/${id}`, {
       method: "PUT",
       headers: jsonHeaders,
-      body: JSON.stringify({ ...payload, roleName: payload.roleIds[0] }),
+      body: JSON.stringify(payload),
     }),
   deleteFacultyUser: (user: AdminUser) =>
     user.student
@@ -114,8 +94,12 @@ export const adminService = {
       body: JSON.stringify({ ids, status }),
     }),
 
-  listPermissions: (page: number, limit = 20) =>
-    authHttp<PaginatedResponse<Permission>>(`/api/v1/rbac/permissions?page=${page}&limit=${limit}`),
+  listPermissions: (page: number, limit = 50, search = "") => {
+    const query = search.trim() ? `&search=${encodeURIComponent(search.trim())}` : "";
+    return authHttp<PaginatedResponse<Permission>>(
+      `/api/v1/rbac/permissions?page=${page}&limit=${limit}${query}`,
+    );
+  },
   createPermission: (payload: { permission: string; description?: string | null }) =>
     authHttp<{ data: Permission }>("/api/v1/rbac/permissions", {
       method: "POST",
@@ -131,8 +115,12 @@ export const adminService = {
   deletePermission: (id: string) =>
     authHttp<void>(`/api/v1/rbac/permissions/${id}`, { method: "DELETE" }),
 
-  listRoles: (page: number, limit = 20) =>
-    authHttp<PaginatedResponse<Role>>(`/api/v1/rbac/roles?page=${page}&limit=${limit}`),
+  listRoles: (page: number, limit = 50, search = "") => {
+    const query = search.trim() ? `&search=${encodeURIComponent(search.trim())}` : "";
+    return authHttp<PaginatedResponse<Role>>(
+      `/api/v1/rbac/roles?page=${page}&limit=${limit}${query}`,
+    );
+  },
   createRole: (payload: { name: string; permissionIds: string[] }) =>
     authHttp<{ data: Role }>("/api/v1/rbac/roles", {
       method: "POST",
@@ -180,7 +168,14 @@ export const adminService = {
     ),
   deleteAcademic: (kind: AcademicKind, id: string) =>
     authHttp<void>(`/api/v1/academic/${kind}/${id}`, { method: "DELETE" }),
-  getCurrentUser: () => authHttp<{ ok: true; data: CurrentUserProfile }>("/api/v1/auth/me"),
+  getCurrentUser: async () => {
+    const response = await authHttp<{
+      ok: true;
+      data: CurrentUserProfile & { language?: "vi" | "en" };
+    }>("/api/v1/auth/me");
+    syncLocaleFromUser(response.data.language);
+    return response;
+  },
   updateCurrentStudent: (payload: StudentProfilePayload) =>
     authHttp<{ ok: true; data: CurrentUserProfile }>("/api/v1/auth/me", {
       method: "PUT",

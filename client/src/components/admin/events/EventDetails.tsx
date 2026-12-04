@@ -1,8 +1,11 @@
 "use client";
 
-import { Modal } from "@/components/ui/Modal";
-import { CalendarClock, ExternalLink, MapPin, ShieldCheck, Users } from "lucide-react";
+import { CalendarClock, ExternalLink, MapPin, ScanLine, ShieldCheck, Users } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { Button } from "@/components/ui/Button";
 import { FacebookImageGallery, extractImagesFromHtml } from "@/components/ui/FacebookImageGallery";
+import { OpsDetailDrawer } from "@/components/ui/OpsDetailDrawer";
+import { useAdminAccess } from "@/hooks/auth/useAdminAccess";
 import { useAdminTranslations } from "@/hooks/layout/useAdminTranslations";
 import { formatDate, organizerLabel, semesterLabel } from "@/lib/event-form";
 import type { ManagedEvent } from "@/types/events";
@@ -10,11 +13,15 @@ import type { ManagedEvent } from "@/types/events";
 export function EventDetails({
   event,
   onClose,
+  onOpenRegistrations,
 }: {
   event: ManagedEvent | null;
   onClose: () => void;
+  onOpenRegistrations: () => void;
 }) {
   const { t, locale } = useAdminTranslations();
+  const { can } = useAdminAccess();
+  const router = useRouter();
   if (!event) return null;
   const now = Date.now();
   const lifecycle =
@@ -33,14 +40,38 @@ export function EventDetails({
           [t.registrationEnd, formatDate(event.registrationEnd, locale)],
         ]
       : []),
-    [t.eventType, t[event.type]],
     [t.organizer, event.organizer ? organizerLabel(event.organizer) : t.unknownOrganizer],
     [t.maxPoints, String(event.criteria.maxPoints)],
     [t.createdAt, formatDate(event.createdAt, locale)],
     [t.updatedAt, formatDate(event.updatedAt, locale)],
   ];
+  const showRegistrations = event.deliveryMode === "OFFLINE" && can("event-registration.manage");
+  const showAttendance = can("attendance.read");
   return (
-    <Modal open onClose={onClose} title={t.eventDetails} size="xl">
+    <OpsDetailDrawer
+      open
+      onClose={onClose}
+      title={t.eventDetails}
+      subtitle={event.name}
+      footer={
+        showRegistrations || showAttendance ? (
+          <div className="flex flex-wrap justify-end gap-2">
+            {showRegistrations ? (
+              <Button type="button" variant="secondary" onClick={onOpenRegistrations}>
+                <Users size={15} />
+                {t.registrations}
+              </Button>
+            ) : null}
+            {showAttendance ? (
+              <Button type="button" onClick={() => router.push(`/admin/attendance/${event.id}`)}>
+                <ScanLine size={15} />
+                {t.attendance}
+              </Button>
+            ) : null}
+          </div>
+        ) : null
+      }
+    >
       <div className="rounded-[20px] bg-[#f4f7fb] p-5">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
@@ -132,7 +163,9 @@ export function EventDetails({
         return (
           <div className="mt-6 border-t border-[#e6ebf2] pt-5 space-y-4">
             <p className="text-xs font-semibold text-[#66758a]">{t.detailDescription}</p>
-            {allImages.length > 0 ? <FacebookImageGallery images={allImages} /> : null}
+            {allImages.length > 0 ? (
+              <FacebookImageGallery images={allImages} layout="fixed" />
+            ) : null}
             {cleanedHtml.trim() ? (
               <div
                 className="event-rich-content"
@@ -142,6 +175,6 @@ export function EventDetails({
           </div>
         );
       })()}
-    </Modal>
+    </OpsDetailDrawer>
   );
 }

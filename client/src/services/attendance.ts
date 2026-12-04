@@ -64,8 +64,14 @@ export const attendanceService = {
     authHttp<{ ok: true; data: AttendanceImportResult }>(
       `/api/v1/attendance/events/${eventId}/imports/${batchId}`,
     ),
-  requests: (eventId: string, page: number, search = "", direction?: AttendanceDirection) => {
-    const query = new URLSearchParams({ page: String(page), limit: "20" });
+  requests: (
+    eventId: string,
+    page: number,
+    search = "",
+    direction?: AttendanceDirection,
+    limit = 20,
+  ) => {
+    const query = new URLSearchParams({ page: String(page), limit: String(limit) });
     if (search) query.set("search", search);
     if (direction) query.set("direction", direction);
     return authHttp<PaginatedResponse<AttendanceRequest>>(

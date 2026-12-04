@@ -101,24 +101,32 @@ async function main(): Promise<void> {
       capacity: null,
       registeredCount: STUDENT_COUNT,
       points: 5,
-      type: "FACULTY",
       checkInMode: "ONE_WAY",
       attendanceRadiusMeters: 100,
     },
   });
 
-  const roleIds = new Map(
-    (
-      await prisma.role.findMany({
-        where: { name: { in: ["STUDENT", "EVENT_ORGANIZER"] } },
-        select: { id: true, name: true },
-      })
-    ).map((role) => [role.name, role.id]),
-  );
-  const studentRoleId = roleIds.get("STUDENT");
-  const organizerRoleId = roleIds.get("EVENT_ORGANIZER");
-  if (!studentRoleId || !organizerRoleId) {
-    throw new Error("Run seed:local first so STUDENT and EVENT_ORGANIZER roles exist");
+  const grants = (permission: string) => ({
+    rolePermissions: { some: { permission: { permission } } },
+  });
+  const studentRole = await prisma.role.findFirst({
+    where: {
+      ...grants("attendance.create"),
+      NOT: [grants("attendance.manage"), grants("*")],
+    },
+    orderBy: { code: "asc" },
+    select: { id: true, code: true },
+  });
+  const organizerRole = await prisma.role.findFirst({
+    where: {
+      AND: [grants("attendance.manage"), grants("attendance.session.manage")],
+      NOT: grants("*"),
+    },
+    orderBy: { code: "asc" },
+    select: { id: true, code: true },
+  });
+  if (!studentRole || !organizerRole) {
+    throw new Error("Run seed:local first so student and attendance organizer permissions exist");
   }
 
   const organizers = Array.from({ length: 3 }, (_, index) => ({
@@ -139,7 +147,7 @@ async function main(): Promise<void> {
     data: { status: "ACTIVE", primaryFacultyId: faculty.id },
   });
   await prisma.userRole.createMany({
-    data: organizers.map((organizer) => ({ userId: organizer.id, roleId: organizerRoleId })),
+    data: organizers.map((organizer) => ({ userId: organizer.id, roleId: organizerRole.id })),
     skipDuplicates: true,
   });
 
@@ -152,12 +160,18 @@ async function main(): Promise<void> {
   };
   await prisma.user.upsert({
     where: { id: manualOnly.userId },
-    update: { email: manualOnly.email, name: manualOnly.name, status: "ACTIVE" },
+    update: {
+      email: manualOnly.email,
+      name: manualOnly.name,
+      status: "ACTIVE",
+      isStudent: true,
+    },
     create: {
       id: manualOnly.userId,
       email: manualOnly.email,
       name: manualOnly.name,
       status: "ACTIVE",
+      isStudent: true,
     },
   });
   await prisma.student.upsert({
@@ -171,7 +185,7 @@ async function main(): Promise<void> {
     },
   });
   await prisma.userRole.createMany({
-    data: [{ userId: manualOnly.userId, roleId: studentRoleId }],
+    data: [{ userId: manualOnly.userId, roleId: studentRole.id }],
     skipDuplicates: true,
   });
 
@@ -193,8 +207,14 @@ async function main(): Promise<void> {
       email: student.email,
       name: student.name,
       status: "ACTIVE",
+      isStudent: true,
     })),
     skipDuplicates: true,
+  });
+  // Bản ghi từ lần chạy trước bị createMany bỏ qua nên phải cập nhật riêng.
+  await prisma.user.updateMany({
+    where: { id: { in: students.map(({ userId }) => userId) } },
+    data: { status: "ACTIVE", isStudent: true },
   });
   await prisma.student.createMany({
     data: students.map((student) => ({
@@ -206,7 +226,7 @@ async function main(): Promise<void> {
     skipDuplicates: true,
   });
   await prisma.userRole.createMany({
-    data: students.map((student) => ({ userId: student.userId, roleId: studentRoleId })),
+    data: students.map((student) => ({ userId: student.userId, roleId: studentRole.id })),
     skipDuplicates: true,
   });
   await prisma.eventRegistration.createMany({
@@ -245,15 +265,15 @@ async function main(): Promise<void> {
     coordinates: CENTER,
     organizers: organizers.map((organizer) => ({
       ...organizer,
-      token: signAccessToken({ sub: organizer.id, role: "EVENT_ORGANIZER" }),
+      token: signAccessToken({ sub: organizer.id, role: organizerRole.code }),
     })),
     manualOnlyStudent: {
       ...manualOnly,
-      token: signAccessToken({ sub: manualOnly.userId, role: "STUDENT" }),
+      token: signAccessToken({ sub: manualOnly.userId, role: studentRole.code }),
     },
     students: students.map((student, index) => ({
       ...student,
-      token: signAccessToken({ sub: student.userId, role: "STUDENT" }),
+      token: signAccessToken({ sub: student.userId, role: studentRole.code }),
       clientAttemptId: deterministicUuid(`${PREFIX}:attempt:${index + 1}`),
     })),
   };

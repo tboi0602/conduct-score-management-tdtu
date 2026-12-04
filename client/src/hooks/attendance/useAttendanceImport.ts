@@ -1,6 +1,6 @@
 "use client";
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
 import { useToast } from "@/components/ui/ToastProvider";
 import { useAdminTranslations } from "@/hooks/layout/useAdminTranslations";
@@ -8,7 +8,7 @@ import { attendanceMessages } from "@/i18n/attendance-messages";
 import { parseCsv } from "@/lib/csv";
 import { queryKeys } from "@/lib/query-keys";
 import { attendanceService } from "@/services/attendance";
-import { HttpError } from "@/services/http";
+import { useApi } from "@/hooks/api/useApi";
 import type { AttendanceImportResult } from "@/types/attendance";
 
 const studentEmailSuffix = "@student.tdtu.edu.vn";
@@ -18,6 +18,7 @@ const scoreHeaders = ["score", "points", "point", "diem", "diem so"];
 type PreviewStatus = "QUALIFIED" | "BELOW_THRESHOLD" | "INVALID_SCORE" | "INVALID_IDENTIFIER";
 
 type PreviewRow = {
+  id: string;
   identifier: string;
   normalized: string | null;
   score: number | null;
@@ -44,11 +45,15 @@ function normalizeIdentifier(value: string): string | null {
 }
 
 function normalizeHeader(value: string): string {
-  return value
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .trim()
-    .toLowerCase();
+  return (
+    value
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .trim()
+      .toLowerCase()
+      // "đ" has no NFD decomposition.
+      .replace(/đ/g, "d")
+  );
 }
 
 function findColumn(row: string[], candidates: string[]): number {
@@ -75,6 +80,7 @@ export function useAttendanceImport(eventId: string, onlinePassingScore: number 
   const t = attendanceMessages[locale];
   const { showToast } = useToast();
   const client = useQueryClient();
+  const { execute, isLoading: isSubmitting, error: submitError, clearError } = useApi();
   const [open, setOpen] = useState(false);
   const [fileName, setFileName] = useState("");
   const [rows, setRows] = useState<string[][]>([]);
@@ -85,6 +91,7 @@ export function useAttendanceImport(eventId: string, onlinePassingScore: number 
   const [result, setResult] = useState<AttendanceImportResult | null>(null);
   const notifiedBatchId = useRef<string | null>(null);
   const isProcessing = result?.status === "PROCESSING" || result?.status === "PARTIALLY_QUEUED";
+  const formLocked = isSubmitting || isProcessing;
   const minimumScore = onlinePassingScore ?? Number.POSITIVE_INFINITY;
 
   const batchQuery = useQuery({
@@ -102,6 +109,7 @@ export function useAttendanceImport(eventId: string, onlinePassingScore: number 
     if (notifiedBatchId.current === batch.id) return;
     if (batch.status === "FAILED") {
       notifiedBatchId.current = batch.id;
+      // design-ignore-next-line generic-error-toast -- A successful status response can report a failed batch without an API error message.
       showToast(t.importFailed, "error");
       return;
     }
@@ -122,7 +130,7 @@ export function useAttendanceImport(eventId: string, onlinePassingScore: number 
   );
   const evaluatedRows = useMemo<PreviewRow[]>(
     () =>
-      dataRows.map((row) => {
+      dataRows.map((row, index) => {
         const identifier = cellText(row[identifierColumnIndex]);
         const normalized = normalizeIdentifier(identifier);
         const scoreText = scoreColumnIndex === null ? "" : cellText(row[scoreColumnIndex]);
@@ -135,7 +143,7 @@ export function useAttendanceImport(eventId: string, onlinePassingScore: number 
               : normalized
                 ? "QUALIFIED"
                 : "INVALID_IDENTIFIER";
-        return { identifier, normalized, score, scoreText, status };
+        return { id: String(index), identifier, normalized, score, scoreText, status };
       }),
     [dataRows, identifierColumnIndex, minimumScore, scoreColumnIndex],
   );
@@ -174,7 +182,8 @@ export function useAttendanceImport(eventId: string, onlinePassingScore: number 
   const readFile = async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     event.target.value = "";
-    if (!file) return;
+    if (!file || formLocked) return;
+    clearError();
     setFileName(file.name);
     setFileError("");
     setResult(null);
@@ -192,33 +201,41 @@ export function useAttendanceImport(eventId: string, onlinePassingScore: number 
     }
   };
 
-  const mutation = useMutation({
-    mutationFn: () => attendanceService.importAttendance(eventId, { identifiers }),
-    onSuccess: ({ data }) => {
-      setResult(data);
-      void client.invalidateQueries({ queryKey: queryKeys.events.all });
-      if (data.status === "COMPLETED") {
-        notifiedBatchId.current = data.id;
-        showToast(
-          t.importCompleted
-            .replace("{accepted}", String(data.accepted))
-            .replace("{rejected}", String(data.rejected)),
-        );
-      } else {
-        showToast(t.importAccepted.replace("{count}", String(data.queued)));
-      }
-    },
-    onError: (error) =>
-      showToast(
-        error instanceof HttpError && error.code === "ONLINE_PASSING_SCORE_REQUIRED"
-          ? t.importPassingScoreMissing
-          : t.importError,
-        "error",
-      ),
-  });
+  function submit() {
+    if (
+      formLocked ||
+      !confirmed ||
+      onlinePassingScore === null ||
+      scoreColumnIndex === null ||
+      !uniqueValidIdentifiers.length ||
+      dataRows.length > 5_000
+    )
+      return;
+    void execute(() => attendanceService.importAttendance(eventId, { identifiers }), {
+      fallbackMessage: t.importError,
+      onSuccess: ({ data }) => {
+        setResult(data);
+        void client.invalidateQueries({ queryKey: queryKeys.events.all });
+        if (data.status === "FAILED") {
+          // design-ignore-next-line generic-error-toast -- The import response can report a failed batch without an API error message.
+          showToast(t.importFailed, "error");
+        } else if (data.status === "COMPLETED") {
+          notifiedBatchId.current = data.id;
+          void client.invalidateQueries({ queryKey: queryKeys.attendance.requestsAll(eventId) });
+          showToast(
+            t.importCompleted
+              .replace("{accepted}", String(data.accepted))
+              .replace("{rejected}", String(data.rejected)),
+          );
+        } else {
+          showToast(t.importAccepted.replace("{count}", String(data.queued)));
+        }
+      },
+    });
+  }
 
   const close = () => {
-    if (mutation.isPending || isProcessing) return;
+    if (formLocked) return;
     setOpen(false);
     setFileName("");
     setRows([]);
@@ -228,7 +245,7 @@ export function useAttendanceImport(eventId: string, onlinePassingScore: number 
     setFileError("");
     setResult(null);
     notifiedBatchId.current = null;
-    mutation.reset();
+    clearError();
   };
 
   return {
@@ -240,12 +257,14 @@ export function useAttendanceImport(eventId: string, onlinePassingScore: number 
     totalRows: dataRows.length,
     identifierColumnIndex,
     setIdentifierColumnIndex: (value: number) => {
+      clearError();
       setIdentifierColumnIndex(value);
       setConfirmed(false);
       setResult(null);
     },
     scoreColumnIndex,
     setScoreColumnIndex: (value: number | null) => {
+      clearError();
       setScoreColumnIndex(value);
       setConfirmed(false);
       setResult(null);
@@ -264,8 +283,9 @@ export function useAttendanceImport(eventId: string, onlinePassingScore: number 
     setConfirmed,
     fileError,
     result,
-    isProcessing,
     readFile,
-    mutation,
+    submit,
+    submitError,
+    formLocked,
   };
 }

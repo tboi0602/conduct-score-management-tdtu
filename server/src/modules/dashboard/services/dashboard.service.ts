@@ -1,7 +1,6 @@
 import { prisma } from "@config/prisma";
 import { redisClient } from "@redis";
 import { getEventAccess } from "@services/events/event-access.service";
-import { ApiError } from "@utils/ApiError";
 
 type FacultyStatistic = {
   id: string;

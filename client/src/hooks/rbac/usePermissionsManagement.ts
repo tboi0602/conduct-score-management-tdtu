@@ -1,96 +1,106 @@
 "use client";
 
-import { useCallback, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 
 import { adminService } from "@/services/admin";
 import type { Permission } from "@/types/admin";
 import { usePaginatedData } from "@/hooks/shared/usePaginatedData";
+import { useUrlQueryState } from "@/hooks/shared/useUrlQueryState";
 import {
   prependCachedEntity,
   removeCachedEntity,
   updateCachedEntity,
 } from "@/lib/admin-query-cache";
 import { queryKeys } from "@/lib/query-keys";
-import { useLanguage } from "@/components/i18n/LanguageProvider";
-import { useToast } from "@/components/ui/ToastProvider";
+import { useAdminTranslations } from "@/hooks/layout/useAdminTranslations";
+import { useDebounce } from "@/hooks/shared/useDebounce";
+import { useApi } from "@/hooks/api/useApi";
+import { useAdminAccess } from "@/hooks/auth/useAdminAccess";
 
-const fetchPermissions = (page: number, limit: number) => adminService.listPermissions(page, limit);
-
-export function usePermissionsManagement() {
-  const { locale } = useLanguage();
-  const { showToast } = useToast();
-  const list = usePaginatedData(queryKeys.permissions.all, fetchPermissions);
+export function usePermissionsManagement(search = "") {
+  const { t } = useAdminTranslations();
+  const access = useAdminAccess();
+  const canEdit = access.can("permission.update");
+  const { execute, isLoading: isSaving, error: actionError, clearError } = useApi();
+  const debouncedSearch = useDebounce(search, 500);
+  const effectiveSearch = debouncedSearch.trim().length > 2 ? debouncedSearch.trim() : "";
+  const list = usePaginatedData(
+    [...queryKeys.permissions.all, effectiveSearch],
+    (page, limit) => adminService.listPermissions(page, limit, effectiveSearch),
+    50,
+    { enabled: !access.isLoading && access.can("permission.read") },
+  );
   const queryClient = useQueryClient();
   const [editing, setEditing] = useState<Permission | null>(null);
   const [isModalOpen, setModalOpen] = useState(false);
   const [deleting, setDeleting] = useState<Permission | null>(null);
-  const [actionError, setActionError] = useState<string | null>(null);
-  const [isSaving, setIsSaving] = useState(false);
+
+  const openEditFromParam = useCallback(
+    (item: Permission) => {
+      if (!canEdit || isSaving) return;
+      setEditing(item);
+      clearError();
+      setModalOpen(true);
+    },
+    [canEdit, clearError, isSaving],
+  );
+  const [openId, setOpenId] = useUrlQueryState("open");
+  useEffect(() => {
+    if (!openId || editing?.id === openId) return;
+    const found = list.items.find((item) => item.id === openId);
+    if (found) openEditFromParam(found);
+  }, [editing?.id, list.items, openEditFromParam, openId]);
+  const setOpenParam = (id: string | null) => setOpenId(id ?? "");
 
   const submit = useCallback(
     async (event: FormEvent<HTMLFormElement>) => {
       event.preventDefault();
-      setActionError(null);
-      setIsSaving(true);
+      if (!editing || !canEdit || isSaving) return;
       const form = new FormData(event.currentTarget);
       const payload = {
         permission: String(form.get("permission") ?? ""),
         description: String(form.get("description") ?? "") || null,
       };
-      try {
-        const response = editing
-          ? await adminService.updatePermission(editing.id, payload)
-          : await adminService.createPermission(payload);
-        if (editing) updateCachedEntity(queryClient, queryKeys.permissions.all, response.data);
-        else prependCachedEntity(queryClient, queryKeys.permissions.all, response.data);
-        setModalOpen(false);
-        setEditing(null);
-        showToast(locale === "vi" ? "Lưu quyền thành công." : "Permission saved successfully.");
-      } catch (error) {
-        setActionError(error instanceof Error ? error.message : "Không thể lưu quyền");
-        showToast(locale === "vi" ? "Không thể lưu quyền." : "Unable to save permission.", "error");
-      } finally {
-        setIsSaving(false);
-      }
+      await execute(() => adminService.updatePermission(editing.id, payload), {
+        successMessage: t.permissionSaved,
+        onSuccess: (response) => {
+          updateCachedEntity(queryClient, queryKeys.permissions.all, response.data);
+          setModalOpen(false);
+          setEditing(null);
+          setOpenParam(null);
+        },
+      });
     },
-    [editing, locale, queryClient, showToast],
+    [canEdit, editing, execute, isSaving, queryClient, t.permissionSaved],
   );
 
   const confirmDelete = useCallback(async () => {
-    if (!deleting) return;
-    try {
-      await adminService.deletePermission(deleting.id);
-      removeCachedEntity(queryClient, queryKeys.permissions.all, deleting.id);
-      if (list.items.length === 1 && !list.pagination.hasNextPage && list.page > 1)
-        list.setPage(list.page - 1);
-      setDeleting(null);
-      showToast(locale === "vi" ? "Xóa quyền thành công." : "Permission deleted successfully.");
-    } catch (error) {
-      setActionError(error instanceof Error ? error.message : "Không thể xóa quyền");
-      showToast(locale === "vi" ? "Không thể xóa quyền." : "Unable to delete permission.", "error");
-    }
-  }, [deleting, list, locale, queryClient, showToast]);
+    setDeleting(null);
+  }, []);
 
   const openCreate = () => {
     setEditing(null);
-    setActionError(null);
+    clearError();
     setModalOpen(true);
+    setOpenParam(null);
   };
   const openEdit = (item: Permission) => {
-    setEditing(item);
-    setActionError(null);
-    setModalOpen(true);
+    if (!canEdit || isSaving) return;
+    openEditFromParam(item);
+    setOpenParam(item.id);
   };
   const closeModal = () => {
     if (!isSaving) {
       setModalOpen(false);
       setEditing(null);
-      setActionError(null);
+      clearError();
+      setOpenParam(null);
     }
   };
   return {
     ...list,
+    canEdit,
     actionError,
     closeModal,
     confirmDelete,

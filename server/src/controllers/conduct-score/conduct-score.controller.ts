@@ -4,6 +4,7 @@ import type { Request, Response } from "express";
 import type { AuthContext } from "@middleware/auth.middleware";
 import * as service from "@modules/conduct-score";
 import { ApiError } from "@utils/ApiError";
+import { t } from "../../i18n";
 import {
   objectInput,
   optionalQuery,
@@ -17,9 +18,9 @@ const auth = (res: Response) => (res.locals.auth as AuthContext).sub;
 const semesterId = (value: unknown) => uuidInput(value, "semesterId");
 
 function ranking(value: unknown): Ranking {
-  if (typeof value !== "string") throw new ApiError(400, "Invalid ranking");
+  if (typeof value !== "string") throw new ApiError(400, t("conductScore.invalidRanking"));
   if (!["EXCELLENT", "GOOD", "FAIR", "AVERAGE", "POOR"].includes(value))
-    throw new ApiError(400, "Invalid ranking");
+    throw new ApiError(400, t("conductScore.invalidRanking"));
   return value as Ranking;
 }
 
@@ -34,7 +35,8 @@ export async function list(req: Request, res: Response) {
       majorId: optionalQuery(req.query.majorId, (value) => uuidInput(value, "majorId")),
       classId: optionalQuery(req.query.classId, (value) => uuidInput(value, "classId")),
       status: optionalQuery(req.query.status, (value) => {
-        if (value !== "DRAFT" && value !== "FINAL") throw new ApiError(400, "Invalid status");
+        if (value !== "DRAFT" && value !== "FINAL")
+          throw new ApiError(400, t("conductScore.invalidStatus"));
         return value;
       }),
       ranking: optionalQuery(req.query.ranking, ranking),
@@ -65,9 +67,9 @@ export async function adjustment(req: Request, res: Response) {
   const body = objectInput(req.body);
   const points = Number(body.points);
   if (!Number.isInteger(points) || points < -100 || points > 100)
-    throw new ApiError(400, "points must be an integer between -100 and 100");
+    throw new ApiError(400, t("conductScore.pointsRange"));
   const reason = textInput(body.reason, "reason", 500);
-  if (reason.length < 5) throw new ApiError(400, "reason must contain at least 5 characters");
+  if (reason.length < 5) throw new ApiError(400, t("conductScore.reasonMinLength"));
   const result = textInput(body.result, "result", 100);
   res.status(201).json({
     ok: true,
@@ -84,23 +86,25 @@ export async function adjustment(req: Request, res: Response) {
 export async function bulkAdjustment(req: Request, res: Response) {
   const body = objectInput(req.body);
   if (!Array.isArray(body.studentCodes) || body.studentCodes.length === 0) {
-    throw new ApiError(400, "studentCodes must be a non-empty array");
+    throw new ApiError(400, t("conductScore.studentCodesNonEmptyArray"));
   }
   if (body.studentCodes.length > 5_000) {
-    throw new ApiError(400, "studentCodes must contain at most 5000 items");
+    throw new ApiError(400, t("conductScore.studentCodesMaxItems"));
   }
   const studentCodes = [
     ...new Set(
       body.studentCodes.map((value) => {
-        if (typeof value !== "string") throw new ApiError(400, "Invalid student code");
+        if (typeof value !== "string")
+          throw new ApiError(400, t("conductScore.invalidStudentCode"));
         const code = value.trim();
-        if (!code || code.length > 50) throw new ApiError(400, "Invalid student code");
+        if (!code || code.length > 50)
+          throw new ApiError(400, t("conductScore.invalidStudentCode"));
         return code;
       }),
     ),
   ];
   const reason = textInput(body.reason, "reason", 500);
-  if (reason.length < 5) throw new ApiError(400, "reason must contain at least 5 characters");
+  if (reason.length < 5) throw new ApiError(400, t("conductScore.reasonMinLength"));
   res.status(201).json({
     ok: true,
     data: await service.addBulkAdjustment(auth(res), {
@@ -124,7 +128,7 @@ export async function bulkFinalize(req: Request, res: Response) {
       selectedStudentIds.length === 0 ||
       selectedStudentIds.length > 10_000
     ) {
-      throw new ApiError(400, "studentIds must contain between 1 and 10000 items");
+      throw new ApiError(400, t("conductScore.studentIdsRange"));
     }
     studentIds = [...new Set(selectedStudentIds.map((value) => uuidInput(value, "studentId")))];
   }
@@ -136,7 +140,8 @@ export async function bulkFinalize(req: Request, res: Response) {
     majorId: optionalQuery(rawFilters.majorId, (value) => uuidInput(value, "majorId")),
     classId: optionalQuery(rawFilters.classId, (value) => uuidInput(value, "classId")),
     status: optionalQuery(rawFilters.status, (value) => {
-      if (value !== "DRAFT" && value !== "FINAL") throw new ApiError(400, "Invalid status");
+      if (value !== "DRAFT" && value !== "FINAL")
+        throw new ApiError(400, t("conductScore.invalidStatus"));
       return value;
     }),
     ranking: optionalQuery(rawFilters.ranking, ranking),
@@ -161,7 +166,7 @@ export async function finalize(req: Request, res: Response) {
 export async function reopen(req: Request, res: Response) {
   const body = objectInput(req.body);
   const reason = textInput(body.reason, "reason", 500);
-  if (reason.length < 5) throw new ApiError(400, "reason must contain at least 5 characters");
+  if (reason.length < 5) throw new ApiError(400, t("conductScore.reasonMinLength"));
   res.json({
     ok: true,
     data: await service.changeFinalization(

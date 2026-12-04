@@ -54,6 +54,8 @@ model Criteria {
   title               String                       @db.VarChar(255)
   maxPoints           Int                          @default(0)
   defaultPoints       Int                          @default(0)
+  /// Bonus criteria are extra credit: nobody is considered to be missing points on them.
+  isBonus             Boolean                      @default(false)
   events              Event[]
   conductScoreEntries ConductScoreEntry[]
   conductScoreTotals  ConductScoreCriterionTotal[]
@@ -83,7 +85,6 @@ model Event {
   timeStart              DateTime
   timeEnd                DateTime
   points                 Int               @default(0)
-  type                   EventType         @default(UNIVERSITY)
   // Đặt lúc tạo sự kiện. Nghiệp vụ đọc trường này để biết:
   // ONE_WAY  -> chỉ cần 1 bản ghi CHECK_IN là tính điểm đủ
   // TWO_WAY  -> cần cả CHECK_IN + CHECK_OUT mới tính đủ
@@ -118,7 +119,6 @@ model Event {
   @@index([createdAt, id])
   @@index([criteriaId, createdAt, id])
   @@index([semesterId, createdAt, id])
-  @@index([type, createdAt, id])
   @@index([checkInMode, createdAt, id])
   @@index([organizerId, createdAt, id])
   @@index([registrationStart, registrationEnd])

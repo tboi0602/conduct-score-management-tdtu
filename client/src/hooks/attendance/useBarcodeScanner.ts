@@ -19,11 +19,16 @@ export function useBarcodeScanner({
   onSubmit: (code: string, source: ScanSource) => Promise<unknown>;
 }) {
   const [value, setValue] = useState("");
-  const inputRef = useRef<HTMLInputElement>(null);
+  const inputRef = useRef<HTMLInputElement | null>(null);
   const firstCharacterAt = useRef(0);
   const lastCharacterAt = useRef(0);
   const submitting = useRef(false);
   const autoSubmitTimer = useRef<number | null>(null);
+
+  const attachInput = useCallback((input: HTMLInputElement | null) => {
+    inputRef.current = input;
+    input?.focus({ preventScroll: true });
+  }, []);
 
   const clearAutoSubmitTimer = useCallback(() => {
     if (autoSubmitTimer.current !== null) {
@@ -47,7 +52,7 @@ export function useBarcodeScanner({
         // The mutation displays the localized error toast.
       } finally {
         submitting.current = false;
-        inputRef.current?.focus();
+        inputRef.current?.focus({ preventScroll: true });
       }
     },
     [clearAutoSubmitTimer, disabled, onSubmit],
@@ -103,5 +108,5 @@ export function useBarcodeScanner({
 
   const submitManual = useCallback(() => submit(value, "MANUAL_ENTRY"), [submit, value]);
 
-  return { value, inputRef, onChange, onKeyDown, submitManual };
+  return { value, attachInput, onChange, onKeyDown, submitManual };
 }

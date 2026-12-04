@@ -3,7 +3,7 @@ import type { CheckInMode, ManagedEvent } from "@/types/events";
 export type AttendanceDirection = "CHECK_IN" | "CHECK_OUT";
 export type AttendanceScanStatus = "PENDING" | "ACCEPTED" | "REJECTED";
 export type AttendanceSource =
-  "STUDENT_QR" | "STAFF_BARCODE" | "MANUAL_ENTRY" | "BULK_IMPORT" | "REGISTERED";
+  "STUDENT_QR" | "STAFF_BARCODE" | "MANUAL_ENTRY" | "BULK_IMPORT" | "REGISTERED" | "SYSTEM";
 export type AttendanceImportResult = {
   id: string;
   eventId: string;

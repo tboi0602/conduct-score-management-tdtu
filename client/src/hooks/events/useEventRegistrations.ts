@@ -1,8 +1,8 @@
 "use client";
 
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { useToast } from "@/components/ui/ToastProvider";
+import { useApi } from "@/hooks/api/useApi";
 import { useAdminTranslations } from "@/hooks/layout/useAdminTranslations";
 import { useDebounce } from "@/hooks/shared/useDebounce";
 import { queryKeys } from "@/lib/query-keys";
@@ -11,19 +11,27 @@ import type { EventRegistration } from "@/types/events";
 
 export function useEventRegistrations(eventId: string) {
   const { t } = useAdminTranslations();
-  const { showToast } = useToast();
+  const api = useApi();
   const queryClient = useQueryClient();
   const [page, setPage] = useState(1);
   const [term, setTerm] = useState("");
   const [status, setStatus] = useState("");
-  const [adding, setAdding] = useState(false);
   const [studentTerm, setStudentTerm] = useState("");
   const [cancelTarget, setCancelTarget] = useState<EventRegistration | null>(null);
+  const [trackedEventId, setTrackedEventId] = useState(eventId);
+  if (trackedEventId !== eventId) {
+    setTrackedEventId(eventId);
+    setPage(1);
+    setTerm("");
+    setStatus("");
+    setStudentTerm("");
+    setCancelTarget(null);
+  }
   const search = useDebounce(term.trim(), 500);
   const studentSearch = useDebounce(studentTerm.trim(), 500);
 
   const registrations = useQuery({
-    queryKey: [...queryKeys.events.registrations(eventId, search, status), page],
+    queryKey: queryKeys.events.registrations(eventId, search, status, page),
     queryFn: () =>
       eventRegistrationService.managed(
         eventId,
@@ -43,38 +51,31 @@ export function useEventRegistrations(eventId: string) {
         1,
         studentSearch.length >= 3 ? studentSearch : undefined,
       ),
-    enabled: adding,
     staleTime: 30_000,
   });
 
   const refresh = async () => {
-    await Promise.all([
-      queryClient.invalidateQueries({
-        queryKey: ["admin", "events", eventId, "registrations"],
-      }),
-      queryClient.invalidateQueries({ queryKey: queryKeys.events.all }),
-    ]);
+    await queryClient.invalidateQueries({ queryKey: queryKeys.events.all });
   };
 
-  const add = useMutation({
-    mutationFn: (studentId: string) => eventRegistrationService.registerStudent(eventId, studentId),
-    onSuccess: async () => {
-      setAdding(false);
-      showToast(t.registrationSaved);
-      await refresh();
-    },
-    onError: () => showToast(t.registrationFailed, "error"),
-  });
+  const add = (studentId: string) =>
+    api.execute(() => eventRegistrationService.registerStudent(eventId, studentId), {
+      fallbackMessage: t.registrationFailed,
+      successMessage: t.registrationSaved,
+      onSuccess: async () => {
+        await refresh();
+      },
+    });
 
-  const cancel = useMutation({
-    mutationFn: (studentId: string) => eventRegistrationService.cancelStudent(eventId, studentId),
-    onSuccess: async () => {
-      setCancelTarget(null);
-      showToast(t.registrationSaved);
-      await refresh();
-    },
-    onError: () => showToast(t.registrationFailed, "error"),
-  });
+  const cancel = (studentId: string) =>
+    api.execute(() => eventRegistrationService.cancelStudent(eventId, studentId), {
+      fallbackMessage: t.registrationFailed,
+      successMessage: t.registrationSaved,
+      onSuccess: async () => {
+        setCancelTarget(null);
+        await refresh();
+      },
+    });
 
   const pagination = registrations.data?.pagination ?? {
     page,
@@ -100,6 +101,7 @@ export function useEventRegistrations(eventId: string) {
     students,
     add,
     cancel,
+    isMutating: api.isLoading,
     pagination,
     page,
     setPage,
@@ -107,8 +109,6 @@ export function useEventRegistrations(eventId: string) {
     updateTerm,
     status,
     updateStatus,
-    adding,
-    setAdding,
     studentTerm,
     setStudentTerm,
     cancelTarget,

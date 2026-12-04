@@ -1,5 +1,7 @@
 import { prisma } from "@config/prisma";
+import { assertAssignablePermissions } from "@services/rbac/role-guard";
 import { ApiError } from "@utils/ApiError";
+import { t } from "../../i18n";
 import { createPaginationMeta, type PaginationParams } from "@utils/pagination";
 
 const roleInclude = {
@@ -7,37 +9,31 @@ const roleInclude = {
   _count: { select: { userRoles: true } },
 } as const;
 
-const PERMISSION_NAME_PATTERN = /^[a-z][a-z0-9-]*\.[a-z][a-z0-9-]*$/;
-
-type PermissionInput = {
-  permission: string;
-  description?: string | null;
-};
-
-function normalizePermissionName(permission: string): string {
-  const value = permission.trim();
-  if (!value) throw new ApiError(400, "Permission name is required");
-  if (!PERMISSION_NAME_PATTERN.test(value)) {
-    throw new ApiError(400, "Permission must follow the resource.action format");
-  }
-  return value;
-}
-
 function normalizeDescription(description: string | null | undefined): string | null | undefined {
   if (description === undefined) return undefined;
   if (description === null) return null;
 
   const value = description.trim();
   if (value.length > 255) {
-    throw new ApiError(400, "Permission description cannot exceed 255 characters");
+    throw new ApiError(400, t("rbac.permissionDescriptionMax"));
   }
   return value || null;
 }
 
-export async function listPermissions(params: PaginationParams) {
+export async function listPermissions(params: PaginationParams, search?: string) {
+  const keyword = search?.trim();
+  const where = keyword
+    ? {
+        OR: [
+          { permission: { contains: keyword, mode: "insensitive" as const } },
+          { description: { contains: keyword, mode: "insensitive" as const } },
+        ],
+      }
+    : undefined;
   const [total, items] = await prisma.$transaction([
-    prisma.permission.count(),
+    prisma.permission.count({ where }),
     prisma.permission.findMany({
+      where,
       orderBy: [{ permission: "asc" }, { id: "asc" }],
       skip: params.skip,
       take: params.limit,
@@ -47,84 +43,187 @@ export async function listPermissions(params: PaginationParams) {
   return { items, pagination: createPaginationMeta(total, params) };
 }
 
-export async function createPermission(input: PermissionInput) {
-  const value = normalizePermissionName(input.permission);
-  const description = normalizeDescription(input.description) ?? null;
-  return prisma.permission
-    .create({ data: { permission: value, description } })
-    .catch((error: { code?: string }) => {
-      if (error.code === "P2002") throw new ApiError(409, "Permission already exists");
-      throw error;
-    });
-}
-
-export async function updatePermission(id: string, input: PermissionInput) {
+export async function updatePermission(id: string, rawDescription?: string | null) {
   const current = await prisma.permission.findUnique({ where: { id } });
   if (!current) throw new ApiError(404, "Permission not found");
-  if (current.permission === "*") {
-    throw new ApiError(400, "System wildcard permission cannot be modified");
-  }
-  const value = normalizePermissionName(input.permission);
-  const description = normalizeDescription(input.description);
+  const description = normalizeDescription(rawDescription);
   return prisma.permission
     .update({
       where: { id },
       data: {
-        permission: value,
         ...(description !== undefined ? { description } : {}),
       },
     })
     .catch(mapNotFoundOrConflict);
 }
 
-export async function deletePermission(id: string) {
-  const permission = await prisma.permission.findUnique({ where: { id } });
-  if (!permission) throw new ApiError(404, "Permission not found");
-  if (permission.permission === "*")
-    throw new ApiError(400, "System wildcard permission cannot be deleted");
-  await prisma.permission.delete({ where: { id } });
-}
-
-export async function listRoles(params: PaginationParams) {
+export async function listRoles(params: PaginationParams, search?: string, actorId?: string) {
+  const keyword = search?.trim();
+  const hasWildcard = actorId
+    ? Boolean(
+        await prisma.userRole.findFirst({
+          where: {
+            userId: actorId,
+            user: { status: "ACTIVE" },
+            role: { rolePermissions: { some: { permission: { permission: "*" } } } },
+          },
+          select: { userId: true },
+        }),
+      )
+    : false;
+  const conditions = [
+    ...(keyword
+      ? [
+          {
+            OR: [
+              { code: { contains: keyword, mode: "insensitive" as const } },
+              { displayName: { contains: keyword, mode: "insensitive" as const } },
+            ],
+          },
+        ]
+      : []),
+    ...(!hasWildcard ? [{ rolePermissions: { none: { permission: { permission: "*" } } } }] : []),
+  ];
+  const where = conditions.length > 0 ? { AND: conditions } : undefined;
   const [total, items] = await prisma.$transaction([
-    prisma.role.count(),
+    prisma.role.count({ where }),
     prisma.role.findMany({
+      where,
       include: roleInclude,
-      orderBy: [{ name: "asc" }, { id: "asc" }],
+      orderBy: [{ code: "asc" }, { id: "asc" }],
       skip: params.skip,
       take: params.limit,
     }),
   ]);
 
-  return { items, pagination: createPaginationMeta(total, params) };
+  return {
+    // Chỉ vai trò quản trị (có quyền `*`) được bảo vệ; vai trò khác do người dùng cấu hình.
+    items: items.map((role) => ({ ...role, isSystem: grantsWildcard(role) })),
+    pagination: createPaginationMeta(total, params),
+  };
+}
+
+function grantsWildcard(role: { rolePermissions: { permission: { permission: string } }[] }) {
+  return role.rolePermissions.some(({ permission }) => permission.permission === "*");
 }
 
 async function assertPermissionIds(permissionIds: string[]): Promise<void> {
   const count = await prisma.permission.count({ where: { id: { in: permissionIds } } });
-  if (count !== new Set(permissionIds).size)
-    throw new ApiError(400, "One or more permissions do not exist");
+  if (count !== new Set(permissionIds).size) throw new ApiError(400, t("rbac.permissionsNotExist"));
 }
 
-export async function createRole(name: string, permissionIds: string[]) {
-  void name;
-  void permissionIds;
-  throw new ApiError(409, "System roles are fixed; only four seeded roles are supported");
+const ROLE_CODE_REGEX = /^[A-Z][A-Z0-9_]*$/;
+
+export async function createRole(
+  code: string,
+  permissionIds: string[],
+  displayName?: string | null,
+  actorId?: string,
+) {
+  const normalizedCode = code.trim().toUpperCase();
+  if (!normalizedCode) throw new ApiError(400, t("rbac.roleCodeRequired"));
+  if (!ROLE_CODE_REGEX.test(normalizedCode)) {
+    throw new ApiError(
+      400,
+      "Role code must contain only uppercase letters, numbers, and underscores",
+    );
+  }
+  if (permissionIds.length) await assertPermissionIds(permissionIds);
+  if (actorId) await assertAssignablePermissions(actorId, permissionIds);
+  return prisma.role
+    .create({
+      data: {
+        code: normalizedCode,
+        displayName: displayName?.trim() || null,
+        rolePermissions: {
+          create: [...new Set(permissionIds)].map((permissionId) => ({ permissionId })),
+        },
+      },
+      include: roleInclude,
+    })
+    .catch(mapNotFoundOrConflict);
 }
 
-export async function updateRole(id: string, name: string, permissionIds: string[]) {
-  void id;
-  void name;
-  void permissionIds;
-  throw new ApiError(409, "System role definitions are managed by the authorization seed");
+export async function updateRole(
+  id: string,
+  code: string,
+  permissionIds: string[],
+  displayName?: string | null,
+  actorId?: string,
+) {
+  const normalizedCode = code.trim().toUpperCase();
+  if (!normalizedCode) throw new ApiError(400, t("rbac.roleCodeRequired"));
+  if (!ROLE_CODE_REGEX.test(normalizedCode)) {
+    throw new ApiError(
+      400,
+      "Role code must contain only uppercase letters, numbers, and underscores",
+    );
+  }
+  const existing = await prisma.role.findUnique({
+    where: { id },
+    select: { code: true, ...roleInclude },
+  });
+  if (!existing) throw new ApiError(404, t("rbac.resourceNotFound"));
+  if (grantsWildcard(existing) && existing.code !== normalizedCode) {
+    throw new ApiError(403, t("rbac.systemRoleCannotRename"));
+  }
+  if (permissionIds.length) await assertPermissionIds(permissionIds);
+  if (actorId) {
+    // Permissions the role already has may be kept; only newly granted ones are checked.
+    const currentPermissionIds = new Set(
+      (
+        await prisma.rolePermission.findMany({
+          where: { roleId: id },
+          select: { permissionId: true },
+        })
+      ).map(({ permissionId }) => permissionId),
+    );
+    await assertAssignablePermissions(
+      actorId,
+      permissionIds.filter((permissionId) => !currentPermissionIds.has(permissionId)),
+    );
+  }
+  const wildcardPerm = await prisma.permission.findUnique({
+    where: { permission: "*" },
+    select: { id: true },
+  });
+  if (wildcardPerm && !permissionIds.includes(wildcardPerm.id)) {
+    const otherWildcardRoles = await prisma.rolePermission.count({
+      where: { permissionId: wildcardPerm.id, roleId: { not: id } },
+    });
+    if (otherWildcardRoles === 0) {
+      throw new ApiError(400, t("rbac.cannotRemoveLastWildcard"));
+    }
+  }
+  return prisma.$transaction(async (tx) => {
+    await tx.rolePermission.deleteMany({ where: { roleId: id } });
+    return tx.role
+      .update({
+        where: { id },
+        data: {
+          code: normalizedCode,
+          ...(displayName !== undefined ? { displayName: displayName?.trim() || null } : {}),
+          rolePermissions: {
+            create: [...new Set(permissionIds)].map((permissionId) => ({ permissionId })),
+          },
+        },
+        include: roleInclude,
+      })
+      .catch(mapNotFoundOrConflict);
+  });
 }
 
 export async function deleteRole(id: string) {
-  void id;
-  throw new ApiError(409, "System roles cannot be deleted");
+  const existing = await prisma.role.findUnique({ where: { id }, include: roleInclude });
+  if (!existing) throw new ApiError(404, t("rbac.resourceNotFound"));
+  if (grantsWildcard(existing)) {
+    throw new ApiError(403, t("rbac.systemRoleCannotDelete"));
+  }
+  await prisma.role.delete({ where: { id } }).catch(mapNotFoundOrConflict);
 }
 
 function mapNotFoundOrConflict(error: { code?: string }): never {
-  if (error.code === "P2025") throw new ApiError(404, "Resource not found");
-  if (error.code === "P2002") throw new ApiError(409, "Name already exists");
+  if (error.code === "P2025") throw new ApiError(404, t("rbac.resourceNotFound"));
+  if (error.code === "P2002") throw new ApiError(409, t("rbac.nameAlreadyExists"));
   throw error;
 }

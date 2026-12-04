@@ -18,7 +18,6 @@ import {
   uuidInput,
 } from "@utils/crudValidation";
 import { parsePagination } from "@utils/pagination";
-import { ApiError } from "@utils/ApiError";
 
 const auth = (res: Response) => res.locals.auth as AuthContext;
 
@@ -33,9 +32,6 @@ export async function listPublic(req: Request, res: Response) {
       startsFrom: optionalQuery(req.query.startsFrom, (value) => dateInput(value, "startsFrom")),
       startsTo: optionalQuery(req.query.startsTo, (value) => dateInput(value, "startsTo")),
       registered: req.query.registered === undefined ? undefined : req.query.registered === "true",
-      type: optionalQuery(req.query.type, (value) =>
-        enumInput(value, Object.values(OrganizingUnitType), "type"),
-      ),
       deliveryMode: optionalQuery(req.query.deliveryMode, (value) =>
         enumInput(value, Object.values(EventDeliveryMode), "deliveryMode"),
       ),
@@ -60,9 +56,6 @@ export async function listRecommended(req: Request, res: Response) {
       organizerId: optionalQuery(req.query.organizerId, (value) => uuidInput(value, "organizerId")),
       startsFrom: optionalQuery(req.query.startsFrom, (value) => dateInput(value, "startsFrom")),
       startsTo: optionalQuery(req.query.startsTo, (value) => dateInput(value, "startsTo")),
-      type: optionalQuery(req.query.type, (value) =>
-        enumInput(value, Object.values(OrganizingUnitType), "type"),
-      ),
       deliveryMode: optionalQuery(req.query.deliveryMode, (value) =>
         enumInput(value, Object.values(EventDeliveryMode), "deliveryMode"),
       ),
@@ -82,9 +75,6 @@ export async function publicOrganizerOptions(req: Request, res: Response) {
     parsePagination(req.query, { maxOffset: 10000 }),
     {
       search: optionalQuery(req.query.search, searchInput),
-      type: optionalQuery(req.query.type, (value) =>
-        enumInput(value, Object.values(OrganizingUnitType), "type"),
-      ),
     },
   );
   res.json({ ok: true, data: result.items, pagination: result.pagination });

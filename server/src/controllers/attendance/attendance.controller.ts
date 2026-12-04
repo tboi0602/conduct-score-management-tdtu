@@ -13,12 +13,13 @@ import {
   uuidInput,
 } from "@utils/crudValidation";
 import { ApiError } from "@utils/ApiError";
+import { t } from "../../i18n";
 import { parsePagination } from "@utils/pagination";
 
 const auth = (res: Response) => res.locals.auth as AuthContext;
 const numberField = (value: unknown, field: string): number => {
   if (typeof value !== "number" || !Number.isFinite(value))
-    throw new ApiError(400, `${field} must be a number`);
+    throw new ApiError(400, t("attendance.fieldMustBeNumber", { field }));
   return value;
 };
 const coordinates = (body: Record<string, unknown>) => ({
@@ -107,7 +108,7 @@ export async function managedScan(req: Request, res: Response) {
 export async function bulkImport(req: Request, res: Response) {
   const body = objectInput(req.body);
   if (!Array.isArray(body.identifiers)) {
-    throw new ApiError(400, "identifiers must be an array");
+    throw new ApiError(400, t("attendance.identifiersMustBeArray"));
   }
   const identifiers = body.identifiers.map((value) => textInput(value, "identifier", 150));
   const result = await attendance.submitBulkImport(

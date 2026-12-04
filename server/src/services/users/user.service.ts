@@ -3,7 +3,9 @@ import type { Prisma } from "@prisma/client";
 
 import { prisma } from "@config/prisma";
 import { redisClient } from "@redis";
+import { assertAssignableRoles, getActorPermissions } from "@services/rbac/role-guard";
 import { ApiError } from "@utils/ApiError";
+import { t } from "../../i18n";
 import { runBulkAction } from "@utils/bulkAction";
 import { createPaginationMeta, type PaginationParams } from "@utils/pagination";
 import { deleteStudentAccount } from "@services/users/student-account-deletion.service";
@@ -27,20 +29,19 @@ export type UserFilters = {
   userType?: "STUDENT" | "STAFF";
 };
 
-const STAFF_ROLE_NAME_LIST = ["EVENT_ORGANIZER", "STUDENT_AFFAIRS"] as const;
-const STAFF_ROLE_NAMES = new Set<string>(STAFF_ROLE_NAME_LIST);
 const STAFF_EMAIL_PATTERN = /^[^@\s]+@tdtu\.edu\.vn$/i;
 
 const publicUserSelect = {
   id: true,
   email: true,
   name: true,
+  isStudent: true,
   status: true,
   createdAt: true,
   updatedAt: true,
   primaryFacultyId: true,
   primaryFaculty: { select: { id: true, code: true, name: true } },
-  userRoles: { select: { role: { select: { id: true, name: true } } } },
+  userRoles: { select: { role: { select: { id: true, code: true, displayName: true } } } },
   student: {
     select: {
       id: true,
@@ -65,56 +66,70 @@ const publicUserSelect = {
   },
 } as const;
 
-export async function listUsers(params: PaginationParams, filters: UserFilters = {}) {
+export async function listUsers(
+  params: PaginationParams,
+  filters: UserFilters = {},
+  actorId?: string,
+) {
   const search = filters.search?.trim();
-  const where: Prisma.UserWhereInput = {
-    ...(search
-      ? {
-          OR: [
-            { name: { contains: search, mode: "insensitive" } },
-            { email: { contains: search, mode: "insensitive" } },
-            {
-              student: {
-                is: { studentCode: { contains: search, mode: "insensitive" } },
-              },
+  const actorHasWildcard = actorId ? (await getActorPermissions(actorId)).has("*") : false;
+  const conditions: Prisma.UserWhereInput[] = [];
+  if (actorId) conditions.push({ id: { not: actorId } });
+  if (search) {
+    conditions.push({
+      OR: [
+        { name: { contains: search, mode: "insensitive" } },
+        { email: { contains: search, mode: "insensitive" } },
+        { student: { is: { studentCode: { contains: search, mode: "insensitive" } } } },
+      ],
+    });
+  }
+  if (filters.roleId) conditions.push({ userRoles: { some: { roleId: filters.roleId } } });
+  if (filters.userType === "STUDENT") conditions.push({ isStudent: true });
+  if (filters.userType === "STAFF") {
+    conditions.push({
+      OR: [
+        { isStudent: false },
+        {
+          isStudent: true,
+          userRoles: {
+            some: {
+              role: { rolePermissions: { some: { permission: { permission: "admin.access" } } } },
             },
-          ],
-        }
-      : {}),
-    ...(filters.roleId ? { userRoles: { some: { roleId: filters.roleId } } } : {}),
-    ...(filters.userType === "STUDENT"
-      ? {
-          student: { isNot: null },
-          userRoles: { some: { role: { name: "STUDENT" } } },
-        }
-      : filters.userType === "STAFF"
-        ? {
-            userRoles: { some: { role: { name: { in: [...STAFF_ROLE_NAME_LIST] } } } },
-            NOT: { userRoles: { some: { role: { name: "ADMIN" } } } },
-          }
-        : {}),
-    ...(filters.classId
-      ? { student: { is: { classId: filters.classId } } }
-      : filters.majorId
-        ? { student: { is: { class: { is: { majorId: filters.majorId } } } } }
-        : filters.facultyId
-          ? {
-              student: {
-                is: {
-                  class: {
-                    is: { major: { is: { facultyId: filters.facultyId } } },
-                  },
-                },
-              },
-            }
-          : {}),
-  };
+          },
+        },
+      ],
+    });
+    // Only full administrators may see other full administrators.
+    if (!actorHasWildcard) {
+      conditions.push({
+        NOT: {
+          userRoles: {
+            some: { role: { rolePermissions: { some: { permission: { permission: "*" } } } } },
+          },
+        },
+      });
+    }
+  }
+  if (filters.classId) {
+    conditions.push({ student: { is: { classId: filters.classId } } });
+  } else if (filters.majorId) {
+    conditions.push({ student: { is: { class: { is: { majorId: filters.majorId } } } } });
+  } else if (filters.facultyId) {
+    conditions.push({
+      OR: [
+        { student: { is: { class: { is: { major: { is: { facultyId: filters.facultyId } } } } } } },
+        { isStudent: false, primaryFacultyId: filters.facultyId },
+      ],
+    });
+  }
+  const where: Prisma.UserWhereInput = conditions.length ? { AND: conditions } : {};
   const [total, items] = await prisma.$transaction([
     prisma.user.count({ where }),
     prisma.user.findMany({
       where,
       select: publicUserSelect,
-      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      orderBy: [{ status: "asc" }, { createdAt: "desc" }, { id: "desc" }],
       skip: params.skip,
       take: params.limit,
     }),
@@ -128,7 +143,7 @@ export async function findUserById(id: string) {
     where: { id },
     select: publicUserSelect,
   });
-  if (!user) throw new ApiError(404, "User not found");
+  if (!user) throw new ApiError(404, t("user.notFound"));
   return user;
 }
 
@@ -137,19 +152,19 @@ async function getRoles(roleIds: string[]) {
   const roles = await prisma.role.findMany({
     where: { id: { in: uniqueIds } },
   });
-  if (roles.length !== uniqueIds.length) throw new ApiError(400, "One or more roles do not exist");
+  if (roles.length !== uniqueIds.length) throw new ApiError(400, t("user.rolesNotExist"));
   return roles;
 }
 
 function normalizeInput(input: UserInput) {
   const email = input.email.trim().toLowerCase();
   const name = input.name.trim();
-  if (!email) throw new ApiError(400, "Email is required");
-  if (email.length > 150) throw new ApiError(400, "Email must not exceed 150 characters");
-  if (!name) throw new ApiError(400, "Name is required");
-  if (name.length > 100) throw new ApiError(400, "Name must not exceed 100 characters");
+  if (!email) throw new ApiError(400, t("user.emailRequired"));
+  if (email.length > 150) throw new ApiError(400, t("user.emailMaxLength"));
+  if (!name) throw new ApiError(400, t("user.nameRequired"));
+  if (name.length > 100) throw new ApiError(400, t("user.nameMaxLength"));
   if (input.password !== undefined && input.password !== null && input.password.length < 6) {
-    throw new ApiError(400, "Password must contain at least 6 characters");
+    throw new ApiError(400, t("user.passwordMinLength"));
   }
   return { email, name };
 }
@@ -157,28 +172,18 @@ function normalizeInput(input: UserInput) {
 function validateStaffInput(
   input: UserInput,
   email: string,
-  roles: Array<{ name: string }>,
+  isStudent: boolean,
   requirePassword: boolean,
 ) {
-  const isStudent = roles.some((role) => role.name === "STUDENT");
-  const staffRoles = roles.filter((role) => STAFF_ROLE_NAMES.has(role.name));
-  if (isStudent || staffRoles.length === 0) return;
+  if (isStudent) return;
 
-  if (roles.length !== 1 || staffRoles.length !== 1) {
-    throw new ApiError(
-      400,
-      "Staff accounts must have exactly one supported staff role",
-      "STAFF_ROLE_INVALID",
-      { roleIds: ["Select either EVENT_ORGANIZER or STUDENT_AFFAIRS"] },
-    );
-  }
   if (!STAFF_EMAIL_PATTERN.test(email)) {
-    throw new ApiError(400, "Staff email must use the @tdtu.edu.vn domain", "STAFF_EMAIL_INVALID", {
+    throw new ApiError(400, t("user.staffEmailDomain"), "STAFF_EMAIL_INVALID", {
       email: ["Staff email must use the @tdtu.edu.vn domain"],
     });
   }
   if (requirePassword && !input.password) {
-    throw new ApiError(400, "Password is required for staff accounts", "STAFF_PASSWORD_REQUIRED", {
+    throw new ApiError(400, t("user.staffPasswordRequired"), "STAFF_PASSWORD_REQUIRED", {
       password: ["Password is required for staff accounts"],
     });
   }
@@ -192,22 +197,21 @@ function validateStaffInput(
   }
 }
 
-export async function createUser(input: UserInput) {
+export async function createUser(actorId: string, input: UserInput) {
   const { email, name } = normalizeInput(input);
-  const roles = await getRoles(input.roleIds);
-  const isStudent = roles.some((role) => role.name === "STUDENT");
-  validateStaffInput(input, email, roles, true);
+  const isStudent = Boolean(input.studentCode?.trim());
+  const roles = await assertAssignableRoles(actorId, input.roleIds);
+  validateStaffInput(input, email, isStudent, true);
   const studentCode = input.studentCode?.trim();
-  if (isStudent && !studentCode)
-    throw new ApiError(400, "studentCode is required for STUDENT role");
-  const password = input.password ? await bcrypt.hash(input.password, 12) : null;
+  if (isStudent && !studentCode) throw new ApiError(400, t("user.studentCodeRequiredForStudent"));
+  const password = await bcrypt.hash(input.password?.trim() || "123456", 12);
   if (!isStudent && input.primaryFacultyId) {
     const faculty = await prisma.faculty.findUnique({
       where: { id: input.primaryFacultyId },
       select: { id: true },
     });
     if (!faculty)
-      throw new ApiError(400, "Primary faculty does not exist", "STAFF_FACULTY_NOT_FOUND", {
+      throw new ApiError(400, t("user.primaryFacultyNotExist"), "STAFF_FACULTY_NOT_FOUND", {
         primaryFacultyId: ["Primary faculty does not exist"],
       });
   }
@@ -219,6 +223,7 @@ export async function createUser(input: UserInput) {
           email,
           name,
           password,
+          isStudent,
           primaryFacultyId: isStudent ? null : (input.primaryFacultyId ?? null),
         },
       });
@@ -244,35 +249,36 @@ export async function createUser(input: UserInput) {
   }
 }
 
-export async function updateUser(id: string, input: UserInput) {
+export async function updateUser(actorId: string, id: string, input: UserInput) {
   const current = await prisma.user.findUnique({
     where: { id },
-    include: { student: true },
+    include: { student: true, userRoles: { select: { roleId: true } } },
   });
-  if (!current) throw new ApiError(404, "User not found");
+  if (!current) throw new ApiError(404, t("user.notFound"));
+  if (current.status === "DISABLED") throw new ApiError(400, t("user.disabledAccountCannotEdit"));
 
   const { email, name } = normalizeInput(input);
-  let roles = await getRoles(input.roleIds);
-  const keepsStudentOrganizerRole =
-    Boolean(current.student) && roles.some((role) => role.name === "EVENT_ORGANIZER");
-  if (keepsStudentOrganizerRole && !roles.some((role) => role.name === "STUDENT")) {
-    const studentRole = await prisma.role.findUnique({ where: { name: "STUDENT" } });
-    if (!studentRole) throw new ApiError(500, "STUDENT role does not exist");
-    roles = [...roles, studentRole];
+  const roles = await assertAssignableRoles(actorId, input.roleIds, {
+    currentRoleIds: current.userRoles.map((ur) => ur.roleId),
+  });
+  if (actorId === id) {
+    const currentRoleIds = new Set(current.userRoles.map((ur) => ur.roleId));
+    const nextRoleIds = new Set(roles.map((r) => r.id));
+    const sameRoles =
+      currentRoleIds.size === nextRoleIds.size &&
+      [...currentRoleIds].every((roleId) => nextRoleIds.has(roleId));
+    if (!sameRoles) {
+      throw new ApiError(403, t("user.cannotAssignOwnRoles"));
+    }
   }
-  if (current.student && roles.some((role) => role.name === "STUDENT_AFFAIRS")) {
-    throw new ApiError(400, "Student accounts cannot be assigned the STUDENT_AFFAIRS role");
-  }
-  const isStudent = roles.some((role) => role.name === "STUDENT");
-  validateStaffInput(input, email, roles, false);
-  const isAdmin = roles.some((role) => role.name === "ADMIN");
-  if (current.email === "admin" && (email !== "admin" || !isAdmin)) {
-    throw new ApiError(400, "The default admin account must keep its email and ADMIN role");
+  const isStudent = current.isStudent;
+  validateStaffInput(input, email, isStudent, false);
+  if (current.email === "admin" && (email !== "admin" || roles.length === 0)) {
+    throw new ApiError(400, t("user.defaultAdminMustKeepEmailAndRole"));
   }
 
   const studentCode = input.studentCode?.trim() || current.student?.studentCode;
-  if (isStudent && !studentCode)
-    throw new ApiError(400, "studentCode is required for STUDENT role");
+  if (isStudent && !studentCode) throw new ApiError(400, t("user.studentCodeRequiredForStudent"));
   const password = input.password ? await bcrypt.hash(input.password, 12) : undefined;
   if (!isStudent && input.primaryFacultyId) {
     const faculty = await prisma.faculty.findUnique({
@@ -280,7 +286,7 @@ export async function updateUser(id: string, input: UserInput) {
       select: { id: true },
     });
     if (!faculty)
-      throw new ApiError(400, "Primary faculty does not exist", "STAFF_FACULTY_NOT_FOUND", {
+      throw new ApiError(400, t("user.primaryFacultyNotExist"), "STAFF_FACULTY_NOT_FOUND", {
         primaryFacultyId: ["Primary faculty does not exist"],
       });
   }
@@ -292,11 +298,7 @@ export async function updateUser(id: string, input: UserInput) {
         data: {
           email,
           name,
-          primaryFacultyId: isStudent
-            ? keepsStudentOrganizerRole
-              ? current.primaryFacultyId
-              : null
-            : (input.primaryFacultyId ?? null),
+          primaryFacultyId: isStudent ? null : (input.primaryFacultyId ?? null),
           ...(password ? { password } : {}),
         },
       });
@@ -327,15 +329,14 @@ export async function updateUser(id: string, input: UserInput) {
 
 export async function deleteUser(actorUserId: string, id: string) {
   if (actorUserId === id) {
-    throw new ApiError(409, "You cannot delete your own account");
+    throw new ApiError(409, t("user.cannotDeleteSelf"));
   }
   const user = await prisma.user.findUnique({
     where: { id },
     select: { email: true, student: { select: { id: true } } },
   });
-  if (!user) throw new ApiError(404, "User not found");
-  if (user.email === "admin")
-    throw new ApiError(400, "The default admin account cannot be deleted");
+  if (!user) throw new ApiError(404, t("user.notFound"));
+  if (user.email === "admin") throw new ApiError(400, t("user.defaultAdminCannotDelete"));
   if (user.student) {
     await deleteStudentAccount({ actorUserId, targetUserId: id });
     return;
@@ -355,16 +356,20 @@ export async function setStaffStatus(
   id: string,
   status: "ACTIVE" | "DISABLED",
 ) {
-  if (actorUserId === id) throw new ApiError(409, "You cannot change your own status");
+  if (status === "ACTIVE") throw new ApiError(400, t("user.disabledAccountCannotReactivate"));
+  if (actorUserId === id) throw new ApiError(409, t("user.cannotChangeOwnStatus"));
   const staff = await prisma.user.findFirst({
     where: {
       id,
-      userRoles: { some: { role: { name: { in: [...STAFF_ROLE_NAME_LIST] } } } },
-      NOT: { userRoles: { some: { role: { name: "ADMIN" } } } },
+      NOT: {
+        userRoles: {
+          some: { role: { rolePermissions: { some: { permission: { permission: "*" } } } } },
+        },
+      },
     },
     select: { id: true },
   });
-  if (!staff) throw new ApiError(404, "Staff member not found");
+  if (!staff) throw new ApiError(404, t("user.staffNotFound"));
   const updated = await prisma.$transaction(async (transaction) => {
     const user = await transaction.user.update({
       where: { id },
@@ -397,8 +402,8 @@ export async function setStaffStatuses(
 function mapPrismaError(error: unknown): Error {
   const code = (error as { code?: string }).code;
   if (code === "P2002")
-    return new ApiError(409, "Email or student code already exists", "USER_ALREADY_EXISTS");
-  if (code === "P2003") return new ApiError(400, "Referenced class does not exist");
-  if (code === "P2025") return new ApiError(404, "User or related resource not found");
+    return new ApiError(409, t("user.emailOrStudentCodeExists"), "USER_ALREADY_EXISTS");
+  if (code === "P2003") return new ApiError(400, t("user.referencedClassNotExist"));
+  if (code === "P2025") return new ApiError(404, t("user.userOrRelatedNotFound"));
   return error instanceof Error ? error : new Error("Unknown database error");
 }

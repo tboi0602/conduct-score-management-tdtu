@@ -6,6 +6,7 @@ type Messages = (typeof adminMessages)["vi"];
 type ValidationKey =
   | "invalidFields"
   | "invalidPoints"
+  | "defaultPointsExceedMax"
   | "invalidTime"
   | "invalidRegistrationTime"
   | "registrationEndsAfterEventStarts"
@@ -65,8 +66,13 @@ function pointsInput(form: FormData, key: string): number {
 export function criteriaPayload(form: FormData): CriteriaPayload {
   const maxPoints = pointsInput(form, "maxPoints");
   const defaultPoints = pointsInput(form, "defaultPoints");
-  if (defaultPoints > maxPoints) throw new FormValidationError("invalidPoints");
-  return { title: requiredText(form, "title"), maxPoints, defaultPoints };
+  if (defaultPoints > maxPoints) throw new FormValidationError("defaultPointsExceedMax");
+  return {
+    title: requiredText(form, "title"),
+    maxPoints,
+    defaultPoints,
+    isBonus: form.get("isBonus") === "on",
+  };
 }
 
 export function eventPayload(form: FormData): EventPayload {

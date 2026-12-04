@@ -1,6 +1,7 @@
 import type { OrganizingUnitType, Prisma } from "@prisma/client";
 import { prisma } from "@config/prisma";
 import { ApiError } from "@utils/ApiError";
+import { t } from "../../i18n";
 import { runBulkAction } from "@utils/bulkAction";
 import { createPaginationMeta, type PaginationParams } from "@utils/pagination";
 import { mapCrudError } from "@utils/crudError";
@@ -70,7 +71,9 @@ export async function listOrganizers(
     prisma.organizingUnit.findMany({
       where,
       select,
-      orderBy: [{ type: "asc" }, { code: "asc" }, { id: "asc" }],
+      // Postgres sorts enums by declaration order and CLUB is declared last, so descending puts
+      // user-created clubs ahead of the system-generated units.
+      orderBy: [{ type: "desc" }, { code: "asc" }, { id: "asc" }],
       skip: params.skip,
       take: params.limit,
     }),
@@ -84,7 +87,7 @@ export async function createClub(input: ClubInput) {
       where: { id: input.facultyId },
       select: { id: true },
     });
-    if (!exists) throw new ApiError(409, "Faculty does not exist");
+    if (!exists) throw new ApiError(409, t("organizers.facultyNotExist"));
   }
   return prisma.organizingUnit
     .create({
@@ -123,9 +126,9 @@ export async function deleteClub(id: string) {
     where: { id },
     select: { type: true, _count: { select: { events: true } } },
   });
-  if (!current) throw new ApiError(404, "Organizing unit not found");
-  if (current.type !== "CLUB") throw new ApiError(400, "System organizing units cannot be deleted");
-  if (current._count.events > 0) throw new ApiError(409, "Organizing unit is used by events");
+  if (!current) throw new ApiError(404, t("organizers.notFound"));
+  if (current.type !== "CLUB") throw new ApiError(400, t("organizers.systemCannotDelete"));
+  if (current._count.events > 0) throw new ApiError(409, t("organizers.usedByEvents"));
   await prisma.organizingUnit.delete({ where: { id } }).catch(mapCrudError);
 }
 

@@ -9,6 +9,7 @@ import { redisClient } from "@redis";
 import { eventScope, type EventAccess } from "@services/events/event-access.service";
 import { createAttendanceQrToken } from "@utils/attendanceQr";
 import { ApiError } from "@utils/ApiError";
+import { t } from "../../../i18n";
 const ACTIVE_SESSION_TTL_SECONDS = 24 * 60 * 60;
 const ORGANIZER_MAX_ACCURACY_METERS = env.attendanceOrganizerMaxAccuracyMeters;
 export const activeSessionKey = (eventId: string) => `attendance:active-session:${eventId}`;
@@ -25,7 +26,7 @@ export function validateCoordinates(input: Coordinates): void {
     !Number.isFinite(input.accuracyMeters) ||
     input.accuracyMeters <= 0
   )
-    throw new ApiError(400, "Invalid device coordinates");
+    throw new ApiError(400, t("attendance.invalidCoordinates"));
 }
 
 export async function managedEvent(eventId: string, access: EventAccess) {
@@ -42,7 +43,7 @@ export async function managedEvent(eventId: string, access: EventAccess) {
       timeEnd: true,
     },
   });
-  if (!event) throw new ApiError(404, "Event not found");
+  if (!event) throw new ApiError(404, t("attendance.eventNotFound"));
   return event;
 }
 
@@ -51,13 +52,13 @@ export function assertAttendanceWindow(
   now = new Date(),
 ) {
   if (now < event.timeStart)
-    throw new ApiError(409, "Attendance has not opened yet", "ATTENDANCE_NOT_STARTED");
-  if (now >= event.timeEnd) throw new ApiError(409, "Attendance has ended", "ATTENDANCE_ENDED");
+    throw new ApiError(409, t("attendance.notStarted"), "ATTENDANCE_NOT_STARTED");
+  if (now >= event.timeEnd) throw new ApiError(409, t("attendance.ended"), "ATTENDANCE_ENDED");
 }
 
 export function assertAttendanceStarted(event: { timeStart: Date }, now = new Date()) {
   if (now < event.timeStart)
-    throw new ApiError(409, "Attendance has not opened yet", "ATTENDANCE_NOT_STARTED");
+    throw new ApiError(409, t("attendance.notStarted"), "ATTENDANCE_NOT_STARTED");
 }
 
 export function outboxData(
@@ -76,22 +77,22 @@ export async function openSession(
   coordinates: Coordinates,
 ) {
   if (redisClient.getClient().status !== "ready" || !rabbitClient.isConnected()) {
-    throw new ApiError(503, "Attendance processing service is temporarily unavailable");
+    throw new ApiError(503, t("attendance.serviceUnavailable"));
   }
   validateCoordinates(coordinates);
   if (coordinates.accuracyMeters > ORGANIZER_MAX_ACCURACY_METERS) {
     throw new ApiError(
       409,
-      `Organizer location accuracy must be ${ORGANIZER_MAX_ACCURACY_METERS} meters or better`,
+      t("attendance.organizerAccuracyTooLow", { meters: ORGANIZER_MAX_ACCURACY_METERS }),
     );
   }
   const event = await managedEvent(eventId, access);
   if (event.deliveryMode !== "OFFLINE") {
-    throw new ApiError(409, "Online events do not use QR attendance", "ONLINE_QR_NOT_AVAILABLE");
+    throw new ApiError(409, t("attendance.onlineQrNotAvailable"), "ONLINE_QR_NOT_AVAILABLE");
   }
   assertAttendanceWindow(event);
   if (event.checkInMode === "ONE_WAY" && direction === "CHECK_OUT")
-    throw new ApiError(409, "One-way events do not support check-out");
+    throw new ApiError(409, t("attendance.oneWayNoCheckout"));
   const correlationId = randomUUID();
   const now = new Date();
   const session = await prisma.$transaction(async (tx) => {
@@ -131,7 +132,7 @@ export async function openSession(
       where: { id: session.id },
       data: { status: "CLOSED", closedAt: new Date(), closedByUserId: access.userId },
     });
-    throw new ApiError(503, "Attendance realtime service is unavailable");
+    throw new ApiError(503, t("attendance.realtimeUnavailable"));
   }
   return session;
 }
@@ -142,7 +143,7 @@ export async function closeSession(access: EventAccess, eventId: string) {
     where: { eventId, status: "OPEN" },
     orderBy: { openedAt: "desc" },
   });
-  if (!current) throw new ApiError(409, "No active attendance session");
+  if (!current) throw new ApiError(409, t("attendance.noActiveSession"));
   const correlationId = randomUUID();
   const closedAt = new Date();
   const closed = await prisma.$transaction(async (tx) => {
@@ -172,7 +173,7 @@ export async function closeSession(access: EventAccess, eventId: string) {
 export async function getActiveSession(access: EventAccess, eventId: string) {
   const event = await managedEvent(eventId, access);
   if (event.deliveryMode !== "OFFLINE") {
-    throw new ApiError(409, "Online events do not use QR attendance", "ONLINE_QR_NOT_AVAILABLE");
+    throw new ApiError(409, t("attendance.onlineQrNotAvailable"), "ONLINE_QR_NOT_AVAILABLE");
   }
   assertAttendanceStarted(event);
   return prisma.attendanceSession.findFirst({
@@ -184,10 +185,10 @@ export async function getActiveSession(access: EventAccess, eventId: string) {
 
 export async function getQr(access: EventAccess, eventId: string) {
   const session = await getActiveSession(access, eventId);
-  if (!session) throw new ApiError(409, "No active attendance session");
+  if (!session) throw new ApiError(409, t("attendance.noActiveSession"));
   assertAttendanceWindow(session.event);
   const activeId = await redisClient.getClient().get(activeSessionKey(eventId));
-  if (activeId !== session.id) throw new ApiError(503, "Attendance session cache is unavailable");
+  if (activeId !== session.id) throw new ApiError(503, t("attendance.sessionCacheUnavailable"));
   const qr = createAttendanceQrToken(session.id);
   const origin = env.clientOrigin;
   const query = new URLSearchParams({

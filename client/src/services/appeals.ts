@@ -1,8 +1,28 @@
-import { authHttp } from "@/services/http";
+import { authHttp, HttpError } from "@/services/http";
 import type { PaginatedResponse } from "@/types/admin";
 import type { AppealEvent, AppealStatus, AttendanceAppeal, EvidenceUpload } from "@/types/appeal";
 
 const json = { "Content-Type": "application/json" };
+
+function uploadErrorMessage(text: string, fallback: string): string {
+  try {
+    const body = JSON.parse(text) as {
+      error?: { message?: unknown } | string;
+      message?: unknown;
+    } | null;
+    const message =
+      typeof body?.error === "string" ? body.error : (body?.error?.message ?? body?.message);
+    return typeof message === "string" && message.trim() ? message : fallback;
+  } catch {
+    // S3 presigned uploads return XML errors rather than the API's JSON envelope.
+    if (typeof DOMParser !== "undefined") {
+      const document = new DOMParser().parseFromString(text, "application/xml");
+      return document.querySelector("Error > Message")?.textContent?.trim() || fallback;
+    }
+    return fallback;
+  }
+}
+
 export const appealService = {
   eligible: () => authHttp<{ ok: true; data: AppealEvent[] }>("/api/v1/appeals/me/events"),
   upload: (mime: string) =>
@@ -11,12 +31,17 @@ export const appealService = {
       headers: json,
       body: JSON.stringify({ mime }),
     }),
-  uploadEvidenceFile: async (upload: EvidenceUpload, file: File) => {
+  uploadEvidenceFile: async (upload: EvidenceUpload, file: File, fallbackMessage: string) => {
     const form = new FormData();
     Object.entries(upload.fields).forEach(([key, value]) => form.append(key, value));
     form.append("file", file);
-    const response = await fetch(upload.url, { method: "POST", body: form });
-    if (!response.ok) throw new Error("EVIDENCE_UPLOAD_FAILED");
+    const response = await fetch(upload.url, { method: "POST", body: form }).catch(() => {
+      throw new Error(fallbackMessage);
+    });
+    if (!response.ok) {
+      const message = uploadErrorMessage(await response.text(), fallbackMessage);
+      throw new HttpError(response.status, message, "EVIDENCE_UPLOAD_FAILED");
+    }
   },
   create: (payload: {
     eventId: string;

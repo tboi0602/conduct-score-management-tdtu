@@ -4,10 +4,9 @@ import { prisma } from "@config/prisma";
 import { invalidateDashboardCache } from "@modules/dashboard";
 import { redisClient } from "@redis";
 import { ApiError } from "@utils/ApiError";
+import { t } from "../../i18n";
 
-const STAFF_ROLE_NAMES = ["ADMIN", "EVENT_ORGANIZER", "STUDENT_AFFAIRS"] as const;
-
-type LockedUser = { id: string; email: string };
+type LockedUser = { id: string; email: string; isStudent: boolean };
 type LockedStudent = { id: string; facultyId: string | null };
 type ActiveRegistration = { eventId: string; facultyId: string | null };
 
@@ -23,21 +22,21 @@ export async function deleteStudentAccount({
   facultyScopeId,
 }: DeleteStudentAccountOptions): Promise<void> {
   if (actorUserId === targetUserId) {
-    throw new ApiError(409, "You cannot delete your own account", "CANNOT_DELETE_SELF");
+    throw new ApiError(409, t("user.cannotDeleteSelf"), "CANNOT_DELETE_SELF");
   }
 
   const affectedFacultyIds = await prisma.$transaction(
     async (tx) => {
       const users = await tx.$queryRaw<LockedUser[]>(Prisma.sql`
-        SELECT "id", "email"
+        SELECT "id", "email", "isStudent"
         FROM "users"
         WHERE "id" = ${targetUserId}::uuid
         FOR UPDATE
       `);
       const user = users[0];
-      if (!user) throw new ApiError(404, "Student account not found", "STUDENT_NOT_FOUND");
+      if (!user) throw new ApiError(404, t("user.studentNotFound"), "STUDENT_NOT_FOUND");
       if (user.email === "admin") {
-        throw new ApiError(400, "The default admin account cannot be deleted");
+        throw new ApiError(400, t("user.defaultAdminCannotDelete"));
       }
 
       const students = await tx.$queryRaw<LockedStudent[]>(Prisma.sql`
@@ -49,28 +48,13 @@ export async function deleteStudentAccount({
         FOR UPDATE OF s
       `);
       const student = students[0];
-      if (!student) throw new ApiError(404, "Student account not found", "STUDENT_NOT_FOUND");
+      if (!student) throw new ApiError(404, t("user.studentNotFound"), "STUDENT_NOT_FOUND");
       if (facultyScopeId && student.facultyId !== facultyScopeId) {
-        throw new ApiError(
-          404,
-          "Student not found in your faculty scope",
-          "STUDENT_NOT_IN_FACULTY_SCOPE",
-        );
+        throw new ApiError(404, t("user.studentNotInFacultyScope"), "STUDENT_NOT_IN_FACULTY_SCOPE");
       }
 
-      const staffRole = await tx.userRole.findFirst({
-        where: {
-          userId: targetUserId,
-          role: { name: { in: [...STAFF_ROLE_NAMES] } },
-        },
-        select: { role: { select: { name: true } } },
-      });
-      if (staffRole) {
-        throw new ApiError(
-          409,
-          "Remove the staff role before deleting this student account",
-          "STUDENT_HAS_STAFF_ROLE",
-        );
+      if (!user.isStudent) {
+        throw new ApiError(409, t("user.onlyStudentAccountsHere"), "STUDENT_HAS_STAFF_ROLE");
       }
 
       const registrations = await tx.$queryRaw<ActiveRegistration[]>(Prisma.sql`

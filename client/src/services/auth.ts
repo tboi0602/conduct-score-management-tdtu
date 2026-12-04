@@ -23,11 +23,11 @@ export async function loginAdmin(email: string, password: string) {
   return response.data;
 }
 
-export async function loginWithGoogle(credential: string, mode: LoginMode) {
-  const response = await http<ApiResponse<AuthSession>>("/api/v1/auth/google", {
+export async function loginStudent(studentCode: string, password: string) {
+  const response = await http<ApiResponse<AuthSession>>("/api/v1/auth/student/login", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ credential, mode }),
+    body: JSON.stringify({ studentCode, password }),
   });
 
   return response.data;
@@ -45,4 +45,17 @@ export async function switchAccessMode(mode: LoginMode) {
 
 export async function logoutSession() {
   await http<void>("/api/v1/auth/logout", { method: "POST" });
+}
+
+export async function updateLanguage(language: "vi" | "en") {
+  const response = await authHttp<ApiResponse<{ id: string; language: "vi" | "en" }>>(
+    "/api/v1/auth/me/language",
+    {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ language }),
+    },
+  );
+
+  return response.data;
 }

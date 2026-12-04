@@ -101,7 +101,6 @@ export async function listRecommendedEvents(
     name: filters.search ? { contains: filters.search, mode: "insensitive" } : undefined,
     criteriaId: filters.criteriaId,
     organizerId: filters.organizerId,
-    type: filters.type,
     deliveryMode: filters.deliveryMode,
     checkInMode: filters.checkInMode,
     timeStart: { gte: filters.startsFrom, lte: filters.startsTo },

@@ -1,5 +1,7 @@
-import type { PrismaClient, Ranking, AttendanceStatus } from "@prisma/client";
+import type { PrismaClient, AttendanceStatus } from "@prisma/client";
 import bcrypt from "bcryptjs";
+
+import { seedDemoConductScore } from "./demo-conduct-score.seed";
 
 const demoStudents = [
   ["Nguyễn Minh Anh", "student01@tdtu.edu.vn", "SV20260001"],
@@ -16,17 +18,9 @@ const demoStudents = [
   ["Huỳnh Đức Long", "student12@tdtu.edu.vn", "SV20260012"],
 ] as const;
 
-const rankingFor = (score: number): Ranking => {
-  if (score >= 90) return "EXCELLENT";
-  if (score >= 80) return "GOOD";
-  if (score >= 65) return "FAIR";
-  if (score >= 50) return "AVERAGE";
-  return "POOR";
-};
-
 export async function seedDemoData(prisma: PrismaClient): Promise<void> {
-  const [studentRole, semester, classes, events, criteria] = await Promise.all([
-    prisma.role.findUniqueOrThrow({ where: { name: "STUDENT" } }),
+  const [studentRole, semester, classes, events] = await Promise.all([
+    prisma.role.findUniqueOrThrow({ where: { code: "STUDENT" } }),
     prisma.semester.findUniqueOrThrow({ where: { year_type: { year: 2026, type: "HK1" } } }),
     prisma.class.findMany({ take: 12, orderBy: { code: "asc" }, select: { id: true } }),
     prisma.event.findMany({
@@ -42,7 +36,6 @@ export async function seedDemoData(prisma: PrismaClient): Promise<void> {
         deliveryMode: true,
       },
     }),
-    prisma.criteria.findMany({ take: 5, orderBy: { createdAt: "asc" }, select: { id: true } }),
   ]);
 
   const password = await bcrypt.hash("student", 12);
@@ -58,8 +51,8 @@ export async function seedDemoData(prisma: PrismaClient): Promise<void> {
   for (const [index, [name, email, studentCode]] of demoStudents.entries()) {
     const user = await prisma.user.upsert({
       where: { email },
-      update: { name, password, status: "ACTIVE", primaryFacultyId: null },
-      create: { email, name, password, status: "ACTIVE" },
+      update: { name, password, isStudent: true, status: "ACTIVE", primaryFacultyId: null },
+      create: { email, name, password, isStudent: true, status: "ACTIVE" },
     });
     await prisma.userRole.upsert({
       where: { userId_roleId: { userId: user.id, roleId: studentRole.id } },
@@ -88,56 +81,21 @@ export async function seedDemoData(prisma: PrismaClient): Promise<void> {
 
   for (const [studentIndex, student] of students.entries()) {
     const score = 42 + ((studentIndex * 11) % 56);
-    const conductScore = await prisma.conductScore.upsert({
-      where: { studentId_semesterId: { studentId: student.id, semesterId: semester.id } },
-      update: {
-        totalScore: score,
-        ranking: rankingFor(score),
-        status: studentIndex % 4 === 0 ? "FINAL" : "DRAFT",
-      },
-      create: {
-        studentId: student.id,
-        semesterId: semester.id,
-        totalScore: score,
-        ranking: rankingFor(score),
-        status: studentIndex % 4 === 0 ? "FINAL" : "DRAFT",
-      },
+    const totalScore = await seedDemoConductScore(prisma, {
+      student,
+      semesterId: semester.id,
+      targetScore: score,
+      status: studentIndex % 4 === 0 ? "FINAL" : "DRAFT",
     });
 
-    const criteriaId = criteria[studentIndex % Math.max(criteria.length, 1)]?.id;
-    if (criteriaId) {
-      await prisma.conductScoreCriterionTotal.upsert({
-        where: { conductScoreId_criteriaId: { conductScoreId: conductScore.id, criteriaId } },
-        update: { rawScore: score, cappedScore: Math.min(score, 20) },
-        create: {
-          conductScoreId: conductScore.id,
-          criteriaId,
-          rawScore: score,
-          cappedScore: Math.min(score, 20),
-        },
-      });
-      await prisma.conductScoreEntry.upsert({
-        where: { idempotencyKey: `demo-default-${student.studentCode}` },
-        update: { points: score, criteriaId },
-        create: {
-          conductScoreId: conductScore.id,
-          criteriaId,
-          points: score,
-          source: "DEFAULT_CRITERION",
-          reason: "Dữ liệu điểm mẫu học kỳ HK1 2026",
-          idempotencyKey: `demo-default-${student.studentCode}`,
-        },
-      });
-    }
-
-    if (score < 80) {
+    if (totalScore < 80) {
       await prisma.conductScoreWarning.upsert({
         where: { studentId_semesterId: { studentId: student.id, semesterId: semester.id } },
-        update: { observedScore: score, threshold: 80, status: "ACTIVE", resolvedAt: null },
+        update: { observedScore: totalScore, threshold: 80, status: "ACTIVE", resolvedAt: null },
         create: {
           studentId: student.id,
           semesterId: semester.id,
-          observedScore: score,
+          observedScore: totalScore,
           threshold: 80,
         },
       });

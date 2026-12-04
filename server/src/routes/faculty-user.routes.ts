@@ -6,6 +6,11 @@ import { asyncHandler } from "@utils/asyncHandler";
 const router = Router();
 router.use(authenticate);
 router.get("/", requirePermission("student.read"), asyncHandler(controller.list));
+router.get(
+  "/assignable-roles",
+  requirePermission("student.read"),
+  asyncHandler(controller.assignableRoles),
+);
 router.post("/", requirePermission("student.create"), asyncHandler(controller.create));
 router.delete(
   "/students/bulk",

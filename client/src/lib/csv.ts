@@ -4,6 +4,9 @@ export function parseCsv(text: string): string[][] {
   let row: string[] = [];
   let value = "";
   let quoted = false;
+  // Excel in some locales (including Vietnamese) separates CSV columns with semicolons.
+  const header = source.split(/\r?\n/, 1)[0];
+  const delimiter = header.includes(";") && !header.includes(",") ? ";" : ",";
 
   const pushValue = () => {
     row.push(value);
@@ -28,7 +31,7 @@ export function parseCsv(text: string): string[][] {
       continue;
     }
 
-    if (!quoted && character === ",") {
+    if (!quoted && character === delimiter) {
       pushValue();
       continue;
     }

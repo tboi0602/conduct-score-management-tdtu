@@ -1,6 +1,7 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@config/prisma";
 import { ApiError } from "@utils/ApiError";
+import { t } from "../../i18n";
 import { mapCrudError } from "@utils/crudError";
 import { createPaginationMeta, type PaginationParams } from "@utils/pagination";
 
@@ -81,7 +82,7 @@ export async function create(kind: AcademicKind, input: AcademicInput) {
       })
       .catch(mapCrudError);
   if (kind === "majors") {
-    if (!input.facultyId) throw new ApiError(400, "facultyId is required");
+    if (!input.facultyId) throw new ApiError(400, t("academic.facultyIdRequired"));
     return prisma.major
       .create({
         data: { code: input.code, name: input.name, facultyId: input.facultyId },
@@ -89,11 +90,11 @@ export async function create(kind: AcademicKind, input: AcademicInput) {
       })
       .catch(mapCrudError);
   }
-  if (!input.majorId) throw new ApiError(400, "majorId is required");
+  if (!input.majorId) throw new ApiError(400, t("academic.majorIdRequired"));
   return prisma
     .$transaction(async (tx) => {
       const major = await tx.major.findUnique({ where: { id: input.majorId! } });
-      if (!major) throw new ApiError(409, "Major does not exist");
+      if (!major) throw new ApiError(409, t("academic.majorNotExist"));
       const item = await tx.class.create({
         data: { code: input.code, name: input.name, majorId: input.majorId! },
       });
@@ -126,7 +127,7 @@ export async function update(kind: AcademicKind, id: string, input: AcademicInpu
       })
       .catch(mapCrudError);
   if (kind === "majors") {
-    if (!input.facultyId) throw new ApiError(400, "facultyId is required");
+    if (!input.facultyId) throw new ApiError(400, t("academic.facultyIdRequired"));
     const inUse = await prisma.class.count({
       where: { majorId: id, organizingUnit: { events: { some: {} } } },
     });
@@ -135,7 +136,7 @@ export async function update(kind: AcademicKind, id: string, input: AcademicInpu
       (await prisma.major.findUnique({ where: { id }, select: { facultyId: true } }))?.facultyId !==
         input.facultyId
     )
-      throw new ApiError(409, "Cannot move a major with classes used by events");
+      throw new ApiError(409, t("academic.cannotMoveMajorUsedByEvents"));
     return prisma
       .$transaction(async (tx) => {
         const item = await tx.major.update({
@@ -151,18 +152,18 @@ export async function update(kind: AcademicKind, id: string, input: AcademicInpu
       })
       .catch(mapCrudError);
   }
-  if (!input.majorId) throw new ApiError(400, "majorId is required");
+  if (!input.majorId) throw new ApiError(400, t("academic.majorIdRequired"));
   return prisma
     .$transaction(async (tx) => {
       const current = await tx.class.findUnique({
         where: { id },
         include: { organizingUnit: { include: { _count: { select: { events: true } } } } },
       });
-      if (!current) throw new ApiError(404, "Class not found");
+      if (!current) throw new ApiError(404, t("academic.classNotFound"));
       const major = await tx.major.findUnique({ where: { id: input.majorId! } });
-      if (!major) throw new ApiError(409, "Major does not exist");
+      if (!major) throw new ApiError(409, t("academic.majorNotExist"));
       if (current.organizingUnit?._count.events && current.majorId !== input.majorId)
-        throw new ApiError(409, "Cannot move a class used by events");
+        throw new ApiError(409, t("academic.cannotMoveClassUsedByEvents"));
       const item = await tx.class.update({
         where: { id },
         data: { code: input.code, name: input.name, majorId: input.majorId! },
@@ -182,9 +183,9 @@ export async function remove(kind: AcademicKind, id: string) {
       where: { id },
       include: { _count: { select: { majors: true, primaryUsers: true, organizingUnits: true } } },
     });
-    if (!item) throw new ApiError(404, "Faculty not found");
+    if (!item) throw new ApiError(404, t("academic.facultyNotFound"));
     if (item._count.majors || item._count.primaryUsers || item._count.organizingUnits > 1)
-      throw new ApiError(409, "Faculty is in use");
+      throw new ApiError(409, t("academic.facultyInUse"));
     await prisma.$transaction([
       prisma.organizingUnit.deleteMany({ where: { type: "FACULTY", facultyId: id } }),
       prisma.faculty.delete({ where: { id } }),
@@ -196,8 +197,8 @@ export async function remove(kind: AcademicKind, id: string) {
       where: { id },
       include: { _count: { select: { classes: true } } },
     });
-    if (!item) throw new ApiError(404, "Major not found");
-    if (item._count.classes) throw new ApiError(409, "Major is in use");
+    if (!item) throw new ApiError(404, t("academic.majorNotFound"));
+    if (item._count.classes) throw new ApiError(409, t("academic.majorInUse"));
     await prisma.major.delete({ where: { id } });
     return;
   }
@@ -208,9 +209,9 @@ export async function remove(kind: AcademicKind, id: string) {
       organizingUnit: { include: { _count: { select: { events: true } } } },
     },
   });
-  if (!item) throw new ApiError(404, "Class not found");
+  if (!item) throw new ApiError(404, t("academic.classNotFound"));
   if (item._count.students || item.organizingUnit?._count.events)
-    throw new ApiError(409, "Class is in use");
+    throw new ApiError(409, t("academic.classInUse"));
   await prisma.$transaction([
     prisma.organizingUnit.deleteMany({ where: { classId: id } }),
     prisma.class.delete({ where: { id } }),

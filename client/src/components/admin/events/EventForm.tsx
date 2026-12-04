@@ -3,7 +3,12 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { CustomSelect } from "@/components/ui/CustomSelect";
+import { Trash2 } from "lucide-react";
+import { Button } from "@/components/ui/Button";
+import { IconButton } from "@/components/ui/IconButton";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { DateTime24hInput } from "@/components/ui/DateTime24hInput";
+import { Input } from "@/components/ui/Input";
 import { EventOrganizerSelect } from "@/components/admin/events/EventOrganizerSelect";
 import { RichTextEditor } from "@/components/admin/events/RichTextEditor";
 import { EventReferenceSelect } from "@/components/admin/events/EventReferenceSelect";
@@ -11,6 +16,7 @@ import { ManagementError } from "@/components/admin/ManagementFeedback";
 import { inputClass, primaryButton, secondaryButton } from "@/components/admin/management-styles";
 import { useAdminTranslations } from "@/hooks/layout/useAdminTranslations";
 import { useAdminAccess } from "@/hooks/auth/useAdminAccess";
+import type { EventPrefill } from "@/hooks/events/useEventPrefill";
 import type { EventReference } from "@/hooks/events/useEventOptions";
 import { localDateTime } from "@/lib/event-form";
 import { queryKeys } from "@/lib/query-keys";
@@ -24,17 +30,25 @@ export function EventForm({
   error,
   onSubmit,
   onCancel,
+  prefill,
 }: {
   event: ManagedEvent | null;
   saving: boolean;
   error: unknown;
   onSubmit: (event: FormEvent<HTMLFormElement>) => void;
   onCancel: () => void;
+  /** Starting values of a new event suggested by event planning. */
+  prefill?: EventPrefill | null;
 }) {
   const { t } = useAdminTranslations();
+  const [imageError, setImageError] = useState<string | null>(null);
   const { profile } = useAdminAccess();
-  const [criterion, setCriterion] = useState<EventReference | null>(event?.criteria ?? null);
-  const [semester, setSemester] = useState<EventReference | null>(event?.semester ?? null);
+  const [criterion, setCriterion] = useState<EventReference | null>(
+    event?.criteria ?? prefill?.criteria ?? null,
+  );
+  const [semester, setSemester] = useState<EventReference | null>(
+    event?.semester ?? prefill?.semester ?? null,
+  );
   const [selectedFacultyId, setSelectedFacultyId] = useState<string>(() => {
     return event?.organizer?.facultyId ?? profile?.effectiveFaculty?.id ?? "";
   });
@@ -85,48 +99,40 @@ export function EventForm({
           defaultValue="false"
         />
         <fieldset disabled={saving} className="space-y-5">
-          <label className="block text-sm font-semibold text-[#263b58]">
-            {t.eventName}
-            <input
-              name="name"
+          <Input
+            label={t.eventName}
+            name="name"
+            required
+            maxLength={255}
+            defaultValue={event?.name ?? ""}
+          />
+          {deliveryMode === "OFFLINE" ? (
+            <Input
+              label={t.location}
+              name="location"
               required
               maxLength={255}
-              autoFocus
-              defaultValue={event?.name ?? ""}
-              className={inputClass}
+              defaultValue={event?.location ?? ""}
             />
-          </label>
-          {deliveryMode === "OFFLINE" ? (
-            <label className="block text-sm font-semibold text-[#263b58]">
-              {t.location}
-              <input
-                name="location"
-                required
-                maxLength={255}
-                defaultValue={event?.location ?? ""}
-                className={inputClass}
-              />
-            </label>
           ) : (
             <div className="grid gap-5 sm:grid-cols-2">
-              <label className="block text-sm font-semibold text-[#263b58]">
-                {t.googleFormUrl}
-                <input
+              <div>
+                <Input
+                  label={t.googleFormUrl}
                   name="googleFormUrl"
                   type="url"
                   required
                   maxLength={2048}
                   placeholder="https://forms.gle/..."
                   defaultValue={event?.googleFormUrl ?? ""}
-                  className={inputClass}
                 />
                 <span className="mt-2 block text-xs font-normal leading-5 text-[#66758a]">
                   {t.googleFormUrlHint}
                 </span>
-              </label>
-              <label className="block text-sm font-semibold text-[#263b58]">
-                {t.onlinePassingScore}
-                <input
+              </div>
+              <div>
+                <Input
+                  label={t.onlinePassingScore}
                   name="onlinePassingScore"
                   type="number"
                   required
@@ -135,22 +141,21 @@ export function EventForm({
                   readOnly={onlinePassingScoreLocked}
                   aria-readonly={onlinePassingScoreLocked}
                   defaultValue={event?.onlinePassingScore ?? ""}
-                  className={`${inputClass} ${onlinePassingScoreLocked ? "cursor-not-allowed bg-[#f1f4f8] text-[#66758a]" : ""}`}
                 />
                 <span className="mt-2 block text-xs font-normal leading-5 text-[#66758a]">
                   {onlinePassingScoreLocked
                     ? t.onlinePassingScoreLockedHint
                     : t.onlinePassingScoreHint}
                 </span>
-              </label>
+              </div>
             </div>
           )}
-          <div className="space-y-2 text-sm font-semibold text-[#263b58]">
+          <div className="space-y-1.5 text-sm font-semibold text-[#263b58]">
             <p>{t.detailDescription}</p>
             <input type="hidden" name="description" value={description} />
             <RichTextEditor value={description} onChange={setDescription} disabled={saving} />
           </div>
-          <div className="space-y-3 rounded-2xl border border-[#d9e2ed] bg-[#f8fafc] p-4 text-sm font-semibold text-[#263b58]">
+          <div className="space-y-3 rounded-lg border border-[#d9e2ed] bg-[#f8fafc] p-4 text-sm font-semibold text-[#263b58]">
             <div className="flex items-center justify-between">
               <p>Hình ảnh sự kiện (Gallery)</p>
               <label className="cursor-pointer rounded-xl bg-[#edf4fc] px-3 py-1.5 text-xs font-bold text-[#154a9b] transition hover:bg-[#dce9f8]">
@@ -165,9 +170,10 @@ export function EventForm({
                     const files = Array.from(e.target.files ?? []);
                     files.forEach((file) => {
                       if (file.size > 10 * 1024 * 1024) {
-                        window.alert(`Ảnh "${file.name}" vượt quá 10MB`);
+                        setImageError(t.imageTooLarge);
                         return;
                       }
+                      setImageError(null);
                       const reader = new FileReader();
                       reader.onload = () => {
                         if (!reader.result) return;
@@ -209,27 +215,32 @@ export function EventForm({
               <input key={idx} type="hidden" name="images" value={url} />
             ))}
             {images.length > 0 ? (
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                {images.map((url, idx) => (
-                  <div
-                    key={idx}
-                    className="group relative aspect-[4/3] overflow-hidden rounded-xl border border-[#d8e2ed] bg-white"
-                  >
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={url}
-                      alt={`Gallery ${idx + 1}`}
-                      className="h-full w-full object-cover"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setImages((prev) => prev.filter((_, i) => i !== idx))}
-                      className="absolute right-1.5 top-1.5 grid h-6 w-6 place-items-center rounded-full bg-red-600 text-xs font-bold text-white opacity-0 transition group-hover:opacity-100"
+              <div className="max-h-96 overflow-y-auto pr-1">
+                <div className="flex flex-wrap gap-3">
+                  {images.map((url, idx) => (
+                    <div
+                      key={idx}
+                      className="group relative max-w-full shrink-0 overflow-hidden rounded-xl border border-[#d8e2ed] bg-white"
                     >
-                      ×
-                    </button>
-                  </div>
-                ))}
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={url}
+                        alt={`Gallery ${idx + 1}`}
+                        className="block h-40 w-auto max-w-full object-contain"
+                      />
+                      <div className="absolute right-1.5 top-1.5 opacity-0 transition focus-within:opacity-100 group-hover:opacity-100">
+                        <IconButton
+                          label={t.delete}
+                          tone="danger"
+                          onClick={() => setImages((prev) => prev.filter((_, i) => i !== idx))}
+                          className="!h-7 !w-7"
+                        >
+                          <Trash2 size={13} />
+                        </IconButton>
+                      </div>
+                    </div>
+                  ))}
+                </div>
               </div>
             ) : (
               <p className="text-xs font-normal text-[#718096]">
@@ -238,7 +249,7 @@ export function EventForm({
             )}
           </div>
           <div className="grid gap-5 sm:grid-cols-2">
-            <div className="space-y-2 text-sm font-semibold text-[#263b58]">
+            <div className="space-y-1.5 text-sm font-semibold text-[#263b58]">
               <p>{t.criterion}</p>
               <EventReferenceSelect
                 name="criteriaId"
@@ -249,7 +260,7 @@ export function EventForm({
                 disabled={saving}
               />
             </div>
-            <div className="space-y-2 text-sm font-semibold text-[#263b58]">
+            <div className="space-y-1.5 text-sm font-semibold text-[#263b58]">
               <p>{t.deliveryMode}</p>
               <CustomSelect
                 name="deliveryMode"
@@ -270,7 +281,7 @@ export function EventForm({
                 }))}
               />
             </div>
-            <div className="space-y-2 text-sm font-semibold text-[#263b58]">
+            <div className="space-y-1.5 text-sm font-semibold text-[#263b58]">
               <p>{t.semester}</p>
               <EventReferenceSelect
                 name="semesterId"
@@ -281,58 +292,40 @@ export function EventForm({
                 disabled={saving}
               />
             </div>
-            <label className="text-sm font-semibold text-[#263b58]">
-              {t.timeStart}
-              <input
-                name="timeStart"
-                type="datetime-local"
-                step={1}
-                required
-                defaultValue={localDateTime(event?.timeStart)}
-                className={inputClass}
-              />
-            </label>
-            <label className="text-sm font-semibold text-[#263b58]">
-              {t.timeEnd}
-              <input
-                name="timeEnd"
-                type="datetime-local"
-                step={1}
-                required
-                defaultValue={localDateTime(event?.timeEnd)}
-                className={inputClass}
-              />
-            </label>
+          </div>
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,19rem),1fr))] gap-5">
+            <DateTime24hInput
+              label={t.timeStart}
+              name="timeStart"
+              required
+              defaultValue={localDateTime(event?.timeStart)}
+            />
+            <DateTime24hInput
+              label={t.timeEnd}
+              name="timeEnd"
+              required
+              defaultValue={localDateTime(event?.timeEnd)}
+            />
             {deliveryMode === "OFFLINE" ? (
               <>
-                <label className="text-sm font-semibold text-[#263b58]">
-                  {t.registrationStart}
-                  <input
-                    name="registrationStart"
-                    type="datetime-local"
-                    step={1}
-                    required
-                    defaultValue={localDateTime(event?.registrationStart)}
-                    className={inputClass}
-                  />
-                </label>
-                <label className="text-sm font-semibold text-[#263b58]">
-                  {t.registrationEnd}
-                  <input
-                    name="registrationEnd"
-                    type="datetime-local"
-                    step={1}
-                    required
-                    defaultValue={localDateTime(event?.registrationEnd)}
-                    className={inputClass}
-                  />
-                </label>
+                <DateTime24hInput
+                  label={t.registrationStart}
+                  name="registrationStart"
+                  required
+                  defaultValue={localDateTime(event?.registrationStart)}
+                />
+                <DateTime24hInput
+                  label={t.registrationEnd}
+                  name="registrationEnd"
+                  required
+                  defaultValue={localDateTime(event?.registrationEnd)}
+                />
               </>
             ) : null}
           </div>
           <p className="text-xs leading-5 text-[#66758a]">{t.localTimeHint}</p>
           <div className="grid gap-5 sm:grid-cols-2">
-            <div className="space-y-2 text-sm font-semibold text-[#263b58]">
+            <div className="space-y-1.5 text-sm font-semibold text-[#263b58]">
               <p>{t.eventFaculty}</p>
               <CustomSelect
                 value={selectedFacultyId}
@@ -349,7 +342,7 @@ export function EventForm({
                 }))}
               />
             </div>
-            <div className="space-y-2 text-sm font-semibold text-[#263b58]">
+            <div className="space-y-1.5 text-sm font-semibold text-[#263b58]">
               <p>{t.organizer}</p>
               <EventOrganizerSelect
                 selected={organizer}
@@ -362,7 +355,7 @@ export function EventForm({
           </div>
           <div className="grid gap-5 sm:grid-cols-2">
             {deliveryMode === "OFFLINE" ? (
-              <div className="space-y-2 text-sm font-semibold text-[#263b58]">
+              <div className="space-y-1.5 text-sm font-semibold text-[#263b58]">
                 <p>{t.checkInMode}</p>
                 <CustomSelect
                   name="checkInMode"
@@ -380,63 +373,50 @@ export function EventForm({
             ) : (
               <input type="hidden" name="checkInMode" value="ONE_WAY" />
             )}
-            <label className="text-sm font-semibold text-[#263b58]">
-              {t.points}
-              <input
-                name="points"
-                type="number"
-                required
-                min={0}
-                max={2147483647}
-                step={1}
-                defaultValue={event?.points ?? 0}
-                className={inputClass}
-              />
-            </label>
+            <Input
+              label={t.points}
+              name="points"
+              type="number"
+              required
+              min={0}
+              max={2147483647}
+              step={1}
+              defaultValue={event?.points ?? prefill?.points ?? 0}
+            />
             {deliveryMode === "OFFLINE" ? (
               <>
-                <label className="text-sm font-semibold text-[#263b58]">
-                  {t.capacity}
-                  <input
-                    name="capacity"
-                    type="number"
-                    min={1}
-                    max={2147483647}
-                    step={1}
-                    defaultValue={event?.capacity ?? ""}
-                    placeholder={t.unlimited}
-                    className={inputClass}
-                  />
-                </label>
-                <label className="text-sm font-semibold text-[#263b58]">
-                  {t.attendanceRadius}
-                  <input
-                    name="attendanceRadiusMeters"
-                    type="number"
-                    required
-                    min={10}
-                    max={5000}
-                    step={1}
-                    defaultValue={event?.attendanceRadiusMeters ?? 100}
-                    className={inputClass}
-                  />
-                </label>
+                <Input
+                  label={t.capacity}
+                  name="capacity"
+                  type="number"
+                  min={1}
+                  max={2147483647}
+                  step={1}
+                  defaultValue={event?.capacity ?? prefill?.capacity ?? ""}
+                  placeholder={t.unlimited}
+                />
+                <Input
+                  label={t.attendanceRadius}
+                  name="attendanceRadiusMeters"
+                  type="number"
+                  required
+                  min={10}
+                  max={5000}
+                  step={1}
+                  defaultValue={event?.attendanceRadiusMeters ?? 100}
+                />
               </>
             ) : null}
           </div>
         </fieldset>
         <ManagementError error={error} fallback={t.saveError} />
         <div className="flex justify-end gap-3 border-t border-[#e6ebf2] pt-5">
-          <button type="button" onClick={onCancel} disabled={saving} className={secondaryButton}>
+          <Button type="button" variant="secondary" onClick={onCancel} disabled={saving}>
             {t.cancel}
-          </button>
-          <button
-            type="submit"
-            disabled={saving || !criterion || !semester || !organizer || !mode}
-            className={primaryButton}
-          >
+          </Button>
+          <Button type="submit" disabled={saving || !criterion || !semester || !organizer || !mode}>
             {saving ? t.saving : t.save}
-          </button>
+          </Button>
         </div>
       </form>
       <ConfirmDialog

@@ -4,6 +4,7 @@ import { prisma } from "@config/prisma";
 import { redisClient } from "@redis";
 import { getEventAccess } from "@services/events/event-access.service";
 import { ApiError } from "@utils/ApiError";
+import { t } from "../../../i18n";
 
 type CountRow = Record<string, bigint | number | string | null>;
 
@@ -27,7 +28,7 @@ export async function getDashboardInsights(userId: string, requestedSemesterId?:
         orderBy: [{ year: "desc" }, { type: "asc" }],
         select: { id: true, year: true, type: true },
       })));
-  if (!semester) throw new ApiError(404, "Semester not found");
+  if (!semester) throw new ApiError(404, t("dashboard.semesterNotFound"));
   const facultyId = access.manageAnyUnit ? null : access.facultyId;
   const scopeKey = access.manageAnyUnit
     ? "global"
@@ -62,7 +63,7 @@ export async function getDashboardInsights(userId: string, requestedSemesterId?:
         (SELECT COUNT(*) FROM "students" s LEFT JOIN "classes" c ON c."id"=s."classId" LEFT JOIN "majors" m ON m."id"=c."majorId" WHERE (${facultyParam}::uuid IS NULL OR m."facultyId"=${facultyParam}::uuid)) "students",
         (SELECT COUNT(*) FROM "faculties" f WHERE (${facultyParam}::uuid IS NULL OR f."id"=${facultyParam}::uuid)) "faculties",
         (SELECT COUNT(*) FROM "classes" c JOIN "majors" m ON m."id"=c."majorId" WHERE (${facultyParam}::uuid IS NULL OR m."facultyId"=${facultyParam}::uuid)) "classes",
-        (SELECT COUNT(*) FROM "users" u WHERE u."status"='ACTIVE' AND EXISTS (SELECT 1 FROM "user_roles" ur JOIN "roles" r ON r."id"=ur."roleId" WHERE ur."userId"=u."id" AND r."name" IN ('EVENT_ORGANIZER','STUDENT_AFFAIRS')) AND (${facultyParam}::uuid IS NULL OR u."primaryFacultyId"=${facultyParam}::uuid)) "staff",
+        (SELECT COUNT(*) FROM "users" u WHERE u."status"='ACTIVE' AND u."isStudent"=false AND (${facultyParam}::uuid IS NULL OR u."primaryFacultyId"=${facultyParam}::uuid)) "staff",
         (SELECT COUNT(*) FROM "event_registrations" er JOIN "events" e ON e."id"=er."eventId" LEFT JOIN "organizing_units" ou ON ou."id"=e."organizerId" WHERE er."status"='REGISTERED' AND e."deliveryMode"='OFFLINE' AND e."semesterId"=${semester.id}::uuid AND (${facultyParam}::uuid IS NULL OR ou."facultyId"=${facultyParam}::uuid)) "registrations",
         (SELECT COALESCE(AVG(cs."totalScore"),0) FROM "conduct_scores" cs JOIN "students" s ON s."id"=cs."studentId" LEFT JOIN "classes" c ON c."id"=s."classId" LEFT JOIN "majors" m ON m."id"=c."majorId" WHERE cs."semesterId"=${semester.id}::uuid AND (${facultyParam}::uuid IS NULL OR m."facultyId"=${facultyParam}::uuid)) "averageScore",
         (SELECT COUNT(*) FROM "students" s LEFT JOIN "classes" c ON c."id"=s."classId" LEFT JOIN "majors" m ON m."id"=c."majorId" LEFT JOIN "conduct_scores" cs ON cs."studentId"=s."id" AND cs."semesterId"=${semester.id}::uuid WHERE COALESCE(cs."totalScore", 0)<50 AND (${facultyParam}::uuid IS NULL OR m."facultyId"=${facultyParam}::uuid)) "atRisk",

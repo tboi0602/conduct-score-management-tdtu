@@ -3,15 +3,17 @@ import type { Request, Response } from "express";
 import {
   getCurrentUser,
   loginAdmin,
-  loginWithGoogle,
+  loginStudent,
   refreshAccessToken,
   revokeRefreshToken,
   switchAccessMode,
   updateCurrentStudentProfile,
+  updateUserLanguage,
 } from "@services/auth/auth.service";
 import type { AuthContext } from "@middleware/auth.middleware";
 import { ApiError } from "@utils/ApiError";
 import { env } from "@config/env";
+import { t } from "../../i18n";
 
 const REFRESH_COOKIE = "refresh_token";
 const cookieOptions = {
@@ -40,7 +42,14 @@ function sendSession(
     accessToken: string;
     refreshToken: string;
     sessionId: string;
-    user: { id: string; email: string; name: string; role: string | string[] };
+    user: {
+      id: string;
+      email: string;
+      name: string;
+      isStudent: boolean;
+      language: string;
+      role: string | string[];
+    };
   },
 ): void {
   res.cookie(REFRESH_COOKIE, result.refreshToken, cookieOptions);
@@ -48,25 +57,19 @@ function sendSession(
   res.status(200).json({ ok: true, data: publicSession });
 }
 
-export async function googleLogin(req: Request, res: Response): Promise<void> {
-  const idToken = req.body?.idToken ?? req.body?.credential;
-  if (typeof idToken !== "string" || idToken.trim().length === 0) {
-    throw new ApiError(400, "Google ID token is required");
+export async function studentLogin(req: Request, res: Response): Promise<void> {
+  const { studentCode, password } = req.body ?? {};
+  if (typeof studentCode !== "string" || typeof password !== "string") {
+    throw new ApiError(400, t("auth.studentCodeAndPasswordRequired"));
   }
-
-  const mode = req.body?.mode ?? "STUDENT";
-  if (mode !== "STUDENT" && mode !== "ADMIN") {
-    throw new ApiError(400, "mode must be STUDENT or ADMIN");
-  }
-
-  const result = await loginWithGoogle(idToken, mode);
+  const result = await loginStudent(studentCode, password);
   sendSession(res, result);
 }
 
 export async function switchMode(req: Request, res: Response): Promise<void> {
   const mode = req.body?.mode;
   if (mode !== "STUDENT" && mode !== "ADMIN") {
-    throw new ApiError(400, "mode must be STUDENT or ADMIN");
+    throw new ApiError(400, t("auth.invalidMode"));
   }
   const auth = res.locals.auth as AuthContext;
   sendSession(res, await switchAccessMode(auth.sub, mode));
@@ -75,7 +78,7 @@ export async function switchMode(req: Request, res: Response): Promise<void> {
 export async function adminLogin(req: Request, res: Response): Promise<void> {
   const { email, password } = req.body ?? {};
   if (typeof email !== "string" || typeof password !== "string") {
-    throw new ApiError(400, "Email and password are required");
+    throw new ApiError(400, t("auth.emailAndPasswordRequired"));
   }
   const result = await loginAdmin(email, password);
   sendSession(res, result);
@@ -83,7 +86,7 @@ export async function adminLogin(req: Request, res: Response): Promise<void> {
 
 export async function refreshToken(req: Request, res: Response): Promise<void> {
   const token = cookie(req, REFRESH_COOKIE);
-  if (!token) throw new ApiError(401, "Refresh session is required");
+  if (!token) throw new ApiError(401, t("auth.refreshSessionRequired"));
   const result = await refreshAccessToken(token);
   res.cookie(REFRESH_COOKIE, result.refreshToken, cookieOptions);
   res.json({ ok: true, data: { accessToken: result.accessToken } });
@@ -110,24 +113,25 @@ export async function updateMe(req: Request, res: Response): Promise<void> {
     !body.name.trim() ||
     body.name.trim().length > 100
   ) {
-    throw new ApiError(400, "name must contain 1 to 100 characters");
+    throw new ApiError(400, t("auth.nameLengthRange"));
   }
   const optionalText = (value: unknown, field: string, max: number) => {
     if (value === null || value === undefined || value === "") return null;
     if (typeof value !== "string" || value.trim().length > max)
-      throw new ApiError(400, `${field} is invalid`);
+      throw new ApiError(400, t("auth.invalidField", { field }));
     return value.trim();
   };
   const phone = optionalText(body.phone, "phone", 20);
-  if (phone && !/^[+0-9 ()-]{7,20}$/.test(phone)) throw new ApiError(400, "phone is invalid");
+  if (phone && !/^[+0-9 ()-]{7,20}$/.test(phone))
+    throw new ApiError(400, t("auth.invalidField", { field: "phone" }));
   const address = optionalText(body.address, "address", 255);
   let dateOfBirth: Date | null = null;
   if (body.dateOfBirth !== null && body.dateOfBirth !== undefined && body.dateOfBirth !== "") {
     if (typeof body.dateOfBirth !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(body.dateOfBirth))
-      throw new ApiError(400, "dateOfBirth is invalid");
+      throw new ApiError(400, t("auth.invalidField", { field: "dateOfBirth" }));
     dateOfBirth = new Date(`${body.dateOfBirth}T00:00:00.000Z`);
     if (!Number.isFinite(dateOfBirth.getTime()) || dateOfBirth > new Date())
-      throw new ApiError(400, "dateOfBirth is invalid");
+      throw new ApiError(400, t("auth.invalidField", { field: "dateOfBirth" }));
   }
   res.json({
     ok: true,
@@ -138,4 +142,13 @@ export async function updateMe(req: Request, res: Response): Promise<void> {
       dateOfBirth,
     }),
   });
+}
+
+export async function updateLanguage(req: Request, res: Response): Promise<void> {
+  const language = req.body?.language;
+  if (language !== "vi" && language !== "en") {
+    throw new ApiError(400, t("auth.invalidLanguage"), "INVALID_LANGUAGE");
+  }
+  const auth = res.locals.auth as AuthContext;
+  res.json({ ok: true, data: await updateUserLanguage(auth.sub, language) });
 }

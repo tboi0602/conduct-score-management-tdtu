@@ -1,75 +1,83 @@
 "use client";
 
-import type { FormEvent } from "react";
-import { ManagementError } from "@/components/admin/ManagementFeedback";
-import { inputClass, primaryButton, secondaryButton } from "@/components/admin/management-styles";
-import { useAdminTranslations } from "@/hooks/layout/useAdminTranslations";
-import type { Criteria } from "@/types/events";
+import { Button } from "@/components/ui/Button";
+import { Input } from "@/components/ui/Input";
+import { OpsDetailDrawer } from "@/components/ui/OpsDetailDrawer";
+import {
+  MAX_CRITERIA_POINTS,
+  type useCriteriaManagement,
+} from "@/hooks/criteria/useCriteriaManagement";
 
-export function CriteriaForm({
-  criterion,
-  saving,
-  error,
-  onSubmit,
-  onCancel,
-}: {
-  criterion: Criteria | null;
-  saving: boolean;
-  error: unknown;
-  onSubmit: (event: FormEvent<HTMLFormElement>) => void;
-  onCancel: () => void;
-}) {
-  const { t } = useAdminTranslations();
+const formId = "criteria-form";
+
+export function CriteriaForm({ state }: { state: ReturnType<typeof useCriteriaManagement> }) {
+  const { t, editing, isSaving } = state;
+
   return (
-    <form onSubmit={onSubmit} className="space-y-5">
-      <fieldset disabled={saving} className="space-y-5">
-        <label className="block text-sm font-semibold text-[#263b58]">
-          {t.criteriaName}
-          <input
-            name="title"
-            required
-            maxLength={255}
-            autoFocus
-            defaultValue={criterion?.title ?? ""}
-            className={inputClass}
-          />
-        </label>
-        <label className="block text-sm font-semibold text-[#263b58]">
-          {t.maxPoints}
-          <input
-            name="maxPoints"
-            type="number"
-            min={0}
-            max={2147483647}
-            step={1}
-            required
-            defaultValue={criterion?.maxPoints ?? 0}
-            className={inputClass}
-          />
-        </label>
-        <label className="block text-sm font-semibold text-[#263b58]">
-          {t.defaultPoints}
-          <input
-            name="defaultPoints"
-            type="number"
-            min={0}
-            max={2147483647}
-            step={1}
-            required
-            defaultValue={criterion?.defaultPoints ?? 0}
-            className={inputClass}
-          />
-        </label>
-      </fieldset>
-      <ManagementError error={error} fallback={t.saveError} />
-      <div className="flex justify-end gap-3 border-t border-[#e6ebf2] pt-5">
-        <button type="button" onClick={onCancel} disabled={saving} className={secondaryButton}>
-          {t.cancel}
-        </button>
-        <button type="submit" disabled={saving} className={primaryButton}>
-          {saving ? t.saving : t.save}
-        </button>
-      </div>
-    </form>
+    <OpsDetailDrawer
+      open={state.isModalOpen}
+      onClose={state.closeModal}
+      title={editing ? t.editCriteria : t.addCriteria}
+      storageKey="ops.drawer.width.criteria"
+      fullWidthOnMobile
+      footer={
+        <>
+          <Button variant="secondary" onClick={state.closeModal} disabled={isSaving}>
+            {t.cancel}
+          </Button>
+          <Button type="submit" form={formId} loading={isSaving}>
+            {t.save}
+          </Button>
+        </>
+      }
+    >
+      {state.isModalOpen ? (
+        <form id={formId} key={editing?.id ?? "new"} onSubmit={state.submit} className="space-y-4">
+          <fieldset disabled={isSaving} className="space-y-4">
+            <Input
+              label={t.criteriaName}
+              name="title"
+              required
+              maxLength={255}
+              defaultValue={editing?.title ?? ""}
+            />
+            <Input
+              label={t.maxPoints}
+              name="maxPoints"
+              type="number"
+              min={0}
+              max={MAX_CRITERIA_POINTS}
+              step={1}
+              required
+              defaultValue={editing?.maxPoints ?? 0}
+            />
+            <Input
+              label={t.defaultPoints}
+              name="defaultPoints"
+              type="number"
+              min={0}
+              max={MAX_CRITERIA_POINTS}
+              step={1}
+              required
+              defaultValue={editing?.defaultPoints ?? 0}
+            />
+            <label className="flex items-start gap-2 text-sm text-[#263b58]">
+              <input
+                type="checkbox"
+                name="isBonus"
+                defaultChecked={editing?.isBonus ?? false}
+                className="mt-0.5 h-4 w-4 accent-[#154a9b]"
+              />
+              <span>{t.bonusCriteria}</span>
+            </label>
+          </fieldset>
+          {state.actionError ? (
+            <p role="alert" className="rounded-lg bg-[#fff1f2] px-3 py-2 text-sm text-[#b72e3f]">
+              {state.actionError}
+            </p>
+          ) : null}
+        </form>
+      ) : null}
+    </OpsDetailDrawer>
   );
 }

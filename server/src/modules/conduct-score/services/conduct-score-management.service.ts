@@ -5,6 +5,7 @@ import { prisma } from "@config/prisma";
 import { invalidateDashboardCache } from "@modules/dashboard";
 import { getEventAccess } from "@services/events/event-access.service";
 import { ApiError } from "@utils/ApiError";
+import { t } from "../../../i18n";
 import { createPaginationMeta, type PaginationParams } from "@utils/pagination";
 export {
   addAdjustment,
@@ -15,6 +16,7 @@ import {
   facultyScope,
   studentFacultyWhere,
 } from "@modules/conduct-score/services/conduct-score-access.service";
+import { findConductScoreStudents } from "@modules/conduct-score/queries/conduct-score-list.query";
 import { scoreSelect } from "@modules/conduct-score/queries/conduct-score-select.query";
 export {
   syncEndedEventConductScores,
@@ -84,29 +86,7 @@ export async function listConductScores(
 ) {
   const facultyId = await facultyScope(userId);
   const where = conductScoreStudentWhere(facultyId, filters);
-  const [total, students] = await prisma.$transaction([
-    prisma.student.count({ where }),
-    prisma.student.findMany({
-      where,
-      select: {
-        id: true,
-        studentCode: true,
-        user: { select: { name: true, email: true } },
-        class: {
-          select: {
-            id: true,
-            code: true,
-            name: true,
-            major: { select: { name: true } },
-          },
-        },
-        conductScores: { where: { semesterId: filters.semesterId }, select: scoreSelect, take: 1 },
-      },
-      orderBy: [{ studentCode: "asc" }, { id: "asc" }],
-      skip: params.skip,
-      take: params.limit,
-    }),
-  ]);
+  const { total, students } = await findConductScoreStudents(where, filters.semesterId, params);
   return {
     items: students.map(({ conductScores, ...student }) => ({
       student: {
@@ -132,7 +112,7 @@ export async function bulkFinalizeConductScores(
     where: { id: filters.semesterId },
     select: { id: true },
   });
-  if (!semester) throw new ApiError(400, "Semester does not exist");
+  if (!semester) throw new ApiError(400, t("conductScore.semesterNotFound"));
   const where: Prisma.StudentWhereInput = studentIds
     ? { ...studentFacultyWhere(facultyId), id: { in: studentIds } }
     : conductScoreStudentWhere(facultyId, filters);
@@ -143,7 +123,7 @@ export async function bulkFinalizeConductScores(
     take: BULK_FINALIZE_LIMIT + 1,
   });
   if (students.length > BULK_FINALIZE_LIMIT) {
-    throw new ApiError(400, "Narrow the filters to at most 10000 students per operation");
+    throw new ApiError(400, t("conductScore.bulkFilterLimit"));
   }
   const ids = students.map((student) => student.id);
   if (!ids.length) return { matched: 0, finalized: 0, alreadyFinal: 0 };
@@ -170,7 +150,7 @@ export async function bulkFinalizeConductScores(
       });
       if (!updated.count) return 0;
       if (updated.count !== draftIds.length) {
-        throw new ApiError(409, "Conduct scores changed concurrently; retry the operation");
+        throw new ApiError(409, t("conductScore.concurrentChange"));
       }
       await tx.conductScoreStatusHistory.createMany({
         data: draftIds.map((conductScoreId) => ({
@@ -253,7 +233,7 @@ async function detailedScore(studentId: string, semesterId: string) {
       orderBy: [{ createdAt: "asc" }, { id: "asc" }],
     }),
   ]);
-  if (!student) throw new ApiError(404, "Student not found");
+  if (!student) throw new ApiError(404, t("conductScore.studentNotFound"));
   const { conductScores, ...profile } = student;
   return {
     student: { ...profile, major: profile.class?.major.name ?? null },
@@ -269,7 +249,7 @@ export async function getConductScore(userId: string, studentId: string, semeste
 
 export async function getMyConductScore(userId: string, semesterId: string) {
   const student = await prisma.student.findUnique({ where: { userId }, select: { id: true } });
-  if (!student) throw new ApiError(409, "Student profile is required");
+  if (!student) throw new ApiError(409, t("conductScore.studentProfileRequired"));
   return detailedScore(student.id, semesterId);
 }
 
@@ -285,11 +265,11 @@ export async function changeFinalization(
     const current = await tx.conductScore.findUnique({
       where: { studentId_semesterId: { studentId, semesterId } },
     });
-    if (!current) throw new ApiError(404, "Conduct score has not been created");
+    if (!current) throw new ApiError(404, t("conductScore.notCreated"));
     if (action === "FINALIZED" && current.status === "FINAL")
-      throw new ApiError(409, "Conduct score is already finalized");
+      throw new ApiError(409, t("conductScore.alreadyFinalized"));
     if (action === "REOPENED" && current.status === "DRAFT")
-      throw new ApiError(409, "Conduct score is already a draft");
+      throw new ApiError(409, t("conductScore.alreadyDraft"));
     if (action === "FINALIZED") {
       await addDefaultCriterionEntries(tx, [current.id], userId);
       await recalculate(tx, current.id);

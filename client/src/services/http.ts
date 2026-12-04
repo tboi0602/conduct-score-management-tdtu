@@ -16,11 +16,19 @@ export class HttpError extends Error {
 
 let refreshPromise: Promise<string> | null = null;
 
+function getLanguageHeader(): Record<string, string> {
+  if (typeof window === "undefined") return {};
+  const saved = window.localStorage.getItem("locale");
+  const language = saved === "en" ? "en" : "vi";
+  return { "Accept-Language": language };
+}
+
 async function refreshAccessToken(): Promise<string> {
   if (!refreshPromise) {
     refreshPromise = fetch(`${env.apiBaseUrl}/api/v1/auth/refresh`, {
       method: "POST",
       credentials: "include",
+      headers: getLanguageHeader(),
     })
       .then(async (response) => {
         if (!response.ok) throw new HttpError(401, "Session expired");
@@ -60,12 +68,27 @@ async function parseResponse<T>(response: Response): Promise<T> {
 }
 
 export async function http<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(`${env.apiBaseUrl}${path}`, { ...init, credentials: "include" });
+  const response = await fetch(`${env.apiBaseUrl}${path}`, {
+    ...init,
+    credentials: "include",
+    headers: { ...getLanguageHeader(), ...init?.headers },
+  });
 
   return parseResponse<T>(response);
 }
 
 export async function authHttp<T>(path: string, init?: RequestInit): Promise<T> {
+  return parseResponse<T>(await authFetch(path, init));
+}
+
+/** Authenticated download of a binary response; errors are parsed like `authHttp`. */
+export async function authBlob(path: string, init?: RequestInit): Promise<Blob> {
+  const response = await authFetch(path, init);
+  if (!response.ok) return parseResponse<Blob>(response);
+  return response.blob();
+}
+
+async function authFetch(path: string, init?: RequestInit): Promise<Response> {
   const session = getAuthSession();
   if (!session) throw new HttpError(401, "Authentication required");
 
@@ -73,21 +96,28 @@ export async function authHttp<T>(path: string, init?: RequestInit): Promise<T> 
     fetch(`${env.apiBaseUrl}${path}`, {
       ...init,
       credentials: "include",
-      headers: { ...init?.headers, Authorization: `Bearer ${accessToken}` },
+      headers: {
+        ...getLanguageHeader(),
+        ...init?.headers,
+        Authorization: `Bearer ${accessToken}`,
+      },
     });
 
   let response = session.accessToken
     ? await request(session.accessToken)
     : new Response(null, { status: 401 });
-  if (response.status !== 401) return parseResponse<T>(response);
+  if (response.status !== 401) return response;
 
   let refreshedToken: string;
   try {
     refreshedToken = await refreshAccessToken();
   } catch {
     clearAuthSession();
+    if (typeof window !== "undefined" && window.location.pathname !== "/login") {
+      const next = encodeURIComponent(window.location.pathname + window.location.search);
+      window.location.replace(`/login?next=${next}`);
+    }
     throw new HttpError(401, "Session expired");
   }
-  response = await request(refreshedToken);
-  return parseResponse<T>(response);
+  return request(refreshedToken);
 }

@@ -17,8 +17,11 @@ export const attendanceMessages = {
     onlineImportAvailable:
       "Sự kiện đã kết thúc. Bạn có thể import danh sách sinh viên đạt từ Google Form.",
     noOngoing: "Không có sự kiện đang diễn ra.",
+    noMatchingOngoing: "Không tìm thấy sự kiện đang diễn ra phù hợp.",
+    ongoingListHint: "Sự kiện sẽ xuất hiện ở đây khi đến giờ bắt đầu.",
     manage: "Mở trang điểm danh",
     session: "Phiên QR",
+    qrAlt: "Mã QR điểm danh sự kiện",
     openSession: "Mở phiên QR",
     closeSession: "Đóng phiên",
     checkIn: "Lượt vào",
@@ -26,6 +29,14 @@ export const attendanceMessages = {
     getLocation: "Đang lấy vị trí thiết bị...",
     locationError:
       "Không thể lấy vị trí thiết bị. Hãy bật quyền vị trí và mở trang bằng HTTPS hoặc localhost.",
+    locationUnsupported:
+      "Thiết bị hoặc trình duyệt không hỗ trợ định vị. Hãy thử trên HTTPS hoặc localhost.",
+    locationPermissionDenied:
+      "Bạn chưa cho phép truy cập vị trí. Hãy cấp quyền vị trí rồi thử lại.",
+    locationUnavailable: "Chưa xác định được vị trí. Hãy bật GPS hoặc dịch vụ vị trí rồi thử lại.",
+    locationTimeout: "Lấy vị trí quá thời gian chờ. Hãy thử lại ở nơi có tín hiệu tốt hơn.",
+    requestLoadError: "Không thể tải kết quả điểm danh. Vui lòng thử lại.",
+    retry: "Thử lại",
     cameraError: "Không thể mở camera. Hãy cấp quyền camera hoặc nhập MSSV thủ công.",
     openCamera: "Quét bằng Camera",
     stopCamera: "Tắt Camera",
@@ -56,6 +67,7 @@ export const attendanceMessages = {
     BULK_IMPORT: "Import CSV",
     MANUAL_ENTRY: "Nhập tay",
     REGISTERED: "Đã đăng ký",
+    SYSTEM: "Hệ thống bổ sung",
     STAFF_BARCODE: "Barcode",
     STUDENT_QR: "QR sinh viên",
     direction: "Lượt",
@@ -96,6 +108,10 @@ export const attendanceMessages = {
       "Tôi xác nhận nhập tệp CSV theo ngưỡng cố định {score} điểm của sự kiện.",
     importDetected: "Đã nhận {count} MSSV hợp lệ",
     importTemplate: "Tải file CSV mẫu",
+    importTemplateTitle: "Định dạng file mẫu",
+    importTemplateStudentCode: "MSSV",
+    importTemplateHint:
+      "Tải file mẫu, mở bằng Excel, thay các dòng ví dụ bằng dữ liệu thật rồi lưu dạng CSV UTF-8.",
     importRequested: "Dữ liệu gửi lên",
     importQueuedCount: "Đã đưa vào hàng đợi",
     importProcessedCount: "Đã xử lý",
@@ -143,8 +159,11 @@ export const attendanceMessages = {
     onlineImportAvailable:
       "The event has ended. You can now import qualifying students from Google Form.",
     noOngoing: "No events are currently running.",
+    noMatchingOngoing: "No ongoing events match your search.",
+    ongoingListHint: "Events appear here once they start.",
     manage: "Open attendance",
     session: "QR session",
+    qrAlt: "Event attendance QR code",
     openSession: "Open QR session",
     closeSession: "Close session",
     checkIn: "Check-in",
@@ -152,6 +171,14 @@ export const attendanceMessages = {
     getLocation: "Getting device location...",
     locationError:
       "Unable to obtain the device location. Enable location access and use HTTPS or localhost.",
+    locationUnsupported:
+      "Your device or browser does not support geolocation. Try HTTPS or localhost.",
+    locationPermissionDenied: "Location access is denied. Allow location access and try again.",
+    locationUnavailable:
+      "Your location is unavailable. Enable GPS or location services and try again.",
+    locationTimeout: "Getting your location timed out. Try again where the signal is stronger.",
+    requestLoadError: "Unable to load your attendance result. Please try again.",
+    retry: "Retry",
     cameraError: "Unable to open the camera. Allow camera access or enter the student ID manually.",
     openCamera: "Scan with Camera",
     stopCamera: "Turn off Camera",
@@ -182,6 +209,7 @@ export const attendanceMessages = {
     BULK_IMPORT: "CSV import",
     MANUAL_ENTRY: "Manual entry",
     REGISTERED: "Registered",
+    SYSTEM: "System entry",
     STAFF_BARCODE: "Barcode",
     STUDENT_QR: "Student QR",
     direction: "Direction",
@@ -222,6 +250,10 @@ export const attendanceMessages = {
       "I confirm importing this CSV using the event's fixed {score}-point threshold.",
     importDetected: "Detected {count} valid student IDs",
     importTemplate: "Download CSV template",
+    importTemplateTitle: "Template format",
+    importTemplateStudentCode: "MSSV",
+    importTemplateHint:
+      "Download the template, open it in Excel, replace the sample rows with real data, then save as CSV UTF-8.",
     importRequested: "Submitted data",
     importQueuedCount: "Queued",
     importProcessedCount: "Processed",

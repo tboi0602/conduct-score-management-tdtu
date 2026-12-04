@@ -1,0 +1,33 @@
+export const rbacMessages = {
+  vi: {
+    invalidNameAndPermissionIds: "Tên và danh sách quyền không hợp lệ",
+    invalidDisplayName: "Tên hiển thị phải là chuỗi hoặc để trống",
+    invalidPermissionDescription: "Mô tả quyền phải là chuỗi hoặc để trống",
+    permissionDescriptionMax: "Mô tả quyền không được vượt quá 255 ký tự",
+    permissionNotFound: "Không tìm thấy quyền",
+    permissionsNotExist: "Một hoặc nhiều quyền không tồn tại",
+    roleCodeRequired: "Mã vai trò là bắt buộc",
+    roleCodeFormat: "Mã vai trò phải bắt đầu bằng chữ cái và chỉ chứa A-Z, 0-9, _",
+    resourceNotFound: "Không tìm thấy dữ liệu",
+    systemRoleCannotRename: "Không thể đổi tên mã vai trò hệ thống",
+    cannotRemoveLastWildcard:
+      "Không thể gỡ quyền quản trị tối cao khỏi vai trò cuối cùng đang giữ quyền này",
+    systemRoleCannotDelete: "Không thể xóa vai trò hệ thống",
+    nameAlreadyExists: "Tên vai trò đã tồn tại",
+  },
+  en: {
+    invalidNameAndPermissionIds: "name and permissionIds are invalid",
+    invalidDisplayName: "displayName must be a string or null",
+    invalidPermissionDescription: "Permission description must be a string or null",
+    permissionDescriptionMax: "Permission description cannot exceed 255 characters",
+    permissionNotFound: "Permission not found",
+    permissionsNotExist: "One or more permissions do not exist",
+    roleCodeRequired: "Role code is required",
+    roleCodeFormat: "Role code must start with a letter and contain only A-Z, 0-9, _",
+    resourceNotFound: "Resource not found",
+    systemRoleCannotRename: "System role code cannot be renamed",
+    cannotRemoveLastWildcard: "Cannot remove wildcard permission from the last role holding it",
+    systemRoleCannotDelete: "System roles cannot be deleted",
+    nameAlreadyExists: "Name already exists",
+  },
+} as const;

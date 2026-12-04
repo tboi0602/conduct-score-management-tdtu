@@ -3,7 +3,9 @@ import { Ranking, Prisma } from "@prisma/client";
 import { prisma } from "@config/prisma";
 import { getEventAccess } from "@services/events/event-access.service";
 import { ApiError } from "@utils/ApiError";
+import { t } from "../../../i18n";
 import { createPaginationMeta, type PaginationParams } from "@utils/pagination";
+import { findStudentReportSemester } from "./student-report-semester";
 
 const rankings = Object.values(Ranking);
 
@@ -19,22 +21,10 @@ export async function getStudentReport(
   },
   pagination: PaginationParams,
 ) {
-  const actor = await prisma.user.findUnique({
-    where: { id: actorId },
-    select: { userRoles: { select: { role: { select: { name: true } } } } },
-  });
-  if (!actor) throw new ApiError(401, "User not found");
-  const isAdmin = actor.userRoles.some(({ role }) => role.name === "ADMIN");
   const access = await getEventAccess(actorId);
-  const canReport =
-    isAdmin ||
-    access.manageAnyUnit ||
-    actor.userRoles.some(({ role }) => ["STUDENT_AFFAIRS", "EVENT_ORGANIZER"].includes(role.name));
-  if (!canReport) throw new ApiError(403, "Student report access denied");
-
-  const canManageAllFaculties = isAdmin || access.manageAnyUnit;
+  const canManageAllFaculties = access.manageAnyUnit;
   if (!canManageAllFaculties && !access.facultyId) {
-    throw new ApiError(409, "A primary faculty must be assigned");
+    throw new ApiError(409, t("reports.primaryFacultyRequired"));
   }
 
   // Determine active faculty scope
@@ -42,17 +32,9 @@ export async function getStudentReport(
     ? filters.facultyId || undefined
     : access.facultyId!;
 
-  const semester = requestedSemesterId
-    ? await prisma.semester.findUnique({
-        where: { id: requestedSemesterId },
-        select: { id: true, year: true, type: true },
-      })
-    : await prisma.semester.findFirst({
-        orderBy: [{ year: "desc" }, { type: "asc" }],
-        select: { id: true, year: true, type: true },
-      });
-  if (!semester) throw new ApiError(404, "Semester not found");
-  const semesterId = semester.id;
+  const semester = await findStudentReportSemester(requestedSemesterId);
+  if (requestedSemesterId && !semester) throw new ApiError(404, t("reports.semesterNotFound"));
+  const semesterId = semester?.id;
 
   const classFilter: Prisma.ClassWhereInput = {
     ...(targetFacultyId || filters.majorId
@@ -70,7 +52,7 @@ export async function getStudentReport(
     filters.ranking !== "UNRATED" &&
     !rankings.includes(filters.ranking as Ranking)
   )
-    throw new ApiError(400, "Invalid ranking filter");
+    throw new ApiError(400, t("reports.invalidRankingFilter"));
 
   const where: Prisma.StudentWhereInput = {
     class: classFilter,
@@ -88,38 +70,40 @@ export async function getStudentReport(
         ? { conductScores: { some: { semesterId, ranking: filters.ranking as Ranking } } }
         : {}),
   };
-  const [total, students] = await prisma.$transaction([
-    prisma.student.count({ where }),
-    prisma.student.findMany({
-      where,
-      select: {
-        id: true,
-        studentCode: true,
-        user: { select: { name: true } },
-        class: {
+  const [total, students] = semester
+    ? await prisma.$transaction([
+        prisma.student.count({ where }),
+        prisma.student.findMany({
+          where,
           select: {
             id: true,
-            code: true,
-            major: {
+            studentCode: true,
+            user: { select: { name: true } },
+            class: {
               select: {
                 id: true,
-                name: true,
-                faculty: { select: { id: true, name: true } },
+                code: true,
+                major: {
+                  select: {
+                    id: true,
+                    name: true,
+                    faculty: { select: { id: true, name: true } },
+                  },
+                },
               },
             },
+            conductScores: {
+              where: { semesterId },
+              select: { totalScore: true, ranking: true },
+              take: 1,
+            },
           },
-        },
-        conductScores: {
-          where: { semesterId },
-          select: { totalScore: true, ranking: true },
-          take: 1,
-        },
-      },
-      orderBy: [{ studentCode: "asc" }, { id: "asc" }],
-      skip: pagination.skip,
-      take: pagination.limit,
-    }),
-  ]);
+          orderBy: [{ studentCode: "asc" }, { id: "asc" }],
+          skip: pagination.skip,
+          take: pagination.limit,
+        }),
+      ])
+    : ([0, []] as const);
 
   const [semesters, faculties, majors, classes] = await Promise.all([
     prisma.semester.findMany({

@@ -1,9 +1,10 @@
 import { Router } from "express";
 import {
   adminLogin,
-  googleLogin,
+  studentLogin,
   me,
   updateMe,
+  updateLanguage,
   refreshToken,
   switchMode,
   logout,
@@ -13,7 +14,7 @@ import { asyncHandler } from "@utils/asyncHandler";
 
 const router = Router();
 router.post("/login", rateLimit("auth:login", 5, 60), asyncHandler(adminLogin));
-router.post("/google", rateLimit("auth:google", 5, 60), asyncHandler(googleLogin));
+router.post("/student/login", rateLimit("auth:student-login", 5, 60), asyncHandler(studentLogin));
 router.post("/refresh", rateLimit("auth:refresh", 10, 60), asyncHandler(refreshToken));
 router.post("/logout", rateLimit("auth:logout", 20, 60), asyncHandler(logout));
 router.get("/me", authenticate, asyncHandler(me));
@@ -24,4 +25,5 @@ router.post(
   asyncHandler(switchMode),
 );
 router.put("/me", authenticate, asyncHandler(updateMe));
+router.patch("/me/language", authenticate, asyncHandler(updateLanguage));
 export { router };

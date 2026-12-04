@@ -75,7 +75,7 @@ export function SearchableCombobox({
           className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[#718096]"
         />
         <input
-          type="search"
+          type="text"
           role="combobox"
           aria-autocomplete="list"
           aria-controls={listId}
@@ -86,10 +86,11 @@ export function SearchableCombobox({
           aria-label={ariaLabel}
           aria-busy={loading}
           disabled={disabled}
-          value={search}
+          value={open ? search : (selected?.label ?? search)}
           placeholder={placeholder}
           autoComplete="off"
           maxLength={100}
+          onClick={() => setOpen(true)}
           onFocus={(event) => {
             setOpen(true);
             if (selected) event.currentTarget.select();
@@ -121,7 +122,7 @@ export function SearchableCombobox({
               if (option) choose(option);
             }
           }}
-          className="h-11 w-full rounded-xl border border-[#cdd9e7] bg-white pl-10 pr-20 text-sm text-[#263b58] outline-none transition placeholder:text-[#8997aa] focus:border-[#154a9b] focus:ring-4 focus:ring-[#154a9b]/10 disabled:cursor-not-allowed disabled:bg-[#f1f4f7]"
+          className="h-9 w-full rounded-lg border border-[#cdd9e7] bg-white pl-9 pr-16 text-sm text-[#102a50] outline-none transition placeholder:text-[#8997aa] focus:border-[#154a9b] disabled:cursor-not-allowed disabled:bg-[#f4f7fb]"
         />
         {loading ? (
           <span
@@ -153,7 +154,7 @@ export function SearchableCombobox({
         <div
           id={listId}
           role="listbox"
-          className="absolute left-0 right-0 top-full z-40 mt-2 max-h-64 overflow-y-auto rounded-2xl border border-[#d8e1ec] bg-white p-1.5 shadow-[0_18px_42px_-18px_rgba(16,42,80,.35)]"
+          className="absolute left-0 right-0 top-full z-40 mt-2 max-h-64 overflow-y-auto rounded-lg border border-[#d8e1ec] bg-white p-1.5 shadow-[0_18px_42px_-18px_rgba(16,42,80,.35)]"
         >
           {searchTooShort ? (
             <p className="px-3 py-2.5 text-sm text-[#66758a]">{minimumCharactersMessage}</p>
@@ -185,7 +186,7 @@ export function SearchableCombobox({
                 onMouseEnter={() => setActiveIndex(index)}
                 onMouseDown={(event) => event.preventDefault()}
                 onClick={() => choose(option)}
-                className={`flex w-full items-center justify-between gap-3 rounded-xl px-3 py-2.5 text-left text-sm transition ${
+                className={`flex w-full items-center justify-between gap-3 rounded-md px-3 py-2.5 text-left text-sm transition ${
                   index === activeIndex || option.value === selected?.value
                     ? "bg-[#eaf2fb] font-semibold text-[#154a9b]"
                     : "text-[#40546f] hover:bg-[#f3f6fa]"
