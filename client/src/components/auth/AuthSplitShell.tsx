@@ -21,7 +21,7 @@ export function AuthSplitShell({ eyebrow, title, description, children }: AuthSp
       <section className="relative hidden min-h-[100dvh] overflow-hidden lg:block">
         <Image
           src="/images/tdtu-campus.png"
-          alt="Toàn cảnh khuôn viên Đại học Tôn Đức Thắng"
+          alt={message.campusImageAlt}
           fill
           priority
           sizes="60vw"
@@ -43,15 +43,17 @@ export function AuthSplitShell({ eyebrow, title, description, children }: AuthSp
 
       <section className="flex min-h-[100dvh] items-center justify-center px-5 py-8 sm:px-10 lg:px-12 xl:px-20">
         <div className="w-full max-w-lg rounded-[28px] border border-[#dae4ef] bg-white p-6 shadow-[0_30px_70px_-48px_rgba(16,42,80,.7)] sm:p-8 lg:border-0 lg:bg-transparent lg:p-0 lg:shadow-none">
-          <div className="flex items-start justify-between gap-6">
-            <Image
-              src="/images/logo.png"
-              alt="Logo Đại học Tôn Đức Thắng"
-              width={612}
-              height={338}
-              priority
-              className="h-auto w-[190px] sm:w-[210px]"
-            />
+          <div className="flex items-start justify-between gap-4">
+            <div className="min-w-0 flex-1">
+              <Image
+                src="/images/logo.png"
+                alt={message.universityLogoAlt}
+                width={612}
+                height={338}
+                priority
+                className="h-auto w-[190px] max-w-full sm:w-[210px]"
+              />
+            </div>
             <LanguageSwitcher />
           </div>
 

@@ -46,6 +46,8 @@ export const messages = {
       notAnImage: 'Tệp "{name}" không phải là ảnh hợp lệ.',
       imageTooLarge: 'Ảnh "{name}" vượt quá 2 MB.',
     },
+    campusImageAlt: "Toàn cảnh khuôn viên Đại học Tôn Đức Thắng",
+    universityLogoAlt: "Logo Đại học Tôn Đức Thắng",
     campusTitle: "Hệ thống quản lý điểm rèn luyện sinh viên",
     campusDescription:
       "Theo dõi hoạt động, điểm danh và tiến trình rèn luyện trong một không gian thống nhất.",
@@ -80,6 +82,7 @@ export const messages = {
       submitting: "Đang đăng nhập...",
       invalidCredentials: "Tên đăng nhập hoặc mật khẩu không đúng.",
       loginError: "Không thể đăng nhập. Vui lòng thử lại.",
+      loginSuccess: "Đăng nhập thành công.",
       orGoogle: "Hoặc tiếp tục bằng Google",
       back: "Quay lại đăng nhập sinh viên",
     },
@@ -129,6 +132,8 @@ export const messages = {
       notAnImage: 'File "{name}" is not a valid image.',
       imageTooLarge: 'Image "{name}" exceeds 2 MB.',
     },
+    campusImageAlt: "Ton Duc Thang University campus",
+    universityLogoAlt: "Ton Duc Thang University logo",
     campusTitle: "Student con management system",
     campusDescription:
       "Track activities, attendance, and conduct progress in one unified workspace.",
@@ -163,6 +168,7 @@ export const messages = {
       submitting: "Signing in...",
       invalidCredentials: "The username or password is incorrect.",
       loginError: "Unable to sign in. Please try again.",
+      loginSuccess: "Signed in successfully.",
       orGoogle: "Or continue with Google",
       back: "Back to student sign in",
     },

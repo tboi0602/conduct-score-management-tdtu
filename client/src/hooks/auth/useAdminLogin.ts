@@ -1,52 +1,39 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState, type FormEvent } from "react";
+import { useRef, type FormEvent } from "react";
 
 import { useLanguage } from "@/components/i18n/LanguageProvider";
+import { useApi } from "@/hooks/api/useApi";
 import { saveAuthSession } from "@/lib/auth-storage";
 import { loginAdmin } from "@/services/auth";
-import { useToast } from "@/components/ui/ToastProvider";
 
 export function useAdminLogin() {
   const router = useRouter();
-  const { message, locale } = useLanguage();
-  const { showToast } = useToast();
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const { message } = useLanguage();
+  const { execute, isLoading: isSubmitting, error } = useApi();
+  const inFlight = useRef(false);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (isSubmitting) return;
-
-    setError(null);
-    setIsSubmitting(true);
+    if (inFlight.current) return;
 
     const formData = new FormData(event.currentTarget);
     const email = String(formData.get("email") ?? "").trim();
     const password = String(formData.get("password") ?? "");
+    inFlight.current = true;
 
-    try {
-      const session = await loginAdmin(email, password);
-      saveAuthSession(session);
-      showToast(locale === "vi" ? "Đăng nhập thành công." : "Signed in successfully.");
-      router.replace("/admin/dashboard");
-    } catch (requestError) {
-      const apiMessage = requestError instanceof Error ? requestError.message : "";
-      setError(
-        apiMessage === "Invalid email or password"
-          ? message.admin.invalidCredentials
-          : message.admin.loginError,
-      );
-      showToast(
-        locale === "vi"
-          ? "Đăng nhập thất bại. Vui lòng kiểm tra thông tin."
-          : "Sign-in failed. Please check your credentials.",
-        "error",
-      );
-    } finally {
-      setIsSubmitting(false);
-    }
+    const session = await execute(() => loginAdmin(email, password), {
+      fallbackMessage: message.admin.loginError,
+      successMessage: message.admin.loginSuccess,
+      onSuccess: (result) => {
+        saveAuthSession(result);
+        router.replace("/admin/dashboard");
+      },
+    });
+
+    // Keep the successful form locked until navigation completes.
+    if (!session) inFlight.current = false;
   }
 
   return { error, handleSubmit, isSubmitting };

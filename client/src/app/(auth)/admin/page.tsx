@@ -18,20 +18,21 @@ export default function AdminLoginPage() {
       title={message.admin.title}
       description={message.admin.description}
     >
-      <form className="space-y-5" onSubmit={handleSubmit}>
+      <form className="space-y-5" onSubmit={handleSubmit} aria-busy={isSubmitting}>
         <Input
           id="email"
           name="email"
           type="text"
           autoComplete="username"
           required
+          disabled={isSubmitting}
           label={message.admin.username}
           placeholder={message.admin.usernamePlaceholder}
           className="min-h-12 rounded-xl bg-[#fbfcfe] px-4"
         />
 
         <div>
-          <div className="mb-1.5 flex items-center justify-between gap-4">
+          <div className="mb-1.5 flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
             <label htmlFor="password" className="text-sm font-medium text-[#263b58]">
               {message.admin.password}
             </label>
@@ -43,6 +44,7 @@ export default function AdminLoginPage() {
             type="password"
             autoComplete="current-password"
             required
+            disabled={isSubmitting}
             placeholder={message.admin.passwordPlaceholder}
             className="min-h-12 rounded-xl bg-[#fbfcfe] px-4"
           />
@@ -57,7 +59,10 @@ export default function AdminLoginPage() {
         </Button>
 
         {error ? (
-          <p role="alert" className="text-sm leading-5 text-red-600">
+          <p
+            role="alert"
+            className="rounded-lg bg-[#fff1f2] px-3 py-2 text-sm leading-5 text-[#b72e3f]"
+          >
             {error}
           </p>
         ) : null}
