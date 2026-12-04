@@ -129,6 +129,7 @@ export const queryKeys = {
     pending: ["appeals", "managed", "PENDING"] as const,
   },
   notifications: {
+    list: ["student", "notifications", "list"] as const,
     all: ["student", "notifications"] as const,
     mine: (page: number) => ["student", "notifications", page] as const,
   },
