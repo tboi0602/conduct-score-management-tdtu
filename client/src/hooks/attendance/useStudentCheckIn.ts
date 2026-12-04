@@ -1,10 +1,12 @@
 "use client";
 
-import { useEffect, useRef } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useRef, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { useLanguage } from "@/components/i18n/LanguageProvider";
 import { useToast } from "@/components/ui/ToastProvider";
+import { extractServerErrorMessage, useApi } from "@/hooks/api/useApi";
+import { useLifecycleClock } from "@/hooks/shared/useLifecycleClock";
 import { attendanceMessages } from "@/i18n/attendance-messages";
 import {
   attendanceFailureStore,
@@ -24,17 +26,41 @@ function isAlreadyRecorded(error: unknown): boolean {
   return error instanceof HttpError && error.code === ATTENDANCE_ALREADY_RECORDED;
 }
 
-function locate() {
+type LocationMessages = Record<
+  "locationUnsupported" | "locationPermissionDenied" | "locationUnavailable" | "locationTimeout",
+  string
+>;
+
+class LocationError extends Error {
+  constructor(
+    message: string,
+    readonly code: number,
+  ) {
+    super(message);
+  }
+}
+
+function locate(t: LocationMessages) {
   return new Promise<GeolocationPosition>((resolve, reject) => {
     if (!navigator.geolocation) {
-      reject({ code: 1, message: "Geolocation is unavailable on this device" });
+      reject(new LocationError(t.locationUnsupported, 0));
       return;
     }
-    navigator.geolocation.getCurrentPosition(resolve, reject, {
-      enableHighAccuracy: true,
-      timeout: 15_000,
-      maximumAge: 0,
-    });
+    navigator.geolocation.getCurrentPosition(
+      resolve,
+      (error) =>
+        reject(
+          new LocationError(
+            error.code === 1
+              ? t.locationPermissionDenied
+              : error.code === 3
+                ? t.locationTimeout
+                : t.locationUnavailable,
+            error.code,
+          ),
+        ),
+      { enableHighAccuracy: true, timeout: 15_000, maximumAge: 0 },
+    );
   });
 }
 
@@ -67,109 +93,126 @@ function failureCategory(error: unknown): AttendanceFailureCategory {
 
 export function useStudentCheckIn(token: string, context: StudentCheckInContext) {
   const { locale } = useLanguage();
+  const t = attendanceMessages[locale];
   const { showToast } = useToast();
+  const action = useApi();
+  const inFlight = useRef(false);
+  const [submission, setSubmission] = useState<Awaited<
+    ReturnType<typeof attendanceService.studentQr>
+  > | null>(null);
+  const [duplicate, setDuplicate] = useState(false);
+  const now = useLifecycleClock([
+    new Date(context.eventStart).getTime(),
+    new Date(context.eventEnd).getTime(),
+  ]);
+  const notStarted = Boolean(context.eventStart) && now < new Date(context.eventStart).getTime();
+  const ended = Boolean(context.eventEnd) && now >= new Date(context.eventEnd).getTime();
   const client = useQueryClient();
   const attemptId = useRef(crypto.randomUUID());
   const localDraft = useRef<AttendanceFailureDraft | null>(null);
-  const session = getAuthSession();
-  const mutation = useMutation({
-    mutationFn: async () => {
-      if (context.eventStart && Date.now() < new Date(context.eventStart).getTime()) {
-        throw new HttpError(409, "Attendance has not opened yet");
-      }
-      if (context.eventEnd && Date.now() >= new Date(context.eventEnd).getTime()) {
-        throw new HttpError(409, "Attendance has ended");
-      }
-      let position: GeolocationPosition | null = null;
-      try {
-        position = await locate();
-        const response = await attendanceService.studentQr({
-          token,
+  const userId = getAuthSession()?.user.id;
+  async function send() {
+    if (context.eventStart && Date.now() < new Date(context.eventStart).getTime()) {
+      throw new Error(t.notStarted);
+    }
+    if (context.eventEnd && Date.now() >= new Date(context.eventEnd).getTime()) {
+      throw new Error(t.ended);
+    }
+    let position: GeolocationPosition | null = null;
+    try {
+      position = await locate(t);
+      const response = await attendanceService.studentQr({
+        token,
+        clientAttemptId: attemptId.current,
+        latitude: position.coords.latitude,
+        longitude: position.coords.longitude,
+        accuracyMeters: position.coords.accuracy,
+      });
+      if (userId && response.data.event) {
+        const draft: AttendanceFailureDraft = {
           clientAttemptId: attemptId.current,
-          latitude: position.coords.latitude,
-          longitude: position.coords.longitude,
-          accuracyMeters: position.coords.accuracy,
-        });
-        if (session && response.data.event) {
-          const draft: AttendanceFailureDraft = {
-            clientAttemptId: attemptId.current,
-            userId: session.user.id,
-            eventId: response.data.event.id,
-            eventName: response.data.event.name,
-            eventEnd: response.data.event.timeEnd,
-            direction: response.data.direction,
-            failedAt: new Date().toISOString(),
-            requestId: response.data.requestId,
-            failureCategory: "OTHER",
-            status: "PENDING",
-          };
-          localDraft.current = draft;
-          await attendanceFailureStore.put(draft);
-        }
-        return response;
-      } catch (error) {
-        if (isAlreadyRecorded(error)) {
-          await attendanceFailureStore.remove(attemptId.current);
-          throw error;
-        }
-        if (session && context.eventId && context.eventEnd) {
-          const draft: AttendanceFailureDraft = {
-            clientAttemptId: attemptId.current,
-            userId: session.user.id,
-            eventId: context.eventId,
-            eventName: context.eventName || context.eventId,
-            eventEnd: context.eventEnd,
-            direction: context.direction,
-            failedAt: new Date().toISOString(),
-            requestId: null,
-            failureCategory: failureCategory(error),
-            status: "UNSENT",
-            retryExpiresAt: qrRetryExpiry(token),
-            retryPayload: position
-              ? {
-                  token,
-                  latitude: position.coords.latitude,
-                  longitude: position.coords.longitude,
-                  accuracyMeters: position.coords.accuracy,
-                }
-              : undefined,
-          };
-          localDraft.current = draft;
-          await attendanceFailureStore.put(draft);
-        }
-        throw error;
+          userId: userId,
+          eventId: response.data.event.id,
+          eventName: response.data.event.name,
+          eventEnd: response.data.event.timeEnd,
+          direction: response.data.direction,
+          failedAt: new Date().toISOString(),
+          requestId: response.data.requestId,
+          failureCategory: "OTHER",
+          status: "PENDING",
+        };
+        localDraft.current = draft;
+        await attendanceFailureStore.put(draft);
       }
-    },
-    onError: (error) => {
-      const isLocationError =
-        typeof error === "object" &&
-        error !== null &&
-        "code" in error &&
-        typeof error.code === "number";
-      showToast(
-        isAlreadyRecorded(error)
-          ? attendanceMessages[locale].alreadyAttended
-          : isLocationError
-            ? attendanceMessages[locale].locationError
-            : attendanceMessages[locale].actionError,
-        isAlreadyRecorded(error) ? "success" : "error",
-      );
-    },
-  });
-  const requestId = mutation.data?.data.requestId ?? "";
+      return response;
+    } catch (error) {
+      if (isAlreadyRecorded(error)) {
+        await attendanceFailureStore.remove(attemptId.current);
+        return null;
+      }
+      if (userId && context.eventId && context.eventEnd) {
+        const draft: AttendanceFailureDraft = {
+          clientAttemptId: attemptId.current,
+          userId: userId,
+          eventId: context.eventId,
+          eventName: context.eventName || context.eventId,
+          eventEnd: context.eventEnd,
+          direction: context.direction,
+          failedAt: new Date().toISOString(),
+          requestId: null,
+          failureCategory: failureCategory(error),
+          status: "UNSENT",
+          retryExpiresAt: qrRetryExpiry(token),
+          retryPayload: position
+            ? {
+                token,
+                latitude: position.coords.latitude,
+                longitude: position.coords.longitude,
+                accuracyMeters: position.coords.accuracy,
+              }
+            : undefined,
+        };
+        localDraft.current = draft;
+        await attendanceFailureStore.put(draft);
+      }
+      throw error;
+    }
+  }
+  const requestId = submission?.data.requestId ?? "";
+  async function submit() {
+    if (inFlight.current || !token || notStarted || ended || requestId || duplicate) return;
+    inFlight.current = true;
+    await action.execute(send, {
+      fallbackMessage: t.actionError,
+      onSuccess: (response) => {
+        if (response) {
+          setSubmission(response);
+        } else {
+          setDuplicate(true);
+          showToast(t.alreadyAttended);
+        }
+      },
+    });
+    inFlight.current = false;
+  }
   const request = useQuery({
     queryKey: queryKeys.attendance.request(requestId),
     queryFn: () => attendanceService.myRequest(requestId).then((response) => response.data),
     enabled: Boolean(requestId),
-    refetchInterval: (query) => (query.state.data?.status === "PENDING" ? 1_500 : false),
+    refetchInterval: (query) =>
+      query.state.data?.status === "ACCEPTED" || query.state.data?.status === "REJECTED"
+        ? false
+        : 1_500,
   });
 
   useEffect(() => {
     if (!requestId) return;
     let source: EventSource | null = null;
+    let disposed = false;
     void attendanceService
       .studentTicket()
       .then(({ data }) => {
+        if (disposed) return;
         source = new EventSource(
           `${env.apiBaseUrl}/api/v1/attendance/stream?ticket=${encodeURIComponent(data.ticket)}`,
         );
@@ -178,11 +221,14 @@ export function useStudentCheckIn(token: string, context: StudentCheckInContext)
         });
       })
       .catch(() => undefined);
-    return () => source?.close();
+    return () => {
+      disposed = true;
+      source?.close();
+    };
   }, [client, requestId]);
 
   useEffect(() => {
-    if (!session || !request.data) return;
+    if (!userId || !request.data) return;
     if (request.data.status === "ACCEPTED") {
       void attendanceFailureStore.remove(attemptId.current);
       return;
@@ -199,7 +245,7 @@ export function useStudentCheckIn(token: string, context: StudentCheckInContext)
       const draft: AttendanceFailureDraft = {
         ...existing,
         clientAttemptId: attemptId.current,
-        userId: session.user.id,
+        userId: userId,
         eventId: context.eventId,
         eventName: context.eventName || context.eventId,
         eventEnd: context.eventEnd,
@@ -221,12 +267,25 @@ export function useStudentCheckIn(token: string, context: StudentCheckInContext)
     context.eventName,
     request.data,
     requestId,
-    session,
+    userId,
   ]);
 
   const alreadyAttended =
-    isAlreadyRecorded(mutation.error) ||
-    request.data?.rejectionReason === ATTENDANCE_ALREADY_RECORDED;
+    duplicate || request.data?.rejectionReason === ATTENDANCE_ALREADY_RECORDED;
 
-  return { mutation, request, status: request.data?.status, alreadyAttended };
+  return {
+    submit,
+    isSubmitting: action.isLoading,
+    actionError: action.error,
+    request,
+    requestError: request.error
+      ? extractServerErrorMessage(request.error, t.requestLoadError)
+      : null,
+    status: alreadyAttended
+      ? ("ACCEPTED" as const)
+      : (request.data?.status ?? submission?.data.status),
+    alreadyAttended,
+    notStarted,
+    ended,
+  };
 }
