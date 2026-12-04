@@ -1,5 +1,9 @@
 export const scheduleMessages = {
   vi: {
+    brand: "Sinh viên TDTU",
+    sessionCount: "{count} ca học",
+    retry: "Thử lại",
+    noSemesters: "Chưa có học kỳ để thiết lập lịch học.",
     title: "Thời khóa biểu",
     subtitle: "Thiết lập lịch học mặc định và các ca học khác lịch theo từng tuần.",
     semester: "Học kỳ",
@@ -29,6 +33,10 @@ export const scheduleMessages = {
     days: ["Thứ 2", "Thứ 3", "Thứ 4", "Thứ 5", "Thứ 6", "Thứ 7", "Chủ nhật"],
   },
   en: {
+    brand: "TDTU Student",
+    sessionCount: "{count} class sessions",
+    retry: "Retry",
+    noSemesters: "No semesters are available to set up your schedule.",
     title: "Class schedule",
     subtitle: "Set your recurring class schedule and date-specific weekly changes.",
     semester: "Semester",
