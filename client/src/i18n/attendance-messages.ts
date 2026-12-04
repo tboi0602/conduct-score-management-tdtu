@@ -29,6 +29,14 @@ export const attendanceMessages = {
     getLocation: "Đang lấy vị trí thiết bị...",
     locationError:
       "Không thể lấy vị trí thiết bị. Hãy bật quyền vị trí và mở trang bằng HTTPS hoặc localhost.",
+    locationUnsupported:
+      "Thiết bị hoặc trình duyệt không hỗ trợ định vị. Hãy thử trên HTTPS hoặc localhost.",
+    locationPermissionDenied:
+      "Bạn chưa cho phép truy cập vị trí. Hãy cấp quyền vị trí rồi thử lại.",
+    locationUnavailable: "Chưa xác định được vị trí. Hãy bật GPS hoặc dịch vụ vị trí rồi thử lại.",
+    locationTimeout: "Lấy vị trí quá thời gian chờ. Hãy thử lại ở nơi có tín hiệu tốt hơn.",
+    requestLoadError: "Không thể tải kết quả điểm danh. Vui lòng thử lại.",
+    retry: "Thử lại",
     cameraError: "Không thể mở camera. Hãy cấp quyền camera hoặc nhập MSSV thủ công.",
     openCamera: "Quét bằng Camera",
     stopCamera: "Tắt Camera",
@@ -163,6 +171,14 @@ export const attendanceMessages = {
     getLocation: "Getting device location...",
     locationError:
       "Unable to obtain the device location. Enable location access and use HTTPS or localhost.",
+    locationUnsupported:
+      "Your device or browser does not support geolocation. Try HTTPS or localhost.",
+    locationPermissionDenied: "Location access is denied. Allow location access and try again.",
+    locationUnavailable:
+      "Your location is unavailable. Enable GPS or location services and try again.",
+    locationTimeout: "Getting your location timed out. Try again where the signal is stronger.",
+    requestLoadError: "Unable to load your attendance result. Please try again.",
+    retry: "Retry",
     cameraError: "Unable to open the camera. Allow camera access or enter the student ID manually.",
     openCamera: "Scan with Camera",
     stopCamera: "Turn off Camera",
