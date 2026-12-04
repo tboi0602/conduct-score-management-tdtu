@@ -8,6 +8,7 @@ import { useAdminAccess } from "@/hooks/auth/useAdminAccess";
 import { useStudentEventActions } from "@/hooks/events/useStudentEventActions";
 import {
   useStudentEventFilters,
+  type StudentEventSearchValues,
   type StudentEventTab,
   type StudentEventView,
 } from "@/hooks/events/useStudentEventFilters";
@@ -107,7 +108,6 @@ export function useStudentEvents() {
     list,
     organizers,
     selectedOrganizerOption,
-    organizerTerm: selectedOrganizerOption?.label ?? filters.organizerTerm,
     items: list.items.map((item) =>
       "event" in item
         ? {
@@ -123,16 +123,6 @@ export function useStudentEvents() {
     activeFilterCount: Object.values(filters.filters).filter(Boolean).length,
     selectTab: (value: StudentEventTab) => change(() => filters.setTab(value)),
     selectView: (value: StudentEventView) => change(() => filters.setView(value)),
-    updateTerm: (value: string) => change(() => filters.setTerm(value)),
-    updateFilters: (update: Parameters<typeof filters.updateFilters>[0]) =>
-      change(() => filters.updateFilters(update)),
-    updateEventType: (value: Parameters<typeof filters.updateEventType>[0]) =>
-      change(() => filters.updateEventType(value)),
-    updateDeliveryMode: (value: Parameters<typeof filters.updateDeliveryMode>[0]) =>
-      change(() => filters.updateDeliveryMode(value)),
-    updateOrganizerSearch: (value: string) => change(() => filters.updateOrganizerSearch(value)),
-    selectOrganizer: (value: Parameters<typeof filters.selectOrganizer>[0]) =>
-      change(() => filters.selectOrganizer(value)),
-    clearFilters: () => change(filters.clearFilters),
+    applySearch: (values: StudentEventSearchValues) => change(() => filters.applySearch(values)),
   };
 }

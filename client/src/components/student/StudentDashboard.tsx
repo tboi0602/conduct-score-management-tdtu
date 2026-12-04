@@ -57,7 +57,7 @@ export function StudentDashboard() {
 
   return (
     <section className="mx-auto max-w-6xl">
-      <header className="relative overflow-hidden rounded-[28px] bg-[#154a9b] px-6 py-8 text-white shadow-[0_28px_65px_-42px_rgba(21,74,155,.85)] sm:px-8 sm:py-10">
+      <header className="relative overflow-hidden rounded-xl bg-[#154a9b] px-6 py-8 text-white shadow-[0_28px_65px_-42px_rgba(21,74,155,.85)] sm:px-8 sm:py-10">
         <span className="absolute -right-12 -top-16 h-48 w-48 rounded-full border-[32px] border-white/10" />
         <div className="relative max-w-2xl">
           <div className="flex items-center gap-2.5 text-xs font-bold uppercase tracking-[.16em] text-white/70">
@@ -73,7 +73,7 @@ export function StudentDashboard() {
       {(warningQuery.data?.length ?? 0) > 0 ? (
         <Link
           href="/conduct-scores"
-          className="mt-5 flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-amber-950 transition hover:border-amber-300"
+          className="mt-5 flex items-start gap-3 rounded-lg border border-amber-200 bg-amber-50 p-4 text-amber-950 transition hover:border-amber-300"
         >
           <TriangleAlert className="mt-0.5 shrink-0 text-amber-700" size={20} />
           <span className="min-w-0 flex-1">
@@ -94,11 +94,10 @@ export function StudentDashboard() {
             <Link
               key={href}
               href={href}
-              className={`group relative overflow-hidden rounded-[24px] border border-[#d9e3ee] bg-white p-5 shadow-[0_20px_48px_-42px_rgba(16,42,80,.55)] transition duration-200 hover:-translate-y-1 hover:border-[#b9cbe0] ${index === 0 && modules.length === 3 ? "sm:col-span-2" : ""}`}
+              className={`group relative overflow-hidden rounded-xl border border-[#d9e3ee] bg-white p-5 shadow-[0_20px_48px_-42px_rgba(16,42,80,.55)] transition duration-200 hover:-translate-y-1 hover:border-[#b9cbe0] ${index === 0 && modules.length === 3 ? "sm:col-span-2" : ""}`}
             >
-              <span className="absolute inset-x-0 top-0 h-1 bg-[#154a9b] opacity-85" />
               <div className="flex items-start justify-between gap-4">
-                <span className="grid h-11 w-11 place-items-center rounded-2xl bg-[#edf4fc] text-[#154a9b] transition group-hover:bg-[#154a9b] group-hover:text-white">
+                <span className="grid h-11 w-11 place-items-center rounded-lg bg-[#edf4fc] text-[#154a9b] transition group-hover:bg-[#154a9b] group-hover:text-white">
                   <Icon size={20} />
                 </span>
                 <ArrowUpRight
@@ -112,9 +111,9 @@ export function StudentDashboard() {
           ))}
         </div>
 
-        <aside className="rounded-[24px] border border-[#d9e3ee] bg-white p-6 shadow-[0_20px_48px_-42px_rgba(16,42,80,.55)]">
+        <aside className="rounded-xl border border-[#d9e3ee] bg-white p-6 shadow-[0_20px_48px_-42px_rgba(16,42,80,.55)]">
           <div className="flex items-center gap-3">
-            <span className="grid h-11 w-11 place-items-center rounded-2xl bg-[#edf4fc] text-[#154a9b]">
+            <span className="grid h-11 w-11 place-items-center rounded-lg bg-[#edf4fc] text-[#154a9b]">
               <GraduationCap size={21} />
             </span>
             <div>
@@ -145,7 +144,7 @@ export function StudentDashboard() {
           </dl>
           <Link
             href="/profile"
-            className="mt-5 inline-flex min-h-11 w-full items-center justify-center rounded-xl border border-[#c8d5e5] text-sm font-bold text-[#154a9b] transition hover:border-[#9fb6d2] hover:bg-[#f5f8fc] active:scale-[.98]"
+            className="mt-5 inline-flex min-h-11 w-full items-center justify-center rounded-lg border border-[#c8d5e5] text-sm font-bold text-[#154a9b] transition hover:border-[#9fb6d2] hover:bg-[#f5f8fc] active:scale-[.98]"
           >
             {t.editProfile}
           </Link>
