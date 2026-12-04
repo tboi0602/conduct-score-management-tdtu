@@ -23,7 +23,13 @@ export function extractServerErrorMessage(error: unknown, serverFallback: string
   if (status !== undefined && status < 500 && err?.message) {
     return err.message;
   }
-  if (status === undefined && error instanceof Error && error.message) {
+  // fetch() rejects with a TypeError ("Failed to fetch") on network errors: use the fallback.
+  if (
+    status === undefined &&
+    error instanceof Error &&
+    !(error instanceof TypeError) &&
+    error.message
+  ) {
     return error.message;
   }
   return serverFallback;

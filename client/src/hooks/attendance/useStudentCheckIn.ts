@@ -199,8 +199,11 @@ export function useStudentCheckIn(token: string, context: StudentCheckInContext)
     queryKey: queryKeys.attendance.request(requestId),
     queryFn: () => attendanceService.myRequest(requestId).then((response) => response.data),
     enabled: Boolean(requestId),
+    // Stop on a load error too; the page offers a manual retry.
     refetchInterval: (query) =>
-      query.state.data?.status === "ACCEPTED" || query.state.data?.status === "REJECTED"
+      query.state.error ||
+      query.state.data?.status === "ACCEPTED" ||
+      query.state.data?.status === "REJECTED"
         ? false
         : 1_500,
   });
