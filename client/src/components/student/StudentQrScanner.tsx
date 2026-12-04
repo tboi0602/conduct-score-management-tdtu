@@ -2,10 +2,12 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { BrowserQRCodeReader, type IScannerControls } from "@zxing/browser";
-import { AlertTriangle, Camera, CameraOff, LoaderCircle, QrCode, Trash2 } from "lucide-react";
+import { AlertTriangle, CameraOff, LoaderCircle, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 
 import { useLanguage } from "@/components/i18n/LanguageProvider";
+import { Button } from "@/components/ui/Button";
+import { IconButton } from "@/components/ui/IconButton";
 import { studentEventMessages } from "@/i18n/student-event-messages";
 import {
   attendanceFailureStore,
@@ -37,7 +39,8 @@ export function StudentQrScanner() {
   const videoRef = useRef<HTMLVideoElement>(null);
   const controlsRef = useRef<IScannerControls | null>(null);
   const scanHandledRef = useRef(false);
-  const [cameraActive, setCameraActive] = useState(false);
+  // The camera opens as soon as the page is shown; it only turns off after an error or a scan.
+  const [cameraActive, setCameraActive] = useState(true);
   const [cameraStarting, setCameraStarting] = useState(false);
   const [cameraError, setCameraError] = useState("");
   const [failures, setFailures] = useState<AttendanceFailureDraft[]>([]);
@@ -121,52 +124,57 @@ export function StudentQrScanner() {
     scanHandledRef.current = false;
     setCameraError("");
     setCameraStarting(true);
-    void reader
-      .decodeFromConstraints(constraints, videoRef.current ?? undefined, (result) => {
-        if (!result || cancelled || scanHandledRef.current) return;
-        try {
-          const url = new URL(result.getText(), window.location.origin);
-          if (url.pathname !== "/events/check-in" || !url.searchParams.get("token")) {
-            setCameraError(t.scannerInvalidQr);
-            return;
-          }
+    const startTimer = window.setTimeout(
+      () =>
+        void reader
+          .decodeFromConstraints(constraints, videoRef.current ?? undefined, (result) => {
+            if (!result || cancelled || scanHandledRef.current) return;
+            try {
+              const url = new URL(result.getText(), window.location.origin);
+              if (url.pathname !== "/events/check-in" || !url.searchParams.get("token")) {
+                setCameraError(t.scannerInvalidQr);
+                return;
+              }
 
-          scanHandledRef.current = true;
-          controlsRef.current?.stop();
-          stopVideoStream(videoRef.current);
-          setCameraActive(false);
-          router.push(`${url.pathname}${url.search}`);
-        } catch {
-          setCameraError(t.scannerReadError);
-        }
-      })
-      .then((controls) => {
-        sessionControls = controls;
-        if (cancelled) {
-          controls.stop();
-          return;
-        }
-        controlsRef.current = controls;
-        setCameraStarting(false);
-      })
-      .catch((error: unknown) => {
-        if (!cancelled) {
-          const name = error instanceof DOMException ? error.name : "";
-          setCameraError(
-            name === "NotAllowedError" || name === "SecurityError"
-              ? t.scannerCameraPermissionDenied
-              : name === "NotFoundError" || name === "OverconstrainedError"
-                ? t.scannerCameraNotFound
-                : name === "NotReadableError" || name === "AbortError"
-                  ? t.scannerCameraBusy
-                  : t.scannerCameraError,
-          );
-          setCameraStarting(false);
-          setCameraActive(false);
-        }
-      });
+              scanHandledRef.current = true;
+              controlsRef.current?.stop();
+              stopVideoStream(videoRef.current);
+              setCameraActive(false);
+              router.push(`${url.pathname}${url.search}`);
+            } catch {
+              setCameraError(t.scannerReadError);
+            }
+          })
+          .then((controls) => {
+            sessionControls = controls;
+            if (cancelled) {
+              controls.stop();
+              return;
+            }
+            controlsRef.current = controls;
+            setCameraStarting(false);
+          })
+          .catch((error: unknown) => {
+            if (!cancelled) {
+              const name = error instanceof DOMException ? error.name : "";
+              setCameraError(
+                name === "NotAllowedError" || name === "SecurityError"
+                  ? t.scannerCameraPermissionDenied
+                  : name === "NotFoundError" || name === "OverconstrainedError"
+                    ? t.scannerCameraNotFound
+                    : name === "NotReadableError" || name === "AbortError"
+                      ? t.scannerCameraBusy
+                      : t.scannerCameraError,
+              );
+              setCameraStarting(false);
+              setCameraActive(false);
+            }
+          }),
+      0,
+    );
     return () => {
       cancelled = true;
+      window.clearTimeout(startTimer);
       sessionControls?.stop();
       if (controlsRef.current === sessionControls) controlsRef.current = null;
       stopVideoStream(videoRef.current);
@@ -190,60 +198,44 @@ export function StudentQrScanner() {
 
   return (
     <section className="mx-auto max-w-4xl">
-      <header className="border-b border-[#e6d9dc] pb-6">
-        <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-[.16em] text-[#154a9b]">
-          <QrCode size={17} /> {t.studentPortal}
-        </div>
-        <h1 className="mt-3 text-3xl font-bold text-[#102a50]">{t.scannerTitle}</h1>
-        <p className="mt-2 text-sm text-[#66758a]">{t.scannerDescription}</p>
-      </header>
-
-      <div className="mt-7 overflow-hidden rounded-3xl border border-[#d9e3ee] bg-white p-5 shadow-[0_20px_48px_-40px_rgba(16,42,80,.6)] sm:p-7">
+      <h1 className="sr-only">{t.scannerTitle}</h1>
+      <div className="overflow-hidden rounded-3xl border border-[#d9e3ee] bg-white p-5 shadow-[0_20px_48px_-40px_rgba(16,42,80,.6)] sm:p-7">
         <div className="relative mx-auto aspect-square max-w-lg overflow-hidden rounded-2xl bg-[#171717]">
           <video ref={videoRef} className="h-full w-full object-cover" muted playsInline />
           {cameraActive ? (
             <>
               <div className="pointer-events-none absolute inset-[15%] rounded-2xl border-2 border-white/80 shadow-[0_0_0_999px_rgba(0,0,0,.3)]" />
-              <Camera
-                className="absolute bottom-4 left-1/2 -translate-x-1/2 text-white/80"
-                size={28}
-              />
+              {cameraStarting ? (
+                <p
+                  role="status"
+                  className="absolute inset-0 flex items-center justify-center gap-2 text-sm font-semibold text-white"
+                >
+                  <LoaderCircle className="animate-spin" size={18} />
+                  {t.scannerOpeningCamera}
+                </p>
+              ) : null}
             </>
           ) : (
             <div className="absolute inset-0 grid place-items-center bg-[#101826] px-6 text-center text-white">
               <div>
                 <CameraOff className="mx-auto text-white/70" size={42} />
                 <p className="mt-3 text-sm text-white/70">{t.scannerCameraInactive}</p>
+                {cameraError ? (
+                  <Button
+                    variant="secondary"
+                    className="mt-4"
+                    onClick={() => {
+                      setCameraError("");
+                      setCameraActive(true);
+                    }}
+                  >
+                    {t.retry}
+                  </Button>
+                ) : null}
               </div>
             </div>
           )}
         </div>
-        <button
-          type="button"
-          disabled={cameraStarting}
-          onClick={() => {
-            setCameraError("");
-            setCameraActive((active) => !active);
-          }}
-          className={`mx-auto mt-4 flex min-h-11 w-full max-w-lg items-center justify-center gap-2 rounded-xl px-4 text-sm font-bold transition active:scale-[.98] disabled:cursor-wait disabled:opacity-70 ${
-            cameraActive
-              ? "border border-red-200 bg-red-50 text-red-700 hover:bg-red-100"
-              : "bg-[#154a9b] text-white hover:bg-[#103f85]"
-          }`}
-        >
-          {cameraStarting ? (
-            <LoaderCircle className="animate-spin" size={18} />
-          ) : cameraActive ? (
-            <CameraOff size={18} />
-          ) : (
-            <Camera size={18} />
-          )}
-          {cameraStarting
-            ? t.scannerOpeningCamera
-            : cameraActive
-              ? t.scannerCloseCamera
-              : t.scannerOpenCamera}
-        </button>
         {cameraError ? (
           <p className="mt-4 rounded-xl bg-red-50 p-3 text-sm font-semibold text-red-700">
             {cameraError}
@@ -272,14 +264,12 @@ export function StudentQrScanner() {
                   {new Date(failure.failedAt).toLocaleString(locale)}
                 </p>
               </div>
-              <button
-                type="button"
+              <IconButton
+                label={t.scannerDeleteRecord}
                 onClick={() => void removeFailure(failure.clientAttemptId)}
-                aria-label={t.scannerDeleteRecord}
-                className="rounded-lg p-2 text-[#66758a] hover:bg-[#edf4fc] hover:text-[#154a9b]"
               >
                 <Trash2 size={17} />
-              </button>
+              </IconButton>
             </div>
           ))}
           {!failures.length ? (

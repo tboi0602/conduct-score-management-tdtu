@@ -50,6 +50,12 @@ export function useStudentEventActions(
       {
         fallbackMessage: t.actionError,
         successMessage: kind === "register" ? t.registerSuccess : t.cancelSuccess,
+        // A conflict means the cached slots or registration state are out of date.
+        onError: (_, error) => {
+          if ((error as { status?: number }).status === 409) {
+            void client.invalidateQueries({ queryKey: queryKeys.studentEvents.all });
+          }
+        },
         onSuccess: async ({ data }) => {
           await reconcile(data);
           setCancelling(null);

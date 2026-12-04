@@ -1,12 +1,10 @@
 "use client";
 
 import { useMemo } from "react";
-import { ChevronDown, Search, SlidersHorizontal } from "lucide-react";
 import { StudentEventCard } from "@/components/student/events/StudentEventCard";
-import { StudentEventFilters } from "@/components/student/events/StudentEventFilters";
+import { StudentEventSearchDialog } from "@/components/student/events/StudentEventSearchDialog";
 import { Button } from "@/components/ui/Button";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
-import { Input } from "@/components/ui/Input";
 import { PageLoadingSkeleton } from "@/components/ui/PageLoadingSkeleton";
 import { SheetTablePagination } from "@/components/ui/sheet-table/SheetTablePagination";
 import { extractServerErrorMessage } from "@/hooks/api/useApi";
@@ -50,19 +48,8 @@ export function StudentEvents() {
   };
   return (
     <section className="mx-auto max-w-7xl">
-      <header className="border-b border-[#dfe7f0] pb-6">
-        <div className="flex items-center gap-2.5">
-          <span className="h-px w-7 bg-[#154a9b]" />
-          <p className="text-[11px] font-bold uppercase tracking-[.16em] text-[#154a9b]">
-            {t.institution}
-          </p>
-        </div>
-        <h1 className="mt-3 text-3xl font-bold tracking-[-.035em] text-[#102a50] sm:text-4xl">
-          {t.title}
-        </h1>
-        <p className="mt-2 max-w-2xl text-sm leading-6 text-[#60728a]">{t.description}</p>
-      </header>
-      <div className="mt-6 flex flex-col gap-3 rounded-xl border border-[#dae4ef] bg-white p-3 sm:flex-row sm:items-center sm:justify-between">
+      <h1 className="sr-only">{t.title}</h1>
+      <div className="flex flex-col gap-3 rounded-xl border border-[#dae4ef] bg-white p-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="grid min-w-0 grid-cols-3 gap-1 rounded-lg bg-[#f1f5f9] p-1 sm:flex sm:flex-wrap">
           {(["all", "recommended", "mine"] as const).map((value) => (
             <Button
@@ -80,20 +67,7 @@ export function StudentEvents() {
           ))}
         </div>
         {state.tab !== "mine" ? (
-          <div className="min-w-0 sm:w-80">
-            <Input
-              value={state.term}
-              onChange={(event) => state.updateTerm(event.target.value)}
-              placeholder={t.search}
-              aria-label={t.search}
-              prefixIcon={<Search size={17} />}
-            />
-            {state.term.trim().length > 0 && state.term.trim().length < 3 ? (
-              <p role="status" className="mt-1 text-xs text-[#718096]">
-                {t.searchHint}
-              </p>
-            ) : null}
-          </div>
+          <StudentEventSearchDialog state={state} />
         ) : (
           <div className="flex flex-wrap gap-2">
             {studentEventViews.map((value) => (
@@ -110,29 +84,6 @@ export function StudentEvents() {
           </div>
         )}
       </div>
-      {state.tab !== "mine" ? (
-        <Button
-          variant="secondary"
-          onClick={() => state.setFiltersOpen((value) => !value)}
-          aria-expanded={state.filtersOpen}
-          aria-controls="student-event-filters"
-          className="mt-4"
-        >
-          <SlidersHorizontal size={17} />
-          {t.filters}
-          {state.activeFilterCount ? (
-            <span className="rounded-full bg-[#154a9b] px-2 py-0.5 text-xs text-white">
-              {state.activeFilterCount}
-            </span>
-          ) : null}
-          <ChevronDown size={16} className={state.filtersOpen ? "rotate-180" : ""} />
-        </Button>
-      ) : null}
-      {state.tab !== "mine" && state.filtersOpen ? (
-        <div id="student-event-filters">
-          <StudentEventFilters state={state} />
-        </div>
-      ) : null}
       {!state.enabled ? (
         <p role="alert" className="mt-5 rounded-xl border bg-white p-4 text-sm text-[#52647d]">
           {t.myEventsAccessDenied}
