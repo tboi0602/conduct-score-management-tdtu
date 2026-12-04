@@ -10,6 +10,7 @@ function CheckInContent() {
   const direction = search.get("direction");
   return (
     <StudentCheckIn
+      key={search.get("token") ?? ""}
       token={search.get("token") ?? ""}
       eventId={search.get("eventId") ?? ""}
       eventName={search.get("eventName") ?? ""}
