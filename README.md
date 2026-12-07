@@ -66,7 +66,6 @@ Luồng điểm danh QR được tiếp nhận nhanh bằng HTTP `202`. API ghi 
 | Cache & realtime | Redis, Pub/Sub, SSE |
 | Message broker | RabbitMQ, Confirm Channel, retry queue, DLQ |
 | Proxy | Nginx reverse proxy, load balancing, TLS, rate limiting |
-| Observability | Prometheus, Grafana, structured logging |
 | Testing | Vitest, k6, PostgreSQL/Redis/RabbitMQ thật trong Docker |
 
 ## Chuẩn bị chung
@@ -99,8 +98,6 @@ Compose khởi động PostgreSQL, Redis, RabbitMQ, chạy migration và seed d�
 | Ứng dụng qua Nginx | <http://localhost> |
 | Health API | <http://localhost/health> |
 | RabbitMQ Management | <http://localhost:15672> |
-| Prometheus | <http://localhost:9090> |
-| Grafana | <http://localhost:3001> |
 
 Các cổng `80`, `443`, `5432`, `6379`, `5672`, `15672`, `3001` và `9090` phải còn trống, hoặc được đổi trong `.env.docker`.
 
